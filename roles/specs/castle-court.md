@@ -91,13 +91,16 @@ Luxury is a presentation token set (gold trim, velvet, chandeliers, tapestries,
 carpet). No costs, levels or capacities are implied.
 The bedroom and treasury are visually tower rooms; their stairs to the throne
 room descend, as do the courtyard stairs to the dungeon. The snapshot's `ground`
-classification remains unchanged.
+classification remains unchanged. In Walk mode, stair openings are enclosed
+with castle walls and a ceiling rather than exposing the scene background.
 The courtyard's left front door leads to the throne room, left rear to the
 stable, right rear to staff quarters and right front to the kitchen. The
 kitchen's left door returns to the courtyard and its right door leads to the
 dining hall; the dining hall's left door returns to the kitchen and its right
 door leads to the throne room. The carriage uses the courtyard's rear gate.
 Visitors enter via the open bridge and courtyard before reaching the throne room.
+In Walk mode, the go-outside control also leaves the castle when the bridge is
+open; otherwise it reports that the bridge is not fully open.
 
 ## Navigation graph
 

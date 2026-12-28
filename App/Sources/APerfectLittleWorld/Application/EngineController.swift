@@ -1419,7 +1419,8 @@ final class EngineController: ObservableObject {
 
     func visitorBuy(_ offer: VisitorMarketOffer, marketID: ID, expectedGeneration: Int,
                     currentMarketID: () -> ID?, expectedDay: Int? = nil,
-                    quantity: Int = 1) -> Result<Void, WalkCommerceFailure> {
+                    quantity: Int = 1, foodKind: FoodKind? = nil,
+                    craftedSubtype: CraftedProductSubtype? = nil) -> Result<Void, WalkCommerceFailure> {
         guard offer.marketID == marketID, expectedGeneration == gameGeneration,
               currentMarketID() == marketID else { return .failure(.contextChanged) }
         guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
@@ -1436,9 +1437,12 @@ final class EngineController: ObservableObject {
         case .success(let offers):
             guard offers.contains(offer) else { return .failure(.engine(.offerUnavailable)) }
         }
+        let selectedFoodKind = foodKind ?? offer.foodKind
+        let selectedCraftedSubtype = craftedSubtype ?? offer.craftedSubtype
         switch engine.visitorBuy(marketID: marketID, stall: offer.stall, sellerID: offer.sellerID,
                                  expectedItem: offer.item, expectedPrice: offer.price, quantity: quantity,
-                                 expectedSubtype: offer.craftedSubtype) {
+                                 expectedSubtype: selectedCraftedSubtype,
+                                 expectedFoodKind: selectedFoodKind) {
         case .failure(let error): return .failure(.engine(error))
         case .success: return finishVisitorCommerceMutation()
         }
@@ -1900,6 +1904,7 @@ final class EngineController: ObservableObject {
         guard canEditGame, let engine else { return }
         engine.registerMoodBoost(personID: personID)
         snapshot = engine.snapshot
+        publishState()
     }
 
     func renameVillage(_ name: String) -> EditResult {

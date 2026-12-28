@@ -1006,6 +1006,19 @@ struct CastleInteriorBuilder {
         destinationSign(group, title: CastleRooms.localizedTitle(link.target, language: language))
         if link.stair {
             let down = descends(to: link.target)
+            if isWalkMode {
+                let bottom: Float = down ? -0.82 : 0
+                let height = CGFloat(2.05 - bottom)
+                let centerY = (2.05 + bottom) / 2
+                box(group, 1.5, height, 0.12, 0, centerY, -0.2, portalWallColor)
+                    .name = "castleStairBackWall"
+                for side: Float in [-0.75, 0.75] {
+                    box(group, 0.1, height, 1.6, side, centerY, 0.6, portalWallColor)
+                        .name = "castleStairSideWall"
+                }
+                box(group, 1.5, 0.12, 1.6, 0, 2.11, 0.6, portalWallColor)
+                    .name = "castleStairCeiling"
+            }
             if down {
                 box(group, 1.38, 0.08, 1.45, 0, -0.75, 0.625, "#655a50").name = "descendingStairWell"
             }

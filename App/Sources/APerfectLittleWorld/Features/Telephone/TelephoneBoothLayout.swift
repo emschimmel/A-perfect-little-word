@@ -150,14 +150,19 @@ struct TelephoneCallContext {
 
     func canCall(_ id: ID, in snapshot: WorldSnapshot, generation: Int) -> Bool {
         isAvailable(in: snapshot, generation: generation) &&
-            TelephoneBoothLayout.callableAdults(in: snapshot).contains { $0.id == id }
+            canContinue(id, in: snapshot, generation: generation)
+    }
+
+    func canContinue(_ id: ID, in snapshot: WorldSnapshot, generation: Int) -> Bool {
+        guard gameGeneration == generation, !snapshot.isGameOver else { return false }
+        return TelephoneBoothLayout.callableAdults(in: snapshot).contains { $0.id == id }
     }
 
     /// Only a successfully begun, still-current telephone conversation gets a pose.
     func activeResidentID(selectedID: ID?, begunID: ID?, in snapshot: WorldSnapshot,
                           generation: Int, walking: Bool) -> ID? {
         guard walking, let id = selectedID, id == begunID,
-              canCall(id, in: snapshot, generation: generation) else { return nil }
+              canContinue(id, in: snapshot, generation: generation) else { return nil }
         return id
     }
 }

@@ -5,8 +5,22 @@ import Testing
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
         let snapshot = MockWorldSnapshot.make()
-        #expect(snapshot.schemaVersion == 78)
+        #expect(snapshot.schemaVersion == 80)
         #expect(snapshot.busService?.secondBus != nil)
+    }
+
+    @Test func workplaceSearchLocationAndEarlierHouseLocationRoundTrip() throws {
+        let workplace = MockWorldSnapshot.makeWorkplaceSearchDay()
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONEncoder().encode(workplace))
+        let item = try #require(decoded.scavengerHunt?.searchItems.first)
+        #expect(item.buildingID == 101 && item.floor == 0 && item.position == GridPoint(x: -5, y: 3))
+
+        var old = workplace
+        old.schemaVersion = 79
+        old.scavengerHunt?.searchItems[0].buildingID = try #require(old.houses.first?.id)
+        let restored = try JSONDecoder().decode(WorldSnapshot.self, from: JSONEncoder().encode(old))
+        #expect(restored.schemaVersion == 79)
+        #expect(restored.scavengerHunt?.searchItems == old.scavengerHunt?.searchItems)
     }
 
     @Test func olderHotelSnapshotDefaultsRemoteGuestsToEmpty() throws {
@@ -260,7 +274,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 78)
+        #expect(snapshot.schemaVersion == 80)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

@@ -49,7 +49,7 @@ public struct ScavengerHuntQuestState: Codable, Equatable, Sendable, Identifiabl
 
 /// Persisted hidden-object position and collection state for a hunt day.
 /// `buildingID` and `floor` distinguish an interior placement. Interior
-/// positions use the house scene's local x/z coordinates.
+/// positions use the building scene's local x/z coordinates.
 public struct ScavengerSearchItemState: Codable, Equatable, Sendable, Identifiable {
     public var id: ID
     public var kindKey: String
@@ -112,7 +112,7 @@ public enum ScavengerHuntBlocker: String, Codable, Equatable, Sendable {
     case questLifecycleAndSettlementNotIntegrated
 }
 
-private struct ScavengerLocation: Hashable {
+struct ScavengerLocation: Hashable {
     let position: GridPoint
     let buildingID: ID?
     let floor: Int?
@@ -149,6 +149,44 @@ private func scavengerDailyCandidates(from shuffled: [ScavengerLocation], limit:
 }
 
 extension GameEngine {
+    private func scavengerSupportsWorkplace(_ type: BuildingType) -> Bool {
+        switch type {
+        case .woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice,
+             .woodWorker, .stoneMasonry, .forge:
+            return true
+        default:
+            return false
+        }
+    }
+
+    func scavengerInteriorCandidates(reachable: Set<GridPoint>) -> [ScavengerLocation] {
+        func nearStart(_ position: GridPoint) -> Bool {
+            (-1...1).contains { dy in
+                (-1...1).contains { dx in
+                    let (x, ox) = position.x.addingReportingOverflow(dx)
+                    let (y, oy) = position.y.addingReportingOverflow(dy)
+                    return !ox && !oy && reachable.contains(GridPoint(x: x, y: y))
+                }
+            }
+        }
+        var candidates: [ScavengerLocation] = []
+        for house in world.houses.sorted(by: { $0.id < $1.id }) where nearStart(house.position) {
+            let floors = Balance.houseCapacity(level: house.level) > 3 ? 3 : 2
+            for floor in 0..<floors {
+                for x in -3...3 {
+                    candidates.append(.init(position: GridPoint(x: x, y: 2), buildingID: house.id, floor: floor))
+                }
+            }
+        }
+        for building in world.buildings.sorted(by: { $0.id < $1.id })
+            where scavengerSupportsWorkplace(building.type) && nearStart(building.position) {
+            for z in [0, 3] {
+                candidates.append(.init(position: GridPoint(x: -5, y: z), buildingID: building.id, floor: 0))
+            }
+        }
+        return candidates
+    }
+
     /// The allocator must be ahead of every live ID involved in these actions.
     func scavengerAllocatorIsValid() -> Bool {
         var ids = sharedVisitorWorldIDs(world)
@@ -276,24 +314,14 @@ extension GameEngine {
         var candidates = (proof?.candidates ?? []).filter {
             (minX...maxX).contains($0.x) && (minY...maxY).contains($0.y)
         }.map { ScavengerLocation(position: $0, buildingID: nil, floor: nil) }
-        if proof != nil {
-            for house in world.houses.sorted(by: { $0.id < $1.id }) where nearStart(house.position) {
-                let floors = Balance.houseCapacity(level: house.level) > 3 ? 3 : 2
-                for floor in 0..<floors {
-                    for x in -3...3 {
-                        candidates.append(ScavengerLocation(position: GridPoint(x: x, y: 2),
-                                                            buildingID: house.id, floor: floor))
-                    }
-                }
-            }
-        }
+        if proof != nil { candidates += scavengerInteriorCandidates(reachable: reachable) }
         candidates.shuffle(using: &rng)
         // A uniformly shuffled prefix can contain almost exclusively outdoor
-        // cells, even when several distinct house floors are available.
+        // cells, even when several distinct interior floors are available.
         let dailyCandidates = scavengerDailyCandidates(from: candidates, limit: Balance.scavengerDailyCandidateCount)
         var chosen: [ScavengerLocation] = []
-        // A house view can also show the outdoor map through its windows.
-        // One outdoor item and one per house floor therefore bound every
+        // An interior view can also show the outdoor map through its windows.
+        // One outdoor item and one per interior floor therefore bound every
         // rendered Walk view to at most two, regardless of camera angle.
         for candidate in dailyCandidates where candidate.buildingID != nil {
             guard !chosen.contains(where: {
@@ -669,10 +697,15 @@ extension GameEngine {
               day.searchItems[itemIndex].position != nil else { return .failure(.invalidQuestState) }
         let item = day.searchItems[itemIndex]
         if let buildingID = item.buildingID {
-            guard let floor = item.floor,
-                  let house = world.houses.first(where: { $0.id == buildingID }),
-                  floor >= 0,
-                  floor < (Balance.houseCapacity(level: house.level) > 3 ? 3 : 2) else {
+            guard let floor = item.floor else { return .failure(.itemUnavailable) }
+            let validHouse = world.houses.contains {
+                $0.id == buildingID && floor >= 0 &&
+                    floor < (Balance.houseCapacity(level: $0.level) > 3 ? 3 : 2)
+            }
+            let validWorkplace = floor == 0 && world.buildings.contains {
+                $0.id == buildingID && scavengerSupportsWorkplace($0.type)
+            }
+            guard validHouse || validWorkplace else {
                 return .failure(.itemUnavailable)
             }
         } else if item.floor != nil {

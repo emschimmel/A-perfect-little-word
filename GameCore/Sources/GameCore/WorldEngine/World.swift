@@ -1350,7 +1350,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 79, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 80, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,

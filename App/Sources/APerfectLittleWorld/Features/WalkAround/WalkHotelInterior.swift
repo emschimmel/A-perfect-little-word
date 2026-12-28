@@ -149,10 +149,7 @@ struct WalkHotelInterior: View {
     private func back() {
         guard let hotel = snapshot.hotel else { return }
         switch hotel.location {
-        case .outside: leave()
-        case .lounge:
-            if move(.outside, generation) { leave() }
-            else { message = text("hotel.action.unavailable") }
+        case .outside, .lounge: leaveHotel()
         case .hall:
             if floor > 1 { floor -= 1 }
             else { transition(.lounge) }
@@ -229,7 +226,7 @@ struct WalkHotelInterior: View {
             if floor > 1 { floor -= 1 }
             else { transition(.lounge) }
         case "hall": transition(.hall)
-        case "exit": back()
+        case "exit": leaveHotel()
         case "bed":
             message = sleep(generation) ? nil : text("hotel.sleep.unavailable")
         default:
@@ -357,6 +354,7 @@ private final class WalkHotelSceneView: SCNView {
             windowIsDark != dark ||
             forcedCheckout != hotel.forcedCheckout {
             let changedPlace = location != hotel.location
+            let changedFloor = floorIndex != floor
             let previousLocation = location
             location = hotel.location
             floorIndex = floor
@@ -365,7 +363,7 @@ private final class WalkHotelSceneView: SCNView {
             visualStyle = style
             season = snapshot.season
             windowIsDark = dark
-            if changedPlace {
+            if changedPlace || (changedFloor && hotel.location == .hall) {
                 seat = nil
                 switch hotel.location {
                 case .hall: position = SCNVector3(0, 1.58, 1.55)
@@ -619,7 +617,7 @@ private final class WalkHotelSceneView: SCNView {
             if let name = current.name, name.hasPrefix("hotel:") {
                 let p = root.convertPosition(hit.worldCoordinates, from: nil)
                 let reach = name.hasPrefix("hotel:stairs_") ? WalkHouseStairs.clickReach : 1.8
-                guard hypot(p.x - position.x, p.z - position.z) <= reach else { return }
+                guard name == "hotel:exit" || hypot(p.x - position.x, p.z - position.z) <= reach else { return }
                 held.stop()
                 select?(String(name.dropFirst(6)))
                 return
@@ -778,6 +776,15 @@ private struct HotelInteriorBuilder {
             plant(root, x: 5.2, z: 2.9)
             plant(root, x: -5.3, z: 3)
         case .hall:
+            if locationOverride == nil {
+                box(root, "hotelStairShaftBottom", 1.4, 0.1, 0.8, -5.1, -0.75, -0.3, "#78664f")
+                for z: CGFloat in [-0.72, 0.12] {
+                    box(root, "hotelStairShaftSide", 1.4, 0.7, 0.04, -5.1, -0.35, z, "#bd9b73")
+                }
+                for x: CGFloat in [-5.82, -4.38] {
+                    box(root, "hotelStairShaftEnd", 0.04, 0.7, 0.8, x, -0.35, -0.3, "#bd9b73")
+                }
+            }
             InteriorStaircase.add(to: root,
                                   name: locationOverride == nil ? "hotel:stairs_down" : "select:hotel:stairs_down",
                                   x: -4.8, up: false)
@@ -965,11 +972,19 @@ private struct HotelInteriorBuilder {
         }
     }
     private func number(_ root: SCNNode, _ value: Int, x: CGFloat, y: CGFloat, z: CGFloat) {
-        let text = SCNText(string: "\(value)", extrusionDepth: 0.01)
-        text.font = NSFont.boldSystemFont(ofSize: 0.35)
-        text.firstMaterial?.diffuse.contents = Palette.color("#f5d485")
+        box(root, "hotel:room:\(value)", 0.62, 0.4, 0.04, x, y + 0.12, z + 0.04, "#f5d485")
+        let text = SCNText(string: "\(value)", extrusionDepth: 0)
+        text.font = NSFont.boldSystemFont(ofSize: 24)
+        text.firstMaterial?.diffuse.contents = Palette.color("#503826")
+        text.firstMaterial?.lightingModel = .constant
         let node = SCNNode(geometry: text)
-        node.position = SCNVector3(x - 0.1, y, z)
+        let bounds = text.boundingBox
+        let width = bounds.max.x - bounds.min.x
+        let height = bounds.max.y - bounds.min.y
+        let scale = min(0.42 / max(width, 0.01), 0.25 / max(height, 0.01))
+        node.scale = SCNVector3(scale, scale, scale)
+        node.position = SCNVector3(x - (bounds.min.x + width / 2) * scale,
+                                   y + 0.12 - (bounds.min.y + height / 2) * scale, z + 0.07)
         node.name = "hotel:room:\(value)"
         root.addChildNode(node)
     }

@@ -144,13 +144,16 @@ struct WalkMarketView: View {
     var remoteSnapshot: WorldSnapshot? = nil
     var remotePreview: LANMarketPreview? = nil
     var remotePending = false
-    var remoteBuy: ((VisitorMarketOffer, Int, Int, @escaping () -> Bool) -> Result<Void, WalkCommerceFailure>)? = nil
+    var remoteBuy: ((VisitorMarketOffer, Int, Int, FoodKind?, CraftedProductSubtype?,
+                     @escaping () -> Bool) -> Result<Void, WalkCommerceFailure>)? = nil
 
     @EnvironmentObject private var preferences: Preferences
     @State private var feedback: String?
     @State private var feedbackState: DisplayedState?
     @State private var actionFailed = false
     @State private var quantity = "1"
+    @State private var selectedFoodKind: FoodKind?
+    @State private var selectedCraftedSubtype: CraftedProductSubtype?
 
     /// What the stall showed when the feedback was reported. Feedback is only
     /// shown while the stall still shows the same thing, so a sell-out, closed
@@ -243,64 +246,96 @@ struct WalkMarketView: View {
 
     private func offerDetails(_ offer: VisitorMarketOffer, displayedDay: Int) -> some View {
         let sellerName = displayedSnapshot.workers.first { $0.id == offer.sellerID }?.name ?? "#\(offer.sellerID)"
+        let foods = offer.item == .food ? (offer.foodInventory?.amounts ?? []).filter { $0.quantity > 0 } : []
+        let crafted = (offer.craftedInventory ?? []).filter { $0.quantity > 0 }
+        let foodKind = foods.contains { $0.kind == selectedFoodKind }
+            ? selectedFoodKind
+            : foods.first?.kind
+        let craftedSubtype = crafted.contains { $0.subtype == selectedCraftedSubtype }
+            ? selectedCraftedSubtype
+            : crafted.first?.subtype
+        let selectedFood = foodKind.flatMap { kind in foods.first { $0.kind == kind } }
+        let selectedCrafted = craftedSubtype.flatMap { subtype in crafted.first { $0.subtype == subtype } }
         let item: String
-        if offer.item == .food, let foodKind = offer.foodKind {
+        if let foodKind {
             item = "\(WalkCommerceText.foodIcon(foodKind)) \(WalkCommerceText.food(foodKind, language: preferences.language))"
+        } else if let craftedSubtype {
+            item = WalkCommerceText.crafted(craftedSubtype, language: preferences.language)
         } else {
-            item = offer.craftedSubtype.map { WalkCommerceText.crafted($0, language: preferences.language) }
-                ?? WalkCommerceText.item(offer.item, language: preferences.language)
+            item = WalkCommerceText.item(offer.item, language: preferences.language)
         }
-        let foods = offer.item == .food ? (offer.foodInventory?.amounts ?? []) : []
-        func points(_ kind: FoodKind) -> Int {
-            switch kind {
-            case .eggs, .apple, .pear: return 5
-            default: return 1
-            }
-        }
-        let maxItems = foods.isEmpty ? offer.remaining :
-            foods.reduce(0) { $0 + $1.quantity / points($1.kind) }
-        let sizes = Set(foods.map { points($0.kind) })
-        let unitPoints = sizes.count == 1 ? sizes.first : nil
+        let unitPoints = foodKind?.pointsPerItem ?? 1
+        let maxItems = selectedFood.map { $0.quantity / unitPoints }
+            ?? selectedCrafted?.quantity
+            ?? (foods.isEmpty && crafted.isEmpty ? offer.remaining : 0)
         let count = Int(quantity)
         let validCount = count.map { $0 > 0 && $0 <= maxItems } ?? false
         let total = count.flatMap { value -> Int? in
-            guard value > 0, value <= maxItems, let unit = unitPoints ?? (foods.isEmpty ? 1 : nil) else { return nil }
-            let (foodPoints, overflow) = value.multipliedReportingOverflow(by: unit)
+            guard value > 0, value <= maxItems else { return nil }
+            let (foodPoints, overflow) = value.multipliedReportingOverflow(by: unitPoints)
             guard !overflow else { return nil }
             let result = offer.price.multipliedReportingOverflow(by: foodPoints)
             return result.overflow ? nil : result.partialValue
         }
-        let variableTotal = validCount && !foods.isEmpty && sizes.count > 1
         return VStack(alignment: .leading, spacing: 12) {
-            Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
-                GridRow {
-                    Text(text("Voorwerp")).bold()
-                    Text(text("market.offer.seller")).bold()
-                    Text(text("market.offer.stock")).bold()
-                    Text(text(offer.item == .food ? "food.pricePerPoint" : "Prijs per stuk")).bold()
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(text("Voorwerp")).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(text("market.offer.seller")).frame(width: 66, alignment: .trailing)
+                    Text(text("market.offer.stock")).frame(width: 52, alignment: .trailing)
+                    Text(text(offer.item == .food ? "food.pricePerPoint" : "Prijs per stuk"))
+                        .frame(width: 84, alignment: .trailing)
                 }
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
                 Divider()
-                GridRow {
-                    if offer.item == .food, let inventory = offer.foodInventory, !inventory.amounts.isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(inventory.amounts, id: \.kind) { amount in
-                                Text("\(WalkCommerceText.foodIcon(amount.kind)) \(WalkCommerceText.food(amount.kind, language: preferences.language)) × \(amount.quantity / points(amount.kind)) (\(amount.quantity))")
-                            }
+                if !foods.isEmpty {
+                    ForEach(foods, id: \.kind) { amount in
+                        let pieces = amount.quantity / amount.kind.pointsPerItem
+                        let stock = amount.kind.pointsPerItem > 1
+                            ? "\(pieces) (\(amount.quantity))"
+                            : "\(amount.quantity)"
+                        offerRow(
+                            name: "\(WalkCommerceText.foodIcon(amount.kind)) \(WalkCommerceText.food(amount.kind, language: preferences.language))",
+                            seller: sellerName,
+                            stock: stock,
+                            price: AppLocalization.format("market.offer.coins", language: preferences.language, offer.price),
+                            selected: foodKind == amount.kind
+                        ) {
+                            selectedFoodKind = amount.kind
+                            selectedCraftedSubtype = nil
+                            quantity = "1"
                         }
-                    } else {
-                        Text(item)
                     }
-                    Text(sellerName)
-                    Text("\(offer.remaining)").monospacedDigit()
-                    Text(AppLocalization.format("market.offer.coins", language: preferences.language, offer.price)).monospacedDigit()
+                } else if !crafted.isEmpty {
+                    ForEach(crafted, id: \.subtype) { amount in
+                        offerRow(
+                            name: WalkCommerceText.crafted(amount.subtype, language: preferences.language),
+                            seller: sellerName,
+                            stock: "\(amount.quantity)",
+                            price: AppLocalization.format("market.offer.coins", language: preferences.language, offer.price),
+                            selected: craftedSubtype == amount.subtype
+                        ) {
+                            selectedFoodKind = nil
+                            selectedCraftedSubtype = amount.subtype
+                            quantity = "1"
+                        }
+                    }
+                } else {
+                    offerRow(
+                        name: item,
+                        seller: sellerName,
+                        stock: "\(offer.remaining)",
+                        price: AppLocalization.format("market.offer.coins", language: preferences.language, offer.price),
+                        selected: true,
+                        action: {}
+                    )
                 }
             }
             WalkQuantityPicker(value: $quantity, maximum: maxItems, language: preferences.language)
             if let total {
                 Text("\(text("walk.quantity.total")): \(AppLocalization.format("market.total.coins", language: preferences.language, total))")
                     .monospacedDigit()
-            } else if variableTotal {
-                Text(text("food.totalVaries")).font(.caption)
             } else {
                 Text(text(validCount ? "De wijziging zou een getallenlimiet overschrijden." : "walk.quantity.invalid"))
                     .font(.caption).foregroundStyle(.red)
@@ -308,11 +343,13 @@ struct WalkMarketView: View {
             Button(text("walk.purchase.buy")) {
                 let result: Result<Void, WalkCommerceFailure>
                 if let remoteBuy {
-                    result = remoteBuy(offer, count ?? 0, displayedDay, { currentMarketID() == marketID })
+                    result = remoteBuy(offer, count ?? 0, displayedDay, foodKind, craftedSubtype,
+                                       { currentMarketID() == marketID })
                 } else {
                     result = controller.visitorBuy(offer, marketID: marketID, expectedGeneration: expectedGeneration,
                                                    currentMarketID: currentMarketID, expectedDay: displayedDay,
-                                                   quantity: count ?? 0)
+                                                   quantity: count ?? 0, foodKind: foodKind,
+                                                   craftedSubtype: craftedSubtype)
                 }
                 if remoteBuy != nil, case .success = result {
                     feedback = nil
@@ -325,8 +362,38 @@ struct WalkMarketView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(controller.visitorInventory == nil || remotePending ||
-                      (total == nil && !variableTotal))
+                      total == nil)
         }
+    }
+
+    private func offerRow(name: String, seller: String, stock: String, price: String,
+                          selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(name)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(seller)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(width: 66, alignment: .trailing)
+                Text(stock)
+                    .monospacedDigit()
+                    .frame(width: 52, alignment: .trailing)
+                Text(price)
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .frame(width: 84, alignment: .trailing)
+            }
+            .font(.caption)
+            .padding(6)
+            .background(selected ? Color.accentColor.opacity(0.2) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var legacyInventoryControls: some View {

@@ -250,7 +250,7 @@ final class WalkAroundConversationSession: ObservableObject {
         // The curated bilingual exchanges guarantee D-589's reply language.
         // Mixing a generated question with an unrelated translated answer is
         // incoherent, and a model's language cannot be verified from its text.
-        if providerAvailable, resident.conversationLanguage == nil, let provider {
+        if !exchanges.isEmpty, providerAvailable, resident.conversationLanguage == nil, let provider {
             generated = try? await provider(context)
         } else {
             generated = nil
@@ -263,7 +263,7 @@ final class WalkAroundConversationSession: ObservableObject {
         } else {
             // Once generation fails, do not repeat a potentially 30-second
             // failure on every click. Use the paired example response.
-            providerAvailable = false
+            if !exchanges.isEmpty { providerAvailable = false }
             exchange = selection?.exchange ?? examples.first
         }
         if let exchange {

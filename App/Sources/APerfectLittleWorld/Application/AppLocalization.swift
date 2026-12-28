@@ -1367,6 +1367,7 @@ enum AppLocalization {
         "follow.worker.message", "follow.queen.message", "gather.notice.result",
         "house.person.floorDemo", "house.person.skillLevel", "school.location.demo",
         "house.budget.coins", "queen.card.coins", "market.offer.coins",
+        "market.offer.subtype",
         "market.total.coins", "castle.treasury.coins", "castle.finance.coins"
     ]
 

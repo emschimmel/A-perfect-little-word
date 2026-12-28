@@ -820,6 +820,7 @@ struct SceneBuilder {
                     for x: Float in [-0.555, 0.555] {
                         box(group, 0.21, 0.055, 0.055, x, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
                     }
+                    box(group, 0.9, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "meadowFenceGateRail"
                 } else {
                     box(group, 1.32, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
                 }
@@ -830,6 +831,9 @@ struct SceneBuilder {
                     box(group, 0.075, 0.38, 0.075, along, 0.34, side, Palette.color("#98724c")).name = "meadowFencePost"
                 }
             }
+        }
+        for x: Float in [-0.45, 0.45] {
+            box(group, 0.075, 0.38, 0.075, x, 0.34, 0.66, Palette.color("#98724c")).name = "meadowFenceGatePost"
         }
 
         let stable = SCNNode()
@@ -2912,7 +2916,6 @@ struct SceneBuilder {
             )
             let material = SCNMaterial()
             material.diffuse.contents = color
-            material.lightingModel = .constant
             material.isDoubleSided = true
             geometry.materials = [material]
             let bank = SCNNode(geometry: geometry)

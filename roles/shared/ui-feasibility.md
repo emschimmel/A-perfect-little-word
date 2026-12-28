@@ -257,6 +257,13 @@ telephone call, gift, go-home, specific work instruction, outdoor chicken and
 numbered farm animal rewards follow matching actions. Farm animal slots are
 presentation identities, not individual simulated livestock.
 
+## Contract v80 (workplace search items)
+
+The existing search-item building ID, floor and local position may identify a
+crafting workshop or gathering office. Rendering and collection use the Walk
+interior; running-app visibility and reachability still require validation.
+Multiplayer peers need the same snapshot version.
+
 ## Contract v40 (worker skill XP)
 
 `WorkerView.skillProgress` supplies each known skill's level, fractional

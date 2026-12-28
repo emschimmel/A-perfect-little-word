@@ -132,8 +132,10 @@ Examples shown in the panel:
   remain excluded (D-640). Use accessible interiors across building types,
   including workplaces, gathering offices, school, chicken coops, castle and
   farms, as well as houses, random floors and outdoor locations (D-662/D-672).
-  The implemented placement and interaction behavior was accepted by the user
-  during running-app testing.
+  Running-app acceptance covered the implementation then available. Crafting
+  workshops and gathering offices now have provisional placement, rendering
+  and collection; their interactive acceptance remains open. Other non-house
+  interiors remain unimplemented.
 - At most 50% of find quests may be outside the village. The village boundary
   is the existing wildlife rectangle around roads and building positions
   (D-663); house interiors count as inside. The limit also applies when the
@@ -270,10 +272,12 @@ Examples shown in the panel:
 
 ## Implementation and acceptance
 
-The feature is implemented across the per-game setting, visitor skills,
+The feature is partly implemented across the per-game setting, visitor skills,
 daylight quests, search-item placement and interaction, action completion,
-reward queue, localization, snapshots and persistence. The user has tested and
-accepted the complete feature in the running app. Automated regressions cover
+reward queue, localization, snapshots and persistence. The user tested the
+implementation then available in the running app. Workshop and gathering-office
+placements need interactive validation; other D-672 non-house interior
+placements and collection remain open. Automated regressions cover
 seeded sunrise generation, exact-save restoration and idempotent reward
 settlement; see `roles/shared/v1-build-plan.md`.
 

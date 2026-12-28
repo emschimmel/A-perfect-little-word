@@ -42,8 +42,6 @@ struct WalkHouseStorageView: View {
     @State private var quantity = "1"
     @State private var error: String?
     @State private var saveFailed = false
-    @State private var reaction: MoodView?
-    @State private var reactionResidentCount: Int?
 
     private func text(_ key: String) -> String {
         AppLocalization.string(key, language: preferences.language)
@@ -234,16 +232,6 @@ struct WalkHouseStorageView: View {
             .frame(width: 460)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
             .shadow(radius: 12)
-
-            if let reaction {
-                reactionBanner(reaction)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .onAppear {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                            withAnimation { self.reaction = nil }
-                        }
-                    }
-            }
         }
         .onChange(of: controller.persistenceError) { previous, current in
             if previous != nil, current == nil, saveFailed {
@@ -255,8 +243,6 @@ struct WalkHouseStorageView: View {
             guard let notice, notice.sourceID == remoteParticipantID,
                   notice.reaction.houseID == houseID, notice.isFood == session.isFood,
                   contextIsValid() else { return }
-            reactionResidentCount = notice.reaction.residentCount
-            reaction = notice.reaction.mood
             onReaction(notice.reaction.mood, notice.reaction.residentCount)
         }
     }
@@ -361,45 +347,12 @@ struct WalkHouseStorageView: View {
         return (item.foodKind ?? .bread) == kind
     }
 
-    private var presentHouseResidents: [WorkerView] {
-        let housePosition = snapshot.houses.first(where: { $0.id == houseID })?.position
-        return snapshot.workers.filter {
-            !$0.isDead && $0.homeID == houseID && ($0.position == nil || $0.position == housePosition)
-        }
-    }
-
-    @ViewBuilder
-    private func reactionBanner(_ mood: MoodView) -> some View {
-        let count = reactionResidentCount ?? presentHouseResidents.count
-        HStack(spacing: 8) {
-            HStack(spacing: 2) {
-                ForEach(0..<min(count, 6), id: \.self) { _ in
-                    Image(systemName: "figure.walk")
-                        .font(.title3)
-                }
-                if count > 6 { Text("+\(count - 6)").font(.caption) }
-            }
-            Image(systemName: mood == .angry ? "face.smiling.inverse" : "face.smiling")
-                .font(.title2)
-                .foregroundStyle(mood == .angry ? .red : .green)
-            Text(mood == .angry
-                 ? (preferences.language.rawValue == "nl" ? "Bewoners komen boos aanlopen!" : "Residents come over angry!")
-                 : (preferences.language.rawValue == "nl" ? "Bewoners komen blij aanlopen!" : "Residents come over happily!"))
-                .font(.headline)
-        }
-        .padding(12)
-        .background(.ultraThickMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(radius: 8)
-    }
-
     private func handleTransfer(_ result: Result<Void, WalkCommerceFailure>) {
         switch result {
         case .success:
             error = nil
             quantity = "1"
             let moodReaction = controller.walkHouseStorageReaction // D-827
-            reactionResidentCount = nil
-            reaction = moodReaction
             if let moodReaction { onReaction(moodReaction, nil) }
         case .failure(let failure):
             error = WalkCommerceText.message(failure, language: preferences.language)

@@ -54,6 +54,9 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
   restaurants (D-814). Each issue promotes the next feast strictly after its
   publication day. The feast date is projected and presented in every
   supported language; running-app verification is open.
+- An issue published during fair week carries a fair advertisement (D-866).
+  The normal publication schedule remains unchanged; any effect on attendance
+  is undecided. This advertisement is not implemented yet.
 - Existing restaurants advertise at publication; the saved list and names do
   not change if a restaurant is renamed or removed afterward. A living member
   of a household must have read the issue for the advertisement to influence

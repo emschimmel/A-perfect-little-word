@@ -1,8 +1,14 @@
 # Engine ↔ UI Data Contract
 
-**Version 78 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 80 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v80 change (D-672/D-871):** `ScavengerSearchItemState.buildingID` may identify
+an accessible crafting workshop or gathering office as well as a house. These
+workplace items use floor 0 and local interior x/z coordinates. The existing
+optional fields and old saved positions remain compatible. Multiplayer peers
+must use the same snapshot version. Interactive acceptance remains open.
 
 **v78 change (D-829, partial):** The optional `hotel.remoteGuests` projection
 contains stable visitor IDs, names, current hotel locations, bookings and
@@ -420,7 +426,7 @@ requires the closed-bridge/presentation validation and five distinct visible
 types. The App instead installs a practical projection immediately before
 07:00, falling back to the marker's footprint when the standard clearance
 cannot place five. A daily seeded pool of up to 30 yields up to six potential
-placements, with at most one outdoor item and one per house floor in the current
+placements, with at most one outdoor item and one per interior floor in the current
 selection; six compatible locations are not guaranteed. Fewer placements or no projection use other existing actions to
 fill the list when possible. Without a projection, action reach is not
 established. Overlarge projection grids are bounded around the village square.

@@ -84,10 +84,14 @@ extension World {
             return stock
         }
 
-        mutating func takeCraftedUnit() -> CraftedProductSubtype? {
-            guard var stock = craftedStock(), !stock.isEmpty, let subtype = stock[0].subtype else { return nil }
-            stock[0].quantity -= 1
-            if stock[0].quantity == 0 { stock.removeFirst() }
+        mutating func takeCraftedUnit(subtype selectedSubtype: CraftedProductSubtype? = nil) -> CraftedProductSubtype? {
+            guard var stock = craftedStock(),
+                  let index = selectedSubtype.flatMap({ selected in
+                      stock.firstIndex { $0.subtype == selected }
+                  }) ?? stock.indices.first,
+                  let subtype = stock[index].subtype else { return nil }
+            stock[index].quantity -= 1
+            if stock[index].quantity == 0 { stock.remove(at: index) }
             craftedInventory = stock
             productSubtype = stock.first?.subtype
             return subtype

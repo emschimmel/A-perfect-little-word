@@ -283,7 +283,7 @@ struct MapSceneTests {
 
     @MainActor @Test func realEngineClockAdvances() {
         let controller = EngineController(seed: 42)
-        #expect(controller.snapshot.schemaVersion == 79)
+        #expect(controller.snapshot.schemaVersion == 80)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 1)

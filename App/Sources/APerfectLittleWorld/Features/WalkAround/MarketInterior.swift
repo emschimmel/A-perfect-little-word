@@ -159,6 +159,12 @@ struct MarketInteriorBuilder {
     func build() -> SCNScene {
         let scene = SCNScene(), root = scene.rootNode
         _ = Palette.configureLighting(scene: scene, snapshot: snapshot, style: style)
+        let ground = SCNNode(geometry: SCNPlane(width: 200, height: 200))
+        ground.name = "ground"
+        ground.position.y = -0.23
+        ground.eulerAngles.x = -.pi / 2
+        ground.geometry?.firstMaterial?.diffuse.contents = Palette.ground(snapshot.season)
+        root.addChildNode(ground)
         box(root, "marketSquare", 15, 0.22, 10, 0, -0.11, 0, "#cbb99c")
         for i in -5...5 { box(root, "paving", 0.035, 0.015, 10, Float(i) * 1.3, 0.015, 0, "#b3a184") }
         for row in 0..<2 {

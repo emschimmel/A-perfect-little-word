@@ -1843,7 +1843,7 @@ struct ContentView: View {
                             if walk.isActive && !busRideLocked && !walkHotelInteriorPresented {
                                 WalkControls(walk: walk, language: preferences.language,
                                              zoom: $walkFieldOfView, exit: exitWalk,
-                                             leaveBuilding: walk.leaveCastle)
+                                             leaveBuilding: leaveWalkCastle)
                             } else if !walk.isActive {
                                 mapControls
                             }
@@ -2021,7 +2021,7 @@ struct ContentView: View {
                         .overlay(alignment: .bottomLeading) {
                             WalkControls(walk: walk, language: preferences.language,
                                          zoom: $walkFieldOfView, exit: exitWalk,
-                                         leaveBuilding: walk.leaveCastle)
+                                         leaveBuilding: leaveWalkCastle)
                                 .padding(10)
                         }
                 }
@@ -2036,12 +2036,13 @@ struct ContentView: View {
                                                                       generation: mapGeneration)
                                        },
                                        clearRemotePreview: { remoteMarketBridge.clear() },
-                                       remoteBuy: { offer, quantity, day, isCurrent in
+                                       remoteBuy: { offer, quantity, day, foodKind, craftedSubtype, isCurrent in
                                            guard let participantID = activeVillageContext.remoteParticipantID else {
                                                return .failure(.contextChanged)
                                            }
                                            return requestRemoteMarketPurchase(
-                                            offer, quantity: quantity, day: day, participantID: participantID,
+                                            offer, quantity: quantity, day: day, foodKind: foodKind,
+                                            craftedSubtype: craftedSubtype, participantID: participantID,
                                             generation: mapGeneration, contextIsValid: isCurrent)
                                        },
                                        marketID: marketID,
@@ -3000,7 +3001,8 @@ struct ContentView: View {
     }
 
     private func requestRemoteMarketPurchase(
-        _ offer: VisitorMarketOffer, quantity: Int, day: Int, participantID: String,
+        _ offer: VisitorMarketOffer, quantity: Int, day: Int, foodKind: FoodKind?,
+        craftedSubtype: CraftedProductSubtype?, participantID: String,
         generation: Int, contextIsValid: @escaping () -> Bool
     ) -> Result<Void, WalkCommerceFailure> {
         func isCurrent() -> Bool {
@@ -3021,13 +3023,13 @@ struct ContentView: View {
         }
         guard !requests.contains(where: {
             guard $0.destinationID == participantID,
-                  case .purchase(let marketID, _, _, _, _, _, _, _) = $0.acquisition else { return false }
+                  case .purchase(let marketID, _, _, _, _, _, _, _, _) = $0.acquisition else { return false }
             return marketID == offer.marketID
         }) else { return .failure(.unavailable) }
         let acquisition = RemoteVisitorAcquisition.purchase(
             marketID: offer.marketID, stall: offer.stall, sellerID: offer.sellerID,
             item: offer.item, price: offer.price, quantity: quantity,
-            subtype: offer.craftedSubtype, expectedDay: day)
+            subtype: craftedSubtype, foodKind: foodKind, expectedDay: day)
         return queueRemoteAcquisition(acquisition, participantID: participantID,
                                       generation: generation, contextIsValid: isCurrent)
     }
@@ -3812,6 +3814,14 @@ struct ContentView: View {
         controller.suspendVisitorAction()
     }
 
+    private func leaveWalkCastle() {
+        guard activeSnapshot.castle.bridge == .open else {
+            walk.showNotice(preferences.text("map.bridge.notFullyOpen"))
+            return
+        }
+        walk.leaveCastle()
+    }
+
     private func leaveWalkBuilding(expectedGeneration: Int? = nil) {
         guard expectedGeneration == nil || expectedGeneration == controller.gameGeneration else { return }
         if activeVillageContext.isLocal, controller.remoteVisitorCraftingDestinationID == nil {
@@ -3938,7 +3948,7 @@ struct ContentView: View {
     }
 
     private func conversationBackend(generation: Int, telephone: TelephoneCallContext? = nil) -> WalkAroundConversationBackend {
-        let source = walkResidentSource
+        let source = telephone.map { WalkConversationSource.telephone($0) } ?? walkResidentSource
         let sceneIsCurrent = walkResidentSceneIsCurrent
         return WalkAroundConversationBackend(
             capabilities: .init(

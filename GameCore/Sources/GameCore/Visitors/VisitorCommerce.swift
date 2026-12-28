@@ -90,10 +90,16 @@ public struct VisitorMarketOffer: Codable, Equatable, Sendable {
     public let sellerID: ID
     public let item: VisitorItemKind
     public let craftedSubtype: CraftedProductSubtype?
+    public let craftedInventory: [VisitorCraftedOfferAmount]?
     public let foodKind: FoodKind?
     public let foodInventory: FoodInventory?
     public let remaining: Int
     public let price: Int
+}
+
+public struct VisitorCraftedOfferAmount: Codable, Equatable, Sendable {
+    public let subtype: CraftedProductSubtype
+    public let quantity: Int
 }
 
 public enum VisitorCommerceError: Error, Codable, Equatable, Sendable {
@@ -218,17 +224,22 @@ extension GameEngine {
                 guard let foods = offer.foodInventory, foods.isValid,
                       foods.total == offer.remaining else { return .failure(.invalidOffer) }
             }
-            let crafted: World.ProductSalesDay.Amount?
+            let crafted: [VisitorCraftedOfferAmount]?
             if let product = offer.product, CraftedProductSubtype.defaultSubtype(for: product) != nil {
-                guard let stock = offer.craftedStock(), let first = stock.first else { return .failure(.invalidOffer) }
-                crafted = first
+                guard let stock = offer.craftedStock(), !stock.isEmpty else { return .failure(.invalidOffer) }
+                let amounts = stock.compactMap { amount in
+                    amount.subtype.map { VisitorCraftedOfferAmount(subtype: $0, quantity: amount.quantity) }
+                }
+                guard amounts.count == stock.count else { return .failure(.invalidOffer) }
+                crafted = amounts
             } else {
                 crafted = nil
             }
             offers.append(VisitorMarketOffer(marketID: marketID, stall: stall, sellerID: offer.sellerID,
-                                             item: kind, craftedSubtype: crafted?.subtype, foodKind: offer.foodKind,
+                                             item: kind, craftedSubtype: crafted?.first?.subtype,
+                                             craftedInventory: crafted, foodKind: offer.foodKind,
                                              foodInventory: offer.foodInventory,
-                                             remaining: crafted?.quantity ?? offer.remaining, price: offer.price))
+                                             remaining: offer.remaining, price: offer.price))
         }
         return .success(offers.sorted { $0.stall == $1.stall ? $0.sellerID < $1.sellerID : $0.stall < $1.stall })
     }
@@ -238,7 +249,8 @@ extension GameEngine {
     @discardableResult
     public func visitorBuy(marketID: ID, stall: Int, sellerID: ID,
                            expectedItem: VisitorItemKind, expectedPrice: Int,
-                           expectedSubtype: CraftedProductSubtype? = nil) -> Result<VisitorItem, VisitorCommerceError> {
+                           expectedSubtype: CraftedProductSubtype? = nil,
+                           expectedFoodKind: FoodKind? = nil) -> Result<VisitorItem, VisitorCommerceError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard world.visitorInventory != nil else { return .failure(.inventoryUnavailable) }
@@ -259,13 +271,22 @@ extension GameEngine {
         guard let kind = visitorItemKind(offer), offer.price > 0, offer.remaining > 0,
               offer.sold >= 0, offer.proceeds >= 0,
               world.houses.contains(where: { $0.id == offer.houseID }) else { return .failure(.invalidOffer) }
-        guard kind == expectedItem, offer.price == expectedPrice else { return .failure(.offerUnavailable) }
+        guard kind == expectedItem, offer.price == expectedPrice,
+              expectedSubtype == nil || expectedSubtype?.itemKind == kind,
+              expectedFoodKind == nil || kind == .food else { return .failure(.offerUnavailable) }
         guard case .success(let available) = visitorMarketOffers(marketID: marketID) else {
             return .failure(.invalidOffer)
         }
-        guard available.contains(where: {
-            $0.stall == stall && $0.sellerID == sellerID &&
-                (expectedSubtype == nil || $0.craftedSubtype == expectedSubtype)
+        guard available.contains(where: { availableOffer in
+            guard availableOffer.stall == stall, availableOffer.sellerID == sellerID else { return false }
+            let hasCraftedSubtype = expectedSubtype.map { subtype in
+                availableOffer.craftedSubtype == subtype ||
+                    (availableOffer.craftedInventory?.contains { $0.subtype == subtype && $0.quantity > 0 } ?? false)
+            } ?? true
+            let hasFoodKind = expectedFoodKind.map { foodKind in
+                (availableOffer.foodInventory?.quantity(of: foodKind) ?? 0) >= foodKind.pointsPerItem
+            } ?? true
+            return hasCraftedSubtype && hasFoodKind
         }),
               let seller = world.people.firstIndex(where: { $0.id == sellerID }) else {
             return .failure(.offerUnavailable)
@@ -278,13 +299,21 @@ extension GameEngine {
             guard var foods = offer.foodInventory, foods.total == offer.remaining else {
                 return .failure(.invalidOffer)
             }
-            var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
-            guard let purchased = foods.takeRandomWholeItem(maximumPoints: offer.remaining, using: &rng),
-                  let food = purchased.amounts.first else { return .failure(.invalidOffer) }
-            purchasedFoodKind = food.kind
-            purchasedPoints = food.quantity
+            if let expectedFoodKind {
+                purchasedPoints = expectedFoodKind.pointsPerItem
+                guard foods.remove(purchasedPoints, of: expectedFoodKind) else {
+                    return .failure(.offerUnavailable)
+                }
+                purchasedFoodKind = expectedFoodKind
+            } else {
+                var rng = world.foodCompositionRNG ?? SplitMix64(seed: world.seed ^ 0x464F_4F44_5459_5045)
+                guard let purchased = foods.takeRandomWholeItem(maximumPoints: offer.remaining, using: &rng),
+                      let food = purchased.amounts.first else { return .failure(.invalidOffer) }
+                purchasedFoodKind = food.kind
+                purchasedPoints = food.quantity
+                updatedFoodRNG = rng
+            }
             updatedFoods = foods
-            updatedFoodRNG = rng
         }
         if offer.remaining == purchasedPoints {
             guard let home = world.houses.first(where: { $0.id == offer.houseID }),
@@ -312,7 +341,9 @@ extension GameEngine {
         var updatedOffer = offer
         let purchasedSubtype: CraftedProductSubtype?
         if let product = offer.product, CraftedProductSubtype.defaultSubtype(for: product) != nil {
-            guard let subtype = updatedOffer.takeCraftedUnit() else { return .failure(.invalidOffer) }
+            guard let subtype = updatedOffer.takeCraftedUnit(subtype: expectedSubtype) else {
+                return .failure(expectedSubtype == nil ? .invalidOffer : .offerUnavailable)
+            }
             purchasedSubtype = subtype
         } else {
             purchasedSubtype = nil
@@ -340,22 +371,35 @@ extension GameEngine {
     @discardableResult
     public func visitorBuy(marketID: ID, stall: Int, sellerID: ID,
                            expectedItem: VisitorItemKind, expectedPrice: Int,
-                           quantity: Int, expectedSubtype: CraftedProductSubtype? = nil) -> Result<[VisitorItem], VisitorCommerceError> {
+                           quantity: Int, expectedSubtype: CraftedProductSubtype? = nil,
+                           expectedFoodKind: FoodKind? = nil) -> Result<[VisitorItem], VisitorCommerceError> {
         guard quantity > 0 else { return .failure(.invalidQuantity) }
         switch visitorMarketOffers(marketID: marketID) {
         case .failure(let error): return .failure(error)
         case .success(let offers):
             guard let offer = offers.first(where: { $0.stall == stall && $0.sellerID == sellerID }),
                   offer.item == expectedItem, offer.price == expectedPrice,
-                  expectedSubtype == nil || offer.craftedSubtype == expectedSubtype,
-                  quantity <= offer.remaining else { return .failure(.offerUnavailable) }
+                  expectedSubtype.map({ subtype in
+                      offer.craftedInventory?.contains {
+                          $0.subtype == subtype && $0.quantity >= quantity
+                      } ?? (offer.craftedSubtype == subtype && quantity <= offer.remaining)
+                  }) ?? true,
+                  expectedFoodKind.map({ kind in
+                      offer.foodInventory.map {
+                          $0.quantity(of: kind) / kind.pointsPerItem >= quantity
+                      } ?? false
+                  }) ?? true,
+                  expectedFoodKind == nil || expectedItem == .food,
+                  expectedSubtype == nil || expectedSubtype?.itemKind == expectedItem else {
+                return .failure(.offerUnavailable)
+            }
         }
         let original = world
         var purchased: [VisitorItem] = []
         for _ in 0..<quantity {
             switch visitorBuy(marketID: marketID, stall: stall, sellerID: sellerID,
                               expectedItem: expectedItem, expectedPrice: expectedPrice,
-                              expectedSubtype: expectedSubtype) {
+                              expectedSubtype: expectedSubtype, expectedFoodKind: expectedFoodKind) {
             case .success(let item): purchased.append(item)
             case .failure(let error):
                 world = original

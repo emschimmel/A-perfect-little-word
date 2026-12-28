@@ -340,7 +340,8 @@ struct WalkBuildingInterior: View {
     private func select(_ value: String) {
         if value.hasPrefix("scavengerSearchItem:"),
            let id = ID(value.dropFirst("scavengerSearchItem:".count)) {
-            guard isHouse, floor >= 0, walk.isActive, walk.buildingID == buildingID else {
+            guard (isHouse || building != nil), floor >= 0, walk.isActive,
+                  walk.buildingID == buildingID else {
                 walk.showNotice(preferences.text("hunt.generationUnavailable"))
                 return
             }
@@ -1310,11 +1311,8 @@ final class WalkBuildingSceneView: SCNView {
         }
         if let context = residentContext, context.isHouse, context.floor == 0,
            storageNode?.name == "houseFridge" {
-            let point = root.convertPosition(hit.worldCoordinates, from: nil)
-            if hypot(point.x - position.x, point.z - position.z) <= 3.2 {
-                heldKeys.stop()
-                select?("houseStorage:fridge")
-            }
+            heldKeys.stop()
+            select?("houseStorage:fridge")
             return
         }
         if selectResident(for: hit, root: root) { return }
@@ -1457,9 +1455,21 @@ final class WalkBuildingSceneView: SCNView {
                     let hitPosition = root.convertPosition(hit.worldCoordinates, from: nil)
                     let stair = current.childNodes.contains { $0.name == "stairWell" } ||
                         (current.parent?.childNodes.contains { $0.name == "stairWell" } == true)
-                    guard stair ? WalkHouseStairs.permits(visitor: position, hit: hitPosition) :
-                        WalkInteriorPortalAccess.permits(visitor: position, hit: hitPosition) else { return }
                     let target = String(name.dropFirst("select:".count))
+                    let isBarnEntry: Bool
+                    if target == "barn:inside", let context = residentContext, !context.barn {
+                        isBarnEntry = interactionSnapshot?.buildings.contains {
+                            $0.id == context.buildingID && $0.type == .farmAnimals
+                        } == true || interactionSnapshot?.meadows.contains {
+                            $0.id == context.buildingID
+                        } == true
+                    } else {
+                        isBarnEntry = false
+                    }
+                    guard isBarnEntry || (stair
+                        ? WalkHouseStairs.permits(visitor: position, hit: hitPosition)
+                        : WalkInteriorPortalAccess.permits(visitor: position, hit: hitPosition)) else { return }
+                    heldKeys.stop()
                     select?(target)
                     return
                 }

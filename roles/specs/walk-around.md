@@ -89,6 +89,8 @@ tracked in `../shared/v1-build-plan.md`.
 - Conversations pause the simulation and end after five exchanges or Bye.
   Closing always resumes time, even if it was paused before the conversation
   (D-532/D-533).
+- The greeting uses a curated exchange immediately; an enabled local dialogue
+  model may generate later replies without delaying the start.
 - After the greeting, three random unused follow-up lines are offered as
   buttons; selecting one produces a matching reply. A line is not repeated
   within that conversation (D-620).

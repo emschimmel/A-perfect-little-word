@@ -395,6 +395,7 @@
 "notifications.title" = "Benachrichtigungen";
 "sim.error.unknown" = "Unbekannter Simulationsfehler.";
 "market.offer.stock" = "Auf Lager";
+"market.offer.subtype" = "Typ auswählen";
 "farm.card.stock" = "Auf Lager";
 "opbrengst_vandaag" = "Ertrag heute";
 "market.openState.open" = "Offen";

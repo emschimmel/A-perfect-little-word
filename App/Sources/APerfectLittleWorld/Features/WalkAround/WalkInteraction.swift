@@ -27,7 +27,7 @@ enum WalkConversationSource {
         switch self {
         case .telephone(let call):
             return buildingID == nil && marketID == nil && castleRoom == nil &&
-                call.canCall(id, in: snapshot, generation: generation)
+                call.canContinue(id, in: snapshot, generation: generation)
         case .outdoor(let position):
             return buildingID == nil && marketID == nil && castleRoom == nil &&
                 snapshot.workers.contains { $0.id == id && !$0.isDead && $0.position == position }

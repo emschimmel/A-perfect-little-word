@@ -59,6 +59,18 @@ import GameCore
         #expect(controller.snapshot.dayProgress > 0 && controller.snapshot.speed == 5)
     }
 
+    @MainActor @Test func moodUpdatePreservesPublishedClockState() throws {
+        let controller = EngineController(seed: 123)
+        let residentID = try #require(controller.snapshot.workers.first?.id)
+        controller.setSpeed(5)
+        controller.togglePause()
+        controller.registerMoodBoost(personID: residentID)
+        #expect(controller.snapshot.isPaused && controller.snapshot.speed == 5)
+        controller.togglePause()
+        controller.registerMoodBoost(personID: residentID)
+        #expect(!controller.snapshot.isPaused && controller.snapshot.speed == 5)
+    }
+
     @MainActor @Test func failedSwitchAndActiveDeletionDoNotRunClock() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let controller = EngineController(seed: 123, saveRoot: dir)

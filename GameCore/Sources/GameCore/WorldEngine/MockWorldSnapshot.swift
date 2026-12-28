@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 78; illustrative village data.
+// Mock snapshot for contract schemaVersion 80; illustrative village data.
 //
 
 import Foundation
@@ -114,7 +114,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 79, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 80, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -193,6 +193,20 @@ public enum MockWorldSnapshot {
         snapshot.feast = nil
         snapshot.castleClearance = StarterLayout.sorted(
             StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
+        return snapshot
+    }
+
+    public static func makeWorkplaceSearchDay() -> WorldSnapshot {
+        var snapshot = make()
+        snapshot.scavengerHuntEnabled = true
+        snapshot.scavengerHunt = ScavengerHuntDayState(
+            day: snapshot.day,
+            quests: [.init(id: 901, kind: .find, displayKey: "hunt.find.redCone",
+                           targetID: nil, targetKey: nil, itemKind: nil, searchItemID: 902,
+                           isCompleted: false, rewardGranted: false, rewardKind: nil, rewardQuantity: nil)],
+            searchItems: [.init(id: 902, kindKey: "redCone", position: GridPoint(x: -5, y: 3),
+                                buildingID: 101, isCollected: false, floor: 0)],
+            generationBlockers: [])
         return snapshot
     }
 

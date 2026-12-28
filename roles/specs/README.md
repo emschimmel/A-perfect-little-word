@@ -56,6 +56,9 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
 - `restaurants.md` — restaurant rules (D-724/D-725/D-749–D-752) and Cooking
   skill (D-733/D-735/D-736).
 - `feast.md` — end-of-season feast rules (D-726/D-747–D-748/D-753–D-756).
+- `kermis.md` — partly decided annual spring fair with a Walk-mode roller coaster,
+  carousel, food stalls, visible souvenirs and a weekly-newspaper advertisement;
+  operational design decisions remain open.
 - `hotel.md` — permanent hotel building and Walk-mode overnight stay
   (D-765–D-770); running-app acceptance remains open.
 - `multiplayer.md` — local-network discovery and metadata-only connection

@@ -3,7 +3,7 @@ import Foundation
 public enum FoodKind: String, Codable, Hashable, Sendable, CaseIterable {
     case milk, eggs, chickenLegs, meat, cheese, lamb, bread, potato, corn, vegetables, apple, pear
 
-    var pointsPerItem: Int {
+    public var pointsPerItem: Int {
         [.eggs, .apple, .pear].contains(self) ? 5 : 1
     }
 }

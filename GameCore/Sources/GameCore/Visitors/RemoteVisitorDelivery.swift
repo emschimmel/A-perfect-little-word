@@ -42,7 +42,8 @@ func remoteVisitorItemsAreValid(_ items: [VisitorItem]) -> Bool {
 
 public enum RemoteVisitorAcquisition: Codable, Equatable, Sendable {
     case purchase(marketID: ID, stall: Int, sellerID: ID, item: VisitorItemKind,
-                  price: Int, quantity: Int, subtype: CraftedProductSubtype?, expectedDay: Int? = nil)
+                  price: Int, quantity: Int, subtype: CraftedProductSubtype?,
+                  foodKind: FoodKind?, expectedDay: Int? = nil)
     case houseStock(houseID: ID, kind: VisitorItemKind, quantity: Int,
                     foodKind: FoodKind?, subtype: CraftedProductSubtype?)
     case houseDeposit(houseID: ID, items: [VisitorItem])
@@ -55,9 +56,10 @@ public enum RemoteVisitorAcquisition: Codable, Equatable, Sendable {
 
     fileprivate var isValid: Bool {
         switch self {
-        case let .purchase(marketID, stall, sellerID, item, price, quantity, subtype, expectedDay):
+        case let .purchase(marketID, stall, sellerID, item, price, quantity, subtype, foodKind, expectedDay):
             return marketID > 0 && stall >= 0 && sellerID > 0 && price > 0 && quantity > 0 &&
-                (subtype == nil || subtype?.itemKind == item) && (expectedDay.map { $0 > 0 } ?? true)
+                (subtype == nil || subtype?.itemKind == item) &&
+                (foodKind == nil || item == .food) && (expectedDay.map { $0 > 0 } ?? true)
         case let .houseStock(houseID, kind, quantity, foodKind, subtype):
             return houseID > 0 && quantity > 0 && (kind == .food || foodKind == nil) &&
                 (subtype == nil || subtype?.itemKind == kind)
@@ -84,9 +86,10 @@ public enum RemoteVisitorAcquisition: Codable, Equatable, Sendable {
     fileprivate func matches(_ items: [VisitorItem]) -> Bool {
         guard isValid else { return false }
         switch self {
-        case let .purchase(_, _, _, kind, _, quantity, subtype, _):
+        case let .purchase(_, _, _, kind, _, quantity, subtype, foodKind, _):
             return items.count == quantity && items.allSatisfy {
-                $0.kind == kind && (subtype == nil || $0.craftedSubtype == subtype)
+                $0.kind == kind && (subtype == nil || $0.craftedSubtype == subtype) &&
+                    (foodKind == nil || $0.foodKind == foodKind)
             }
         case let .houseStock(_, kind, quantity, foodKind, subtype):
             guard items.allSatisfy({
@@ -517,7 +520,7 @@ extension GameEngine {
         world.visitorInventory = []
         let result: Result<Void, VisitorCommerceError>
         switch acquisition {
-        case let .purchase(marketID, stall, sellerID, item, price, quantity, subtype, expectedDay):
+        case let .purchase(marketID, stall, sellerID, item, price, quantity, subtype, foodKind, expectedDay):
             if let expectedDay, expectedDay != world.day {
                 result = .failure(.offerUnavailable)
             } else if expectedDay != nil,
@@ -530,7 +533,7 @@ extension GameEngine {
             } else {
                 result = visitorBuy(marketID: marketID, stall: stall, sellerID: sellerID,
                                     expectedItem: item, expectedPrice: price, quantity: quantity,
-                                    expectedSubtype: subtype).map { _ in () }
+                                    expectedSubtype: subtype, expectedFoodKind: foodKind).map { _ in () }
             }
         case let .houseStock(houseID, kind, quantity, foodKind, subtype):
             result = visitorTakeHouseStock(houseID: houseID, kind: kind, quantity: quantity,

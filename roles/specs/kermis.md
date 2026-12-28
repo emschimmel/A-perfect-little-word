@@ -1,0 +1,119 @@
+# Kermis
+
+Status: `Partly decided` (D-865–D-870, D-873–D-892). The requirements below are not yet
+implemented; remaining design choices are listed separately.
+
+## Goal
+
+Once per game year, hold a one-week spring fair that does not overlap the
+existing end-of-season feast (`feast.md`). Include a roller coaster that the
+Walk visitor can physically reach and ride, a carousel, food stalls, and a
+positive mood effect for residents who attend. The roller coaster, carousel and
+food stalls are minimum required fair attractions from the user's clarification.
+
+The existing season cycle has four 20-day seasons, so consecutive springs are
+80 days apart. The fair recurs once per spring; this does not introduce a
+separate general calendar rule.
+
+## Decided requirements and proposals
+
+| Topic | Requirement or recommendation | Status |
+|---|---|---|
+| Timing | Hold the fair on Spring Days 1–7 (Days 61–67 of each 80-day cycle), once per spring (D-873). This avoids the Spring Day 20 feast. | Required |
+| Attractions | Include at least one roller coaster and one carousel. Both must be usable by the visitor in Walk mode (D-865/D-880). | Required |
+| Ride site | Place the temporary fair south of the train station, far enough south to leave the train tracks clear. Its size is at least six house-sized tiles. | Required; exact dimensions, layout and safe pedestrian access remain open |
+| Walk mode | The visitor can reach and ride the coaster and carousel. Attractions are visible only during fair week. | Required; ride timing, pause and exit behavior remain open |
+| Opening and admission | Open 16:00–22:00; everyone must be outside by 22:00. Admission is 100 coins per person per day even for an hour; employees are exempt. Admission goes into the fair's wallet (D-868). The Walk visitor also pays 100 coins per day as an external payment without a visitor wallet (D-878). | Required; visit eligibility remains open |
+| Residents | Attendance is optional; work and school continue. Children have a stronger desire to attend and need at least one adult escort. Apply existing household effective-risk rules to admission affordability rather than a separate fair reserve (D-870). | Required; escort and attendance selection remain open |
+| Food | Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable (D-892). Food actually eaten at the fair may replace that resident's mandatory meal; attendance alone does not (D-867). | Required; replacement employees' pay, staffing and meal settlement details remain open |
+| Wallet | The first fair starts with zero coins (D-874); the queen covers any shortfall paying employees (D-869). Money remaining after a fair stays in the wallet for the next fair (D-875). | Required |
+| Bonuses | A child who attends gets 25% extra learning efficiency the following day; the escort gets 10% extra work efficiency the following day. Both are additional to mood, skill and other bonuses. | Required; qualifying attendance and escort accounting remain open |
+| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). | Required; household settlement and selection remain open |
+| Mood | Apply the same mood rules as for festival attendance. | Required; the shared mood system still has open details |
+| Newspaper | The weekly newspaper carries an advertisement during fair week (D-866). | Required; advertisement impact on attendance is undecided |
+| Statistics | A separate fair tab shows visits per attraction, food stalls with individual sales counts, and the fair wallet balance (D-868). Visit and sales counts are available per edition and as totals across all editions (D-876). The tab is available year-round (D-877). Each person starting a ride counts once, including repeat rides and rides not completed (D-879). Food is still free to admitted visitors; a sale count does not imply a separate charge. | Required; exact stall-sale counting event remains open |
+| Future expansion | Using the fair budget for possible future improvements is an idea, inspired by OpenRCT2. | Not a decided upgrade or spending mechanic |
+| Conflict | The fair never overlaps a seasonal feast. | Required |
+
+## Design decisions required
+
+- Define exact safe site dimensions and access clear of tracks, plus the
+  coaster's Walk-mode ride interaction and pause/exit behavior.
+- Use the existing effective-risk rules for affordability; define visit/escort
+  eligibility and how qualifying visits and next-day bonuses are accounted for.
+- Decide what counts as a stall sale.
+- Define how a meal actually eaten at the fair settles the existing meal
+  obligation without counting it twice.
+- Decide pay and detailed staffing for the replacement fair employees.
+- Decide souvenir household settlement and selection,
+  any attendance effect of the newspaper advertisement, and
+  any fair events.
+- Detail the shared festival mood implementation and save/snapshot projection
+  without inventing undecided mood rules.
+
+## Inspiration and boundaries
+
+OpenRCT2's ride-rating documentation describes excitement as affected by nearby
+track, paths, scenery and water. This is useful inspiration for making the ride
+feel integrated with its surroundings, not a rule or formula to import into
+this village simulation:
+[OpenRCT2 ride-rating calculation](https://github.com/OpenRCT2/OpenRCT2/wiki/Ride-rating-calculation).
+
+Context7 also surfaced these useful, optional design ideas:
+
+- OpenRCT2 distinguishes food, drinks and souvenirs at stalls and gives guests
+  reactions to whether a purchase feels like good or poor value. A small fair
+  could have one familiar food stall and, if desired, a separate drink or
+  souvenir stall. Showing a resident carrying a bought souvenir is a natural
+  visual payoff; any pricing or mood effects need their own decisions. See
+  [shop item definitions](https://github.com/OpenRCT2/OpenRCT2/blob/develop/src/openrct2/ride/ShopItem.h).
+- Guests seeking food or drink head toward a suitable nearby stall. This
+  suggests making the fair's food stalls easy to find and reachable from the
+  rides, without adding a new resident hunger-seeking rule. See
+  [guest behavior](https://github.com/OpenRCT2/OpenRCT2/blob/develop/src/openrct2/entity/Guest.cpp).
+- Queue paths, path-facing stalls, decorations and nearby scenery can make the
+  fair feel cohesive. These are presentation/layout ideas, not a request to
+  implement OpenRCT2 queues, ratings or park-management simulation. See
+  [OpenRCT2 feature notes](https://github.com/OpenRCT2/OpenRCT2/wiki/Changes-to-original-game).
+
+Do not import OpenRCT2 code, assets, formulas, guest needs, or economy rules.
+The proposed kermis should reuse this game's own feast, Walk, mood and food
+rules only after the remaining design choices are approved.
+
+The feature remains local and snapshot-driven. No OpenRCT2 code, assets,
+formulas, or external runtime services are required.
+
+## Acceptance scenarios after decisions
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| K-01 | Advance through one complete game year | Exactly one seven-day spring fair occurs, with no overlap with the seasonal feast |
+| K-02 | Visit the fair in Walk mode | Visitor can reach and ride the coaster and carousel without teleporting; food stalls are present |
+| K-03 | Enter Walk mode outside fair week | Temporary fair attractions are not visible |
+| K-04 | Residents attend | Attendance is optional, work and school continue, children have adult accompaniment and admission follows the decided price and exemptions |
+| K-05 | Resident attends versus does not attend | Only qualifying attendance grants the approved positive mood effect |
+| K-06 | An admitted visitor eats at a fair food stall | Food is free to the visitor, supplied by the fair, and the employee receives 10 coins for that visitor |
+| K-07 | Save and reload during fair week | Fair timing, transactions and any active Walk ride restore according to the approved persistence rules |
+| K-08 | A resident receives a purchased souvenir | The carrying visual can appear for seven in-game days after purchase, including within the village and outside fair week |
+| K-09 | Weekly newspaper is published during fair week | The issue contains a fair advertisement on the existing publication schedule |
+| K-10 | A child attends with an adult escort | The child and escort receive their respective additional learning and work bonuses the following day |
+| K-11 | A resident eats at the fair | The food may replace that resident's mandatory meal; attendance without eating does not |
+| K-12 | A guest pays admission and an employee serves food | Admission is credited to the fair wallet and the employee's payment comes from that wallet |
+| K-13 | Open the fair statistics tab | Each attraction's visit count, each food stall's sales count and the wallet balance are shown |
+| K-14 | The fair wallet cannot fully pay an employee | The queen covers the shortfall so the employee can be paid |
+| K-15 | A household considers admission | Affordability uses its existing effective risk without adding or changing risk settings |
+| K-16 | The first fair starts | Its wallet contains zero coins before the first transaction |
+| K-17 | A fair ends with money remaining in its wallet | The balance persists until the next fair |
+| K-18 | Several fair editions have recorded attraction visits and food-stall sales | The tab shows the counts per edition and the totals over all editions |
+| K-19 | Open the fair statistics tab outside fair week | The tab, past counts and current wallet balance remain available |
+| K-20 | The Walk visitor enters and re-enters the fair on the same day | The fair receives 100 coins once for that day as an external payment, without requiring or debiting a visitor wallet |
+| K-21 | A person starts a ride, including a repeat or subsequently interrupted ride | Add one visit to that attraction's edition and overall totals |
+| K-22 | A resident considers a souvenir | The souvenir is a separate purchase and affordability follows existing household risk rules |
+| K-23 | An adult escort buys a souvenir for an accompanying child | The child can visibly carry it |
+| K-24 | A souvenir is purchased | Its sale revenue is credited to the fair wallet |
+| K-25 | The first fair's souvenirs are offered | Each initially costs 10 coins; each type's price is independently adjustable in the fair tab |
+| K-26 | Inspect the first fair's souvenir assortment | Balloons, cuddly toys and party hats are available |
+| K-27 | Set a souvenir's price to zero in the fair tab | That type of souvenir is free |
+| K-28 | Set a souvenir price in the fair tab | The permitted price range is 0–1,000 coins per item |
+| K-29 | Change a souvenir price during the fair | The new price applies immediately to new purchases and does not change completed purchases |
+| K-30 | No restaurant employee is available for a food stall | Separate fair employees take over staffing |

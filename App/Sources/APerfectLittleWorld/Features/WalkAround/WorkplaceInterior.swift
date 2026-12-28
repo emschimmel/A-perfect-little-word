@@ -280,6 +280,13 @@ struct WorkplaceInteriorBuilder {
             }
         default: break
         }
+        for item in snapshot.scavengerHunt?.searchItems ?? []
+            where !item.isCollected && item.buildingID == id && item.floor == floorIndex {
+            guard let position = item.position else { continue }
+            let marker = ScavengerSearchPresentationCatalog.marker(for: item)
+            marker.position = SCNVector3(Float(position.x), 0, Float(position.y))
+            root.addChildNode(marker)
+        }
         if !outside && building.type != .farmAnimals { exitDoor(root) }
         if !outside {
             let people = snapshot.workers.filter { !$0.isDead && $0.position == nil && $0.insideBuildingID == id }

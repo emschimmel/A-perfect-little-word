@@ -73,6 +73,10 @@ struct WalkConversationSourceTests {
         #expect(!permits(phone, 4)) // child
         #expect(!permits(phone, 1, generation: 8))
         #expect(!permits(phone, 1, building: 1))
+        let call = TelephoneCallContext(booth: booth, gameGeneration: 7)
+        snapshot.roads = []
+        #expect(!call.canCall(1, in: snapshot, generation: 7))
+        #expect(permits(.telephone(call), 1))
         snapshot.workers[0].isDead = true
         #expect(!permits(phone, 1))
         snapshot.isGameOver = true

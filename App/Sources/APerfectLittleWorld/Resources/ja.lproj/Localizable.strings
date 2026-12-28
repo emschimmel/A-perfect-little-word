@@ -395,6 +395,7 @@
 "notifications.title" = "通知";
 "sim.error.unknown" = "不明なシミュレーションエラーです。";
 "market.offer.stock" = "在庫あり";
+"market.offer.subtype" = "種類を選択";
 "farm.card.stock" = "在庫あり";
 "opbrengst_vandaag" = "今日の収穫";
 "market.openState.open" = "営業中";

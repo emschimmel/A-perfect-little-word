@@ -1327,7 +1327,7 @@ struct WalkControls: View {
                     .disabled(walk.multiplayerSessionActive && !hotelInterior)
                 iconButton("leaf.fill", label("walk.control.goOutside"),
                            tooltip("walk.control.goOutside.tooltip"), action: leaveBuilding)
-                    .disabled(!indoors || walk.castleRoom != nil)
+                    .disabled(!indoors || walk.isRidingCarriage)
                 iconButton(walk.effectivePerspective == .thirdPerson ? "video.fill" : "video",
                            walk.effectivePerspective == .thirdPerson
                                ? label("walk.control.firstPerson")

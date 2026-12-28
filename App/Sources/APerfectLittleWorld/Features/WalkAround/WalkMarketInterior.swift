@@ -11,7 +11,8 @@ struct WalkMarketInterior: View {
     let remotePreview: LANMarketPreview?
     let refreshRemotePreview: () -> Void
     let clearRemotePreview: () -> Void
-    let remoteBuy: (VisitorMarketOffer, Int, Int, @escaping () -> Bool) -> Result<Void, WalkCommerceFailure>
+    let remoteBuy: (VisitorMarketOffer, Int, Int, FoodKind?, CraftedProductSubtype?,
+                    @escaping () -> Bool) -> Result<Void, WalkCommerceFailure>
     let marketID: ID
     let style: VisualStyle
     @Binding var fieldOfView: Double
@@ -25,7 +26,7 @@ struct WalkMarketInterior: View {
         guard let requests = controller.pendingRemoteVisitorAcquisitions() else { return true }
         return requests.contains {
             guard $0.destinationID == remoteParticipantID,
-                  case .purchase(let id, _, _, _, _, _, _, _) = $0.acquisition else { return false }
+                  case .purchase(let id, _, _, _, _, _, _, _, _) = $0.acquisition else { return false }
             return id == marketID
         }
     }

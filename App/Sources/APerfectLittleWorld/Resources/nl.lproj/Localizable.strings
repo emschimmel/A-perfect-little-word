@@ -401,6 +401,7 @@
 "notifications.title" = "Meldingen";
 "sim.error.unknown" = "Onbekende simulatiefout.";
 "market.offer.stock" = "Op voorraad";
+"market.offer.subtype" = "Soort kiezen";
 "farm.card.stock" = "Op voorraad";
 "opbrengst_vandaag" = "Opbrengst vandaag";
 "market.openState.open" = "Open";

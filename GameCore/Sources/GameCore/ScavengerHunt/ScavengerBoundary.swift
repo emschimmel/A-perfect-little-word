@@ -83,25 +83,13 @@ extension GameEngine {
                     }
                 }
                 if outdoors <= 1 {
-                    for house in world.houses.sorted(by: { $0.id < $1.id }) {
-                        guard (-1...1).contains(where: { dy in
-                            (-1...1).contains(where: { dx in
-                                let (x, ox) = house.position.x.addingReportingOverflow(dx)
-                                let (y, oy) = house.position.y.addingReportingOverflow(dy)
-                                return !ox && !oy && reachable.contains(GridPoint(x: x, y: y))
-                            })
+                    for location in scavengerInteriorCandidates(reachable: reachable) {
+                        guard !active.contains(where: {
+                            $0.buildingID == location.buildingID &&
+                                ($0.floor == nil || $0.floor == location.floor)
                         }) else { continue }
-                        let floorCount = Balance.houseCapacity(level: house.level) > 3 ? 3 : 2
-                        for floor in 0..<floorCount {
-                            guard !active.contains(where: {
-                                $0.buildingID == house.id && ($0.floor == nil || $0.floor == floor)
-                            }) else { continue }
-                            // Same provisional house-floor candidates as daily generation.
-                            for x in -3...3 {
-                                candidates.append(Location(position: GridPoint(x: x, y: 2),
-                                                           buildingID: house.id, floor: floor))
-                            }
-                        }
+                        candidates.append(Location(position: location.position,
+                                                   buildingID: location.buildingID, floor: location.floor))
                     }
                 }
                 guard !candidates.isEmpty else { continue }

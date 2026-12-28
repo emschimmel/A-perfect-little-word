@@ -401,6 +401,7 @@
 "notifications.title" = "Notifications";
 "sim.error.unknown" = "Unknown simulation error.";
 "market.offer.stock" = "In stock";
+"market.offer.subtype" = "Choose type";
 "farm.card.stock" = "In stock";
 "opbrengst_vandaag" = "Today's yield";
 "market.openState.open" = "Open";

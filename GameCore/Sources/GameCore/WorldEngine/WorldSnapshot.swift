@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 79 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 80 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -704,7 +704,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 79
+    public var schemaVersion: Int       // == 80
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
