@@ -49,6 +49,91 @@ struct ErrorResponse: Codable, Sendable {
     var error: String
 }
 
+enum WebCommand: Codable, Sendable {
+    case setGeneralRisk(level: Int)
+    case setHouseRisk(houseID: Int64, level: Int)
+    case renameVillage(name: String)
+    case renameQueen(name: String)
+    case renameWorker(id: Int64, name: String)
+    case renameBuilding(id: Int64, name: String)
+    case renameMeadowHorse(id: Int64, name: String)
+    case renameCoopAnimal(coopID: Int64, animalID: Int64, name: String)
+    case addCoop
+    case removeCoop(coopID: Int64)
+    case addCoopAnimal(coopID: Int64, kind: String, motherID: Int64?)
+    case removeCoopAnimal(coopID: Int64, animalID: Int64)
+    case setImmigrationEnabled(enabled: Bool)
+    case setScavengerHuntEnabled(enabled: Bool)
+    case setFairSouvenirPrice(kind: String, price: Int)
+    case openCastleBridge
+    case setFarmType(buildingID: Int64, farmType: String)
+    case addCat(houseID: Int64)
+    case removeCat(catID: Int64)
+    case renameCat(catID: Int64, name: String)
+
+    private enum CodingKeys: String, CodingKey {
+        case type, level, houseID, id, name, coopID, animalID, motherID, enabled, kind, price, farmType
+    }
+    private enum Kind: String, Codable {
+        case setGeneralRisk, setHouseRisk, renameVillage, renameQueen, renameWorker, renameBuilding,
+             renameMeadowHorse, renameCoopAnimal, addCoop, removeCoop, addCoopAnimal, removeCoopAnimal,
+             setImmigrationEnabled, setScavengerHuntEnabled, setFairSouvenirPrice, openCastleBridge,
+             setFarmType, addCat, removeCat, renameCat
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        switch try c.decode(Kind.self, forKey: .type) {
+        case .setGeneralRisk: self = .setGeneralRisk(level: try c.decode(Int.self, forKey: .level))
+        case .setHouseRisk: self = .setHouseRisk(houseID: try c.decode(Int64.self, forKey: .houseID), level: try c.decode(Int.self, forKey: .level))
+        case .renameVillage: self = .renameVillage(name: try c.decode(String.self, forKey: .name))
+        case .renameQueen: self = .renameQueen(name: try c.decode(String.self, forKey: .name))
+        case .renameWorker: self = .renameWorker(id: try c.decode(Int64.self, forKey: .id), name: try c.decode(String.self, forKey: .name))
+        case .renameBuilding: self = .renameBuilding(id: try c.decode(Int64.self, forKey: .id), name: try c.decode(String.self, forKey: .name))
+        case .renameMeadowHorse: self = .renameMeadowHorse(id: try c.decode(Int64.self, forKey: .id), name: try c.decode(String.self, forKey: .name))
+        case .renameCoopAnimal: self = .renameCoopAnimal(coopID: try c.decode(Int64.self, forKey: .coopID), animalID: try c.decode(Int64.self, forKey: .animalID), name: try c.decode(String.self, forKey: .name))
+        case .addCoop: self = .addCoop
+        case .removeCoop: self = .removeCoop(coopID: try c.decode(Int64.self, forKey: .coopID))
+        case .addCoopAnimal: self = .addCoopAnimal(coopID: try c.decode(Int64.self, forKey: .coopID), kind: try c.decode(String.self, forKey: .kind), motherID: try c.decodeIfPresent(Int64.self, forKey: .motherID))
+        case .removeCoopAnimal: self = .removeCoopAnimal(coopID: try c.decode(Int64.self, forKey: .coopID), animalID: try c.decode(Int64.self, forKey: .animalID))
+        case .setImmigrationEnabled: self = .setImmigrationEnabled(enabled: try c.decode(Bool.self, forKey: .enabled))
+        case .setScavengerHuntEnabled: self = .setScavengerHuntEnabled(enabled: try c.decode(Bool.self, forKey: .enabled))
+        case .setFairSouvenirPrice: self = .setFairSouvenirPrice(kind: try c.decode(String.self, forKey: .kind), price: try c.decode(Int.self, forKey: .price))
+        case .openCastleBridge: self = .openCastleBridge
+        case .setFarmType: self = .setFarmType(buildingID: try c.decode(Int64.self, forKey: .id), farmType: try c.decode(String.self, forKey: .farmType))
+        case .addCat: self = .addCat(houseID: try c.decode(Int64.self, forKey: .houseID))
+        case .removeCat: self = .removeCat(catID: try c.decode(Int64.self, forKey: .id))
+        case .renameCat: self = .renameCat(catID: try c.decode(Int64.self, forKey: .id), name: try c.decode(String.self, forKey: .name))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .setGeneralRisk(let level): try c.encode(Kind.setGeneralRisk, forKey: .type); try c.encode(level, forKey: .level)
+        case .setHouseRisk(let houseID, let level): try c.encode(Kind.setHouseRisk, forKey: .type); try c.encode(houseID, forKey: .houseID); try c.encode(level, forKey: .level)
+        case .renameVillage(let name): try c.encode(Kind.renameVillage, forKey: .type); try c.encode(name, forKey: .name)
+        case .renameQueen(let name): try c.encode(Kind.renameQueen, forKey: .type); try c.encode(name, forKey: .name)
+        case .renameWorker(let id, let name): try c.encode(Kind.renameWorker, forKey: .type); try c.encode(id, forKey: .id); try c.encode(name, forKey: .name)
+        case .renameBuilding(let id, let name): try c.encode(Kind.renameBuilding, forKey: .type); try c.encode(id, forKey: .id); try c.encode(name, forKey: .name)
+        case .renameMeadowHorse(let id, let name): try c.encode(Kind.renameMeadowHorse, forKey: .type); try c.encode(id, forKey: .id); try c.encode(name, forKey: .name)
+        case .renameCoopAnimal(let coopID, let animalID, let name): try c.encode(Kind.renameCoopAnimal, forKey: .type); try c.encode(coopID, forKey: .coopID); try c.encode(animalID, forKey: .animalID); try c.encode(name, forKey: .name)
+        case .addCoop: try c.encode(Kind.addCoop, forKey: .type)
+        case .removeCoop(let coopID): try c.encode(Kind.removeCoop, forKey: .type); try c.encode(coopID, forKey: .coopID)
+        case .addCoopAnimal(let coopID, let kind, let motherID): try c.encode(Kind.addCoopAnimal, forKey: .type); try c.encode(coopID, forKey: .coopID); try c.encode(kind, forKey: .kind); try c.encodeIfPresent(motherID, forKey: .motherID)
+        case .removeCoopAnimal(let coopID, let animalID): try c.encode(Kind.removeCoopAnimal, forKey: .type); try c.encode(coopID, forKey: .coopID); try c.encode(animalID, forKey: .animalID)
+        case .setImmigrationEnabled(let enabled): try c.encode(Kind.setImmigrationEnabled, forKey: .type); try c.encode(enabled, forKey: .enabled)
+        case .setScavengerHuntEnabled(let enabled): try c.encode(Kind.setScavengerHuntEnabled, forKey: .type); try c.encode(enabled, forKey: .enabled)
+        case .setFairSouvenirPrice(let kind, let price): try c.encode(Kind.setFairSouvenirPrice, forKey: .type); try c.encode(kind, forKey: .kind); try c.encode(price, forKey: .price)
+        case .openCastleBridge: try c.encode(Kind.openCastleBridge, forKey: .type)
+        case .setFarmType(let buildingID, let farmType): try c.encode(Kind.setFarmType, forKey: .type); try c.encode(buildingID, forKey: .id); try c.encode(farmType, forKey: .farmType)
+        case .addCat(let houseID): try c.encode(Kind.addCat, forKey: .type); try c.encode(houseID, forKey: .houseID)
+        case .removeCat(let catID): try c.encode(Kind.removeCat, forKey: .type); try c.encode(catID, forKey: .id)
+        case .renameCat(let catID, let name): try c.encode(Kind.renameCat, forKey: .type); try c.encode(catID, forKey: .id); try c.encode(name, forKey: .name)
+        }
+    }
+}
+
 private struct ActiveSession {
     let sessionID: String
     let gameID: String
@@ -235,6 +320,82 @@ final class GameHost: @unchecked Sendable {
             sessions[sessionID] = session
             try persist(session: session, now: now)
             return SnapshotResponse(gameID: gameID, sessionID: sessionID, snapshot: session.engine.snapshot)
+        }
+    }
+
+    func command(gameID: String, sessionID: String, command: WebCommand, now: Date = Date()) throws -> SnapshotResponse {
+        try queue.sync {
+            try sweepExpiredLocks(now: now)
+            var session = try requireSession(gameID: gameID, sessionID: sessionID, now: now)
+            try apply(command: command, to: &session)
+            session.lastSeen = now
+            sessions[sessionID] = session
+            try persist(session: session, now: now)
+            return SnapshotResponse(gameID: gameID, sessionID: sessionID, snapshot: session.engine.snapshot)
+        }
+    }
+
+    private func apply(command: WebCommand, to session: inout ActiveSession) throws {
+        switch command {
+        case .setGeneralRisk(let level):
+            guard session.engine.setGeneralRisk(level) else { throw HostError.badRequest("invalid general risk") }
+        case .setHouseRisk(let houseID, let level):
+            guard session.engine.setHouseholdRisk(houseID: houseID, level) else { throw HostError.badRequest("invalid house risk") }
+        case .renameVillage(let name):
+            guard session.engine.renameVillage(name: name) else { throw HostError.badRequest("invalid village name") }
+        case .renameQueen(let name):
+            guard session.engine.renameQueen(name: name) else { throw HostError.badRequest("invalid queen name") }
+        case .renameWorker(let id, let name):
+            guard session.engine.renameWorker(id: id, name: name) else { throw HostError.badRequest("invalid worker rename") }
+        case .renameBuilding(let id, let name):
+            guard session.engine.renameBuilding(id: id, name: name) else { throw HostError.badRequest("invalid building rename") }
+        case .renameMeadowHorse(let id, let name):
+            guard session.engine.renameMeadowHorse(id: id, name: name) else { throw HostError.badRequest("invalid horse rename") }
+        case .renameCoopAnimal(let coopID, let animalID, let name):
+            do { try session.engine.renameCoopAnimal(coopID: coopID, animalID: animalID, name: name) }
+            catch { throw HostError.badRequest(String(describing: error)) }
+        case .addCoop:
+            do { _ = try session.engine.addChickenCoop() } catch { throw HostError.badRequest(String(describing: error)) }
+        case .removeCoop(let coopID):
+            do { try session.engine.removeChickenCoop(id: coopID) } catch { throw HostError.badRequest(String(describing: error)) }
+        case .addCoopAnimal(let coopID, let kind, let motherID):
+            let addition: CoopAnimalAddition
+            switch kind {
+            case "rooster": addition = .rooster
+            case "hen": addition = .hen
+            case "chick":
+                guard let motherID else { throw HostError.badRequest("motherID required for chick") }
+                addition = .chick(motherID: motherID)
+            default:
+                throw HostError.badRequest("invalid coop animal kind")
+            }
+            do { _ = try session.engine.addCoopAnimal(coopID: coopID, animal: addition) }
+            catch { throw HostError.badRequest(String(describing: error)) }
+        case .removeCoopAnimal(let coopID, let animalID):
+            do { try session.engine.removeCoopAnimal(coopID: coopID, animalID: animalID) }
+            catch { throw HostError.badRequest(String(describing: error)) }
+        case .setImmigrationEnabled(let enabled):
+            _ = session.engine.setImmigrationEnabled(enabled)
+        case .setScavengerHuntEnabled(let enabled):
+            if case .failure(let err) = session.engine.setScavengerHuntEnabled(enabled) {
+                throw HostError.badRequest(String(describing: err))
+            }
+        case .setFairSouvenirPrice(let kind, let price):
+            guard let souvenir = FairSouvenirKind(rawValue: kind) else { throw HostError.badRequest("invalid souvenir kind") }
+            if case .failure(let err) = session.engine.setFairSouvenirPrice(price, for: souvenir) {
+                throw HostError.badRequest(String(describing: err))
+            }
+        case .openCastleBridge:
+            guard session.engine.openCastleBridge() else { throw HostError.badRequest("bridge cannot be opened") }
+        case .setFarmType(let buildingID, let farmType):
+            guard let type = FarmType(rawValue: farmType) else { throw HostError.badRequest("invalid farm type") }
+            guard session.engine.setFarmType(buildingID: buildingID, type: type) else { throw HostError.badRequest("cannot set farm type") }
+        case .addCat(let houseID):
+            do { _ = try session.engine.addCat(houseID: houseID) } catch { throw HostError.badRequest(String(describing: error)) }
+        case .removeCat(let catID):
+            do { try session.engine.removeCat(id: catID) } catch { throw HostError.badRequest(String(describing: error)) }
+        case .renameCat(let catID, let name):
+            do { try session.engine.renameCat(id: catID, name: name) } catch { throw HostError.badRequest(String(describing: error)) }
         }
     }
 

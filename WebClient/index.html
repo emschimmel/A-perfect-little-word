@@ -95,84 +95,136 @@
           </div>
         </div>
         <nav id="menu" class="menu">
-          <span class="menu-label">Menu</span>
-          <button class="tab active" data-tab="map">Kaart</button>
-          <button class="tab" data-tab="people">Bewoners</button>
-          <button class="tab" data-tab="buildings">Gebouwen</button>
-          <button class="tab" data-tab="animals">Dieren</button>
-          <button class="tab" data-tab="economy">Economie</button>
-          <button class="tab" data-tab="services">Diensten</button>
-          <button class="tab" data-tab="events">Events</button>
-          <button class="tab" data-tab="overview">Overzicht</button>
+          <button id="menu-toggle" class="menu-toggle secondary" aria-expanded="false" aria-controls="menu-items" type="button">
+            <span id="menu-toggle-label">☰ Kaart</span>
+            <span class="menu-toggle-caret">▾</span>
+          </button>
+          <div id="menu-items" class="menu-items">
+            <button class="tab active" data-tab="map">Kaart</button>
+            <button class="tab" data-tab="workers">Werkers</button>
+            <button class="tab" data-tab="houses">Huizen</button>
+            <button class="tab" data-tab="buildings">Gebouwen</button>
+            <button class="tab" data-tab="farms">Boerderijen</button>
+            <button class="tab" data-tab="coops">Kippenhokken</button>
+            <button class="tab" data-tab="main">Kasteel</button>
+            <button class="tab" data-tab="fair">Kermis</button>
+            <button class="tab" data-tab="events">Gebeurtenissen</button>
+          </div>
         </nav>
 
         <section id="tab-map" class="tab-panel active">
           <div class="panel-toolbar">
-            <span class="subtle">Kaartweergave (3D basis). Walk-modus komt hier (3D).</span>
-            <button id="toggle-walk" class="secondary" disabled>Walk-modus (binnenkort)</button>
+            <span class="subtle">Kaartweergave (3D). Klik op een object voor details.</span>
+            <div class="row">
+              <button id="map-reset" class="secondary">Reset camera</button>
+              <button id="map-focus" class="secondary">Focus selectie</button>
+              <button id="toggle-walk" class="secondary" disabled>Walk-modus (binnenkort)</button>
+            </div>
           </div>
           <div id="scene-wrap">
             <canvas id="scene"></canvas>
             <div id="overlay" class="subtle">Touch: slepen om te draaien, pinch/scroll om te zoomen.</div>
           </div>
+          <div class="panel-block" style="margin-top:10px;">
+            <h2>Details / acties</h2>
+            <div id="details" class="subtle">Klik op een rij of kaartobject voor details/acties.</div>
+          </div>
         </section>
 
-        <section id="tab-people" class="tab-panel">
+        <section id="tab-workers" class="tab-panel">
           <div class="panel-block">
-            <h2>Bewoners</h2>
-            <div class="subtle">Snapshot-data (geen 3D).</div>
-            <div class="table-wrap"><table id="people-table"><thead><tr><th>Naam</th><th>Type</th><th>Leeftijd/Niveau</th><th>Taak</th><th>Thuis</th><th>Skills</th></tr></thead><tbody></tbody></table></div>
+            <h2>Werkers</h2>
+            <div class="row wrap">
+              <label class="subtle">Algemeen risico
+                <select id="general-risk"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+              </label>
+              <button id="apply-general-risk" class="secondary">Zet risico</button>
+              <label class="subtle"><input type="checkbox" id="hide-dead-workers"> Verberg overleden personen</label>
+              <label class="subtle">Sorteer
+                <select id="worker-sort"><option value="">Standaard</option><option value="workplace">Werkplek</option><option value="home">Huis</option><option value="name">Naam</option></select>
+              </label>
+            </div>
+            <div class="table-wrap"><table id="people-table" class="clickable"><thead><tr><th>Naam</th><th>Geslacht</th><th>Leeftijd</th><th>Activiteit</th><th>Woonhuis</th><th>Werkplek</th><th>Skills</th></tr></thead><tbody></tbody></table></div>
+          </div>
+        </section>
+
+        <section id="tab-houses" class="tab-panel">
+          <div class="panel-block">
+            <h2>Huizen</h2>
+            <div class="table-wrap"><table id="houses-table" class="clickable"><thead><tr><th>Naam</th><th>Niveau</th><th>Bewoners</th><th>Katten</th><th>Budget</th><th>Risico</th><th>Voorraad</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
         <section id="tab-buildings" class="tab-panel">
           <div class="panel-block">
             <h2>Gebouwen</h2>
-            <div class="table-wrap"><table id="buildings-table"><thead><tr><th>Naam</th><th>Type</th><th>Niveau</th><th>Positie</th><th>Werkers</th><th>Status</th></tr></thead><tbody></tbody></table></div>
-            <h2 style="margin-top:16px;">Huizen</h2>
-            <div class="table-wrap"><table id="houses-table"><thead><tr><th>Naam</th><th>Niveau</th><th>Bewoners</th><th>Budget</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
+            <div class="table-wrap"><table id="buildings-table" class="clickable"><thead><tr><th>Naam</th><th>Type</th><th>Niveau</th><th>Werkers</th><th>Status</th><th>Vandaag</th><th>Info</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
-        <section id="tab-animals" class="tab-panel">
+        <section id="tab-farms" class="tab-panel">
           <div class="panel-block">
-            <h2>Dieren</h2>
-            <div class="table-wrap"><table id="animals-table"><thead><tr><th>Naam</th><th>Soort</th><th>Thuis</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
-            <h2 style="margin-top:16px;">Kippenhokken</h2>
-            <div class="table-wrap"><table id="coops-table"><thead><tr><th>ID</th><th>Gebouw</th><th>Dieren</th><th>Eieren</th><th>Voer</th></tr></thead><tbody></tbody></table></div>
+            <h2>Boerderijen</h2>
+            <div class="table-wrap"><table id="farms-table" class="clickable"><thead><tr><th>Naam</th><th>Type</th><th>Niveau</th><th>Status</th><th>Productie</th><th>Voorraad</th></tr></thead><tbody></tbody></table></div>
             <h2 style="margin-top:16px;">Weilanden</h2>
             <div class="table-wrap"><table id="meadows-table"><thead><tr><th>Naam</th><th>Paarden</th><th>Namen</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
-        <section id="tab-economy" class="tab-panel">
+        <section id="tab-coops" class="tab-panel">
           <div class="panel-block">
-            <h2>Resources</h2>
-            <div class="table-wrap"><table id="resources-table"><thead><tr><th>Resource</th><th>Aantal</th></tr></thead><tbody></tbody></table></div>
-            <h2 style="margin-top:16px;">Markten</h2>
-            <div class="table-wrap"><table id="markets-table"><thead><tr><th>ID</th><th>Open</th><th>Ongebruikt (dagen)</th><th>Kramen</th></tr></thead><tbody></tbody></table></div>
+            <h2>Kippenhokken</h2>
+            <div class="row" style="margin-bottom:8px;"><button id="add-coop" class="secondary">+ Nieuw kippenhok</button></div>
+            <div class="table-wrap"><table id="coops-table" class="clickable"><thead><tr><th>Kippenhok</th><th>Haan/hen/kuiken</th><th>Eieren</th><th>Voer</th><th>Acties</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
-        <section id="tab-services" class="tab-panel">
+        <section id="tab-main" class="tab-panel">
           <div class="panel-block">
-            <h2>Diensten / status</h2>
-            <div id="services" class="overview-grid"></div>
+            <h2>Kasteel</h2>
+            <div id="castle-panel" class="overview-grid"></div>
+            <div class="row" style="margin-top:12px;">
+              <button id="open-bridge" class="secondary">Open kasteelbrug</button>
+              <button id="toggle-immigration" class="secondary">Immigratie aan/uit</button>
+              <button id="toggle-scavenger" class="secondary">Speurtocht aan/uit</button>
+            </div>
+            <div class="row" style="margin-top:10px;">
+              <input id="rename-village" type="text" placeholder="Dorpsnaam" maxlength="40" />
+              <button id="rename-village-btn" class="secondary">Hernoem dorp</button>
+              <input id="rename-queen" type="text" placeholder="Koninginnaam" maxlength="40" />
+              <button id="rename-queen-btn" class="secondary">Hernoem koningin</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-fair" class="tab-panel">
+          <div class="panel-block">
+            <h2>Kermis</h2>
+            <div id="fair-panel" class="subtle">Geen kermisdata.</div>
           </div>
         </section>
 
         <section id="tab-events" class="tab-panel">
           <div class="panel-block">
-            <h2>Events</h2>
-            <div class="row"><button id="refresh-events-main" class="secondary">Verversen</button></div>
-            <ul id="events-main" class="events"></ul>
-          </div>
-        </section>
-
-        <section id="tab-overview" class="tab-panel">
-          <div class="panel-block">
-            <h2>Overzicht</h2>
-            <div id="overview" class="overview-grid"></div>
+            <h2>Gebeurtenissen</h2>
+            <div class="row wrap">
+              <button id="refresh-events-main" class="secondary">Verversen</button>
+              <label class="subtle">Severity <select id="event-severity"><option value="">Alle</option><option value="low">low</option><option value="normal">normal</option><option value="high">high</option><option value="critical">critical</option></select></label>
+              <label class="subtle">Type <select id="event-type"><option value="">Alle</option>
+<option value="gameOver">gameOver</option><option value="villagerDeath">villagerDeath</option><option value="queenIntervention">queenIntervention</option>
+<option value="starvationWarning">starvationWarning</option><option value="childAtRisk">childAtRisk</option><option value="buildingCollapse">buildingCollapse</option>
+<option value="homelessness">homelessness</option><option value="birth">birth</option><option value="adulthood">adulthood</option><option value="adoption">adoption</option>
+<option value="move">move</option><option value="starvationRecovery">starvationRecovery</option><option value="skillLevelUp">skillLevelUp</option>
+<option value="buildingCompleted">buildingCompleted</option><option value="buildingUpgradeCompleted">buildingUpgradeCompleted</option>
+<option value="constructionAbandoned">constructionAbandoned</option><option value="marketOpened">marketOpened</option><option value="gatheringChest">gatheringChest</option>
+<option value="mouseFoodLoss">mouseFoodLoss</option><option value="catCatchesMouse">catCatchesMouse</option><option value="mouseAppearsOrDies">mouseAppearsOrDies</option>
+<option value="buildingWorkStarted">buildingWorkStarted</option><option value="marketTrade">marketTrade</option><option value="jobOrStudyAssignment">jobOrStudyAssignment</option>
+<option value="catAssignedOrRehomed">catAssignedOrRehomed</option><option value="coopLifecycle">coopLifecycle</option><option value="slippedOnIce">slippedOnIce</option>
+<option value="immigrationArrival">immigrationArrival</option><option value="pregnancyStarted">pregnancyStarted</option><option value="busInstructionFailed">busInstructionFailed</option>
+<option value="busJourneyFailed">busJourneyFailed</option><option value="feastStarted">feastStarted</option>
+</select></label>
+            </div>
+            <div class="table-wrap"><table class="clickable"><thead><tr><th>Dag</th><th>Tijd</th><th>Severity</th><th>Details</th></tr></thead><tbody id="events-main"></tbody></table></div>
           </div>
         </section>
       </main>

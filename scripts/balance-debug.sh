@@ -451,7 +451,10 @@ func runSimulation(seed: UInt64, risk: Int, maxDay: Int) -> RunResult {
             if !isAdultKind { continue }
             if p.isDead && !diedTodayIDs.contains(p.id) && !becameAdultToday.contains(p.id) { continue }
             let worked = p.workedToday
-            let attended = (p.schoolAttendedToday == true) || !(p.schoolLessonAttendance ?? []).isEmpty
+            // Adult lessons count as attended (not missed workdays); only days with
+            // no work and no actual lesson attendance count as missed/unassigned.
+            let attendedLesson = (p.schoolLessonAttendance ?? []).contains(where: { $0.day == day && $0.minutes > 0 })
+            let attended = (p.schoolAttendedToday == true) || attendedLesson
             if !worked && !attended { missedWorkdays += 1 }
         }
         if engine.world.buildings.contains(where: { ($0.type == .farmPlants || $0.type == .farmAnimals) && $0.farmWorkedDay == day }) { farmWorkedDaysSet.insert(day) }

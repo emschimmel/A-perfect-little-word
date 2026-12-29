@@ -9,6 +9,7 @@ struct SessionRequest: Codable { var sessionID: String }
 struct RenameGameRequest: Codable { var name: String }
 struct AdvanceRequest: Codable { var sessionID: String; var minutes: Int }
 struct SettingsRequest: Codable { var sessionID: String; var isPaused: Bool?; var speed: Double? }
+struct CommandRequest: Codable { var sessionID: String; var command: WebCommand }
 
 let port = UInt16(ProcessInfo.processInfo.environment["APLW_WEB_PORT"] ?? "8700") ?? 8700
 let rootPath = ProcessInfo.processInfo.environment["APLW_GAMES_ROOT"]
@@ -108,6 +109,11 @@ let wsHandler: (HTTPRequest, Int32) -> Void = { request, client in
                 case "strictness":
                     let level = obj["level"] as? String ?? ""
                     wsSend(try host.setStrictness(gameID: gameID, sessionID: sessionID, level: level), to: client)
+                case "command":
+                    guard let cmdObj = obj["command"] else { wsSend(ErrorResponse(error: "command required"), to: client); continue }
+                    let data = try JSONSerialization.data(withJSONObject: cmdObj)
+                    let command = try JSONDecoder().decode(WebCommand.self, from: data)
+                    wsSend(try host.command(gameID: gameID, sessionID: sessionID, command: command), to: client)
                 case "close":
                     try host.closeGame(gameID: gameID, sessionID: sessionID)
                     wsSend(["ok": true], to: client)
@@ -219,6 +225,10 @@ let httpHandler: (HTTPRequest) throws -> HTTPResponse = { request in
             struct StrictnessRequest: Codable { var sessionID: String; var level: String }
             let body = try JSONDecoder().decode(StrictnessRequest.self, from: request.body)
             return try HTTPResponse.json(host.setStrictness(gameID: id, sessionID: body.sessionID, level: body.level))
+        }
+        if request.method == "POST" && action == "command" {
+            let body = try JSONDecoder().decode(CommandRequest.self, from: request.body)
+            return try HTTPResponse.json(host.command(gameID: id, sessionID: body.sessionID, command: body.command))
         }
         if request.method == "POST" && action == "rename" {
             let body = try JSONDecoder().decode(RenameGameRequest.self, from: request.body)

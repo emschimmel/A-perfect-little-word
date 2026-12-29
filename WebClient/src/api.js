@@ -29,5 +29,6 @@ export const api = {
   advance: (id, sessionID, minutes) => request(`/api/games/${id}/advance`, { method: 'POST', body: JSON.stringify({ sessionID, minutes }) }),
   settings: (id, sessionID, payload) => request(`/api/games/${id}/settings`, { method: 'POST', body: JSON.stringify({ sessionID, ...payload }) }),
   renameGame: (id, name) => request(`/api/games/${id}/rename`, { method: 'POST', body: JSON.stringify({ name }) }),
-  deleteGame: (id) => request(`/api/games/${id}`, { method: 'DELETE' })
+  deleteGame: (id) => request(`/api/games/${id}`, { method: 'DELETE' }),
+  command: (id, sessionID, command) => request(`/api/games/${id}/command`, { method: 'POST', body: JSON.stringify({ sessionID, command }) })
 };

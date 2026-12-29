@@ -7,6 +7,8 @@ import { el } from './ui/dom.js';
 import { t, fmtTime, seasonName } from './ui/format.js';
 import { renderAll } from './ui/render/tables.js';
 import { renderEvents } from './ui/render/events.js';
+import { renderDetails } from './ui/render/details.js';
+import { sendCommand } from './ui/actions.js';
 
 function setStatus(message, data) {
   const text = typeof message === 'string' ? message : JSON.stringify(message, null, 2);
@@ -29,16 +31,35 @@ function setActiveControls(enabled) {
 function setupTabs() {
   const tabs = [...document.querySelectorAll('.tab[data-tab]')];
   const panels = [...document.querySelectorAll('.tab-panel[id]')];
-  if (!tabs.length || !panels.length) return;
+  const menu = document.getElementById('menu');
+  const toggle = document.getElementById('menu-toggle');
+  const label = document.getElementById('menu-toggle-label');
+  const setLabel = () => {
+    const active = tabs.find((t) => t.classList.contains('active'));
+    if (label) label.textContent = `☰ ${active?.textContent?.trim() || 'Menu'}`;
+  };
+  if (toggle && menu) {
+    toggle.onclick = () => {
+      const open = menu.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+  }
+  if (!tabs.length || !panels.length) { setLabel(); return; }
   for (const tab of tabs) {
     tab.addEventListener('click', (e) => {
       e.preventDefault();
       const target = tab.dataset.tab;
       for (const tEl of tabs) tEl.classList.toggle('active', tEl.dataset.tab === target);
       for (const p of panels) p.classList.toggle('active', p.id === `tab-${target}`);
+      setLabel();
+      if (menu && toggle && window.matchMedia('(max-width: 979px)').matches) {
+        menu.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+      }
       if (target === 'map') requestAnimationFrame(() => resize());
     });
   }
+  setLabel();
 }
 
 function renderGames() {
@@ -191,8 +212,11 @@ function applySnapshot(responseOrSnapshot, game = null) {
   }
   const strict = snapshot.queen?.strictness;
   if (strict && el.strictness) el.strictness.value = strict;
-  map3d.renderSnapshot(snapshot);
-  renderAll(snapshot);
+  if (el.generalRisk && typeof snapshot.generalRiskLevel === 'number') el.generalRisk.value = String(snapshot.generalRiskLevel);
+  map3d.renderSnapshot(snapshot, state.selection);
+  renderAll(snapshot, state.workerFilter);
+  renderDetails(snapshot, state.selection);
+  syncSelectionHighlight();
 }
 
 function clearActiveState() {
@@ -201,13 +225,15 @@ function clearActiveState() {
   closeSocket();
   state.activeGameID = '';
   state.snapshot = null;
+  state.selection = null;
   saveSession();
   setActiveControls(false);
   el.active.textContent = t('status.noActiveGame', 'Geen spel geopend.');
   el.title.textContent = 'Dorpsoverzicht';
   el.meta.textContent = 'Open een spel om een snapshot te laden.';
   map3d.clear();
-  renderAll({});
+  renderAll({}, state.workerFilter);
+  renderDetails(null, null);
   renderEvents([]);
   const msg = '<li class="subtle">Open een spel om events te zien.</li>';
   if (el.events) el.events.innerHTML = msg;
@@ -320,9 +346,10 @@ async function refreshEvents() {
     return;
   }
   try {
-    const res = await fetch(`/api/games/${state.activeGameID}/events?sessionID=${encodeURIComponent(state.sessionID)}&limit=50`);
+    const res = await fetch(`/api/games/${state.activeGameID}/events?sessionID=${encodeURIComponent(state.sessionID)}&limit=100`);
     const page = await res.json();
-    renderEvents(page.events || []);
+    state.events = page.events || [];
+    renderEvents(state.events, { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
   } catch (err) {
     const msg = `<li class="subtle">Events laden mislukt: ${err.message}</li>`;
     if (el.events) el.events.innerHTML = msg;
@@ -331,8 +358,164 @@ async function refreshEvents() {
 }
 
 const map3d = createMap3D(document.getElementById('scene'));
+
+function focusSelection() {
+  if (!state.selection || !state.snapshot) return;
+  const sel = state.selection;
+  const s = state.snapshot;
+  const lists = { worker: s.workers, building: s.buildings, house: s.houses, animal: s.animals, gatherable: s.gatherables, meadow: s.meadows, coop: (s.coops||[]).map(c=>({id:c.buildingID ?? c.id, position:c.position, gridPosition:c.gridPosition, location:c.location})) };
+  let obj = (lists[sel.kind] || []).find((x) => String(x.id) === String(sel.id));
+  if (sel.kind === 'castle') obj = s.castle;
+  if (sel.kind === 'station') obj = s.trainStation;
+  if (sel.kind === 'bus') obj = s.busService;
+  if (sel.kind === 'hotel') obj = s.hotel;
+  const p = obj?.gridPosition ?? obj?.position ?? obj?.location;
+  if (p && typeof p.x === 'number' && typeof p.y === 'number') map3d.focusOn(p.x, p.y);
+}
+map3d.setOnPick((hit) => {
+  if (!hit?.kind || hit.id == null) return;
+  state.selection = { kind: hit.kind, id: hit.id };
+  renderDetails(state.snapshot, state.selection);
+  syncSelectionHighlight();
+});
 function resize() { const wrap = document.getElementById('scene-wrap'); map3d.resize(wrap.clientWidth, wrap.clientHeight); }
 function animate() { requestAnimationFrame(animate); map3d.frame(); }
+
+function syncSelectionHighlight() {
+  document.querySelectorAll('tr[data-kind][data-id]').forEach((tr) => {
+    const on = state.selection && tr.dataset.kind === state.selection.kind && String(tr.dataset.id) === String(state.selection.id);
+    tr.classList.toggle('selected', !!on);
+  });
+}
+
+function selectFromRow(target) {
+  const tr = target?.closest?.('tr[data-kind][data-id]');
+  if (!tr) return;
+  state.selection = { kind: tr.dataset.kind, id: tr.dataset.id };
+  renderDetails(state.snapshot, state.selection);
+  syncSelectionHighlight();
+}
+
+async function runCommand(command, okMessage) {
+  try {
+    const res = await sendCommand(command);
+    if (res?.snapshot) applySnapshot(res);
+    if (okMessage) setStatus(okMessage);
+  } catch (err) {
+    setStatus(`Actie mislukt: ${err.message}`);
+  }
+}
+
+function wireTableSelection() {
+  for (const body of [el.peopleBody, el.buildingsBody, el.housesBody, el.farmsBody, el.meadowsBody, el.coopsBody]) {
+    if (!body) continue;
+    body.addEventListener('click', (e) => selectFromRow(e.target));
+  }
+}
+
+function wireDetailsActions() {
+  if (!el.details) return;
+  el.details.addEventListener('click', async (e) => {
+    const btn = e.target?.closest?.('button');
+    if (!btn || !state.selection || !state.snapshot) return;
+    const sel = state.selection;
+    try {
+      if (btn.id === 'rename-worker-btn') {
+        const name = document.getElementById('rename-worker-name')?.value?.trim();
+        if (!name) return;
+        await runCommand({ type: 'renameWorker', id: Number(sel.id), name }, 'Bewoner hernoemd.');
+      } else if (btn.id === 'rename-building-btn') {
+        const name = document.getElementById('rename-building-name')?.value?.trim();
+        if (!name) return;
+        await runCommand({ type: 'renameBuilding', id: Number(sel.id), name }, 'Gebouw hernoemd.');
+      } else if (btn.id === 'house-risk-btn') {
+        const level = Number(document.getElementById('house-risk-select')?.value ?? 0);
+        await runCommand({ type: 'setHouseRisk', houseID: Number(sel.id), level }, 'Huisrisico bijgewerkt.');
+      } else if (btn.id === 'open-bridge-btn') {
+        await runCommand({ type: 'openCastleBridge' }, 'Brugcommando verstuurd.');
+      } else if (btn.id === 'add-cat-btn' && sel.kind === 'house') {
+        await runCommand({ type: 'addCat', houseID: Number(sel.id) }, 'Kat toegevoegd.');
+      } else if (btn.id === 'set-farm-type-btn' && sel.kind === 'building') {
+        const farmType = document.getElementById('farm-type-select')?.value;
+        if (farmType) await runCommand({ type: 'setFarmType', buildingID: Number(sel.id), farmType }, 'Boerderijtype bijgewerkt.');
+      } else if (btn.id === 'focus-selection-btn') {
+        focusSelection();
+        const tab = document.querySelector('.tab[data-tab="map"]');
+        tab?.click();
+      } else if (btn.id === 'add-coop-animal-btn') {
+        const coopID = Number(btn.dataset.coopId);
+        const kind = document.getElementById('add-coop-animal-kind')?.value || 'hen';
+        const motherRaw = document.getElementById('add-coop-mother-id')?.value?.trim();
+        const motherID = motherRaw ? Number(motherRaw) : null;
+        await runCommand({ type: 'addCoopAnimal', coopID, kind, motherID }, 'Dier toegevoegd.');
+      }
+    } catch (err) {
+      setStatus(`Actie mislukt: ${err.message}`);
+    }
+  });
+}
+
+function wireControls() {
+  if (el.mapReset) el.mapReset.onclick = () => map3d.resetCamera();
+  if (el.mapFocus) el.mapFocus.onclick = () => focusSelection();
+  if (el.applyGeneralRisk) el.applyGeneralRisk.onclick = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk?.value ?? 0) }, 'Algemeen risico bijgewerkt.');
+  if (el.hideDeadWorkers) el.hideDeadWorkers.onchange = () => { state.workerFilter.hideDead = !!el.hideDeadWorkers.checked; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
+  if (el.workerSort) el.workerSort.onchange = () => { state.workerFilter.sort = el.workerSort.value || ''; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
+  if (el.toggleImmigration) el.toggleImmigration.onclick = () => runCommand({ type: 'setImmigrationEnabled', enabled: !(state.snapshot?.immigrationEnabled ?? true) }, 'Immigratie-instelling gewijzigd.');
+  if (el.toggleScavenger) el.toggleScavenger.onclick = () => runCommand({ type: 'setScavengerHuntEnabled', enabled: !(state.snapshot?.scavengerHuntEnabled ?? true) }, 'Speurtocht-instelling gewijzigd.');
+  if (el.openBridge) el.openBridge.onclick = () => runCommand({ type: 'openCastleBridge' }, 'Brugcommando verstuurd.');
+  if (el.renameVillageBtn) el.renameVillageBtn.onclick = () => { const name = el.renameVillage?.value?.trim(); if (name) runCommand({ type: 'renameVillage', name }, 'Dorp hernoemd.'); };
+  if (el.renameQueenBtn) el.renameQueenBtn.onclick = () => { const name = el.renameQueen?.value?.trim(); if (name) runCommand({ type: 'renameQueen', name }, 'Koningin hernoemd.'); };
+  if (el.eventSeverity) el.eventSeverity.onchange = () => renderEvents(state.events || [], { severity: el.eventSeverity.value || '', type: el.eventType?.value?.trim() || '' });
+  if (el.eventType) el.eventType.oninput = () => renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType.value?.trim() || '' });
+  if (el.addCoop) el.addCoop.onclick = () => runCommand({ type: 'addCoop' }, 'Kippenhok toegevoegd.');
+  document.addEventListener('click', async (e) => {
+    const btn = e.target?.closest?.('button[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === 'remove-coop') {
+      const coopID = Number(btn.dataset.coopId);
+      if (!Number.isFinite(coopID)) return;
+      if (!confirm('Kippenhok verwijderen?')) return;
+      await runCommand({ type: 'removeCoop', coopID }, 'Kippenhok verwijderd.');
+    }
+    if (action === 'save-fair-price') {
+      const kind = btn.dataset.fairKind;
+      const input = document.querySelector(`input[data-fair-kind="${CSS.escape(kind)}"]`);
+      const price = Number(input?.value);
+      if (!kind || !Number.isFinite(price)) return;
+      await runCommand({ type: 'setFairSouvenirPrice', kind, price }, 'Souvenirprijs opgeslagen.');
+    }
+    if (action === 'rename-cat') {
+      const catID = Number(btn.dataset.catId);
+      const input = document.querySelector(`input.cat-name-input[data-cat-id="${CSS.escape(String(catID))}"]`);
+      const name = input?.value?.trim();
+      if (!Number.isFinite(catID) || !name) return;
+      await runCommand({ type: 'renameCat', catID, name }, 'Katnaam bijgewerkt.');
+    }
+    if (action === 'remove-cat') {
+      const catID = Number(btn.dataset.catId);
+      if (!Number.isFinite(catID)) return;
+      if (!confirm('Kat verwijderen?')) return;
+      await runCommand({ type: 'removeCat', catID }, 'Kat verwijderd.');
+    }
+    if (action === 'rename-coop-animal') {
+      const coopID = Number(btn.dataset.coopId);
+      const animalID = Number(btn.dataset.animalId);
+      const input = document.querySelector(`input.coop-animal-name-input[data-coop-animal-id="${CSS.escape(String(animalID))}"]`);
+      const name = input?.value?.trim();
+      if (!Number.isFinite(coopID) || !Number.isFinite(animalID) || !name) return;
+      await runCommand({ type: 'renameCoopAnimal', coopID, animalID, name }, 'Diernaam bijgewerkt.');
+    }
+    if (action === 'remove-coop-animal') {
+      const coopID = Number(btn.dataset.coopId);
+      const animalID = Number(btn.dataset.animalId);
+      if (!Number.isFinite(coopID) || !Number.isFinite(animalID)) return;
+      if (!confirm('Dier verwijderen?')) return;
+      await runCommand({ type: 'removeCoopAnimal', coopID, animalID }, 'Dier verwijderd.');
+    }
+  });
+}
 
 function setupLanguage() {
   const select = document.getElementById('language-select');
@@ -414,6 +597,9 @@ async function boot() {
   setupLanguage();
   setupLocalSettings();
   setupNewGameForm();
+  wireTableSelection();
+  wireDetailsActions();
+  wireControls();
   document.documentElement.lang = state.language;
   const health = await api.health().catch(() => null);
   setStatus('Web basis geladen.', { language: state.language, availableLanguages: i18n.languages, configDefaultDifficulty: gameConfig?.global?.app?.default_difficulty ?? null, health });

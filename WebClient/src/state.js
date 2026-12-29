@@ -14,7 +14,10 @@ export const state = {
   ws: null,
   wsWanted: false,
   wsBackoff: 1,
-  wsReconnectTimer: null
+  wsReconnectTimer: null,
+  selection: null,
+  workerFilter: { hideDead: false, sort: '' },
+  events: []
 };
 
 export { gameConfig };
