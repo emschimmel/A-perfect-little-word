@@ -113,6 +113,7 @@ final class WalkCarriageRideSceneView: SCNView {
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         positionEnvironment(environment, for: snapshot.castle)
+        positionBuses(in: environment, snapshot: snapshot)
         pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
         SCNTransaction.commit()
         SceneKitPresentationSupport.setPaused(snapshot.isPaused || snapshot.isGameOver, on: scene)
@@ -223,6 +224,34 @@ final class WalkCarriageRideSceneView: SCNView {
         skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
     private var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
 
+    private func positionBuses(in root: SCNNode, snapshot: WorldSnapshot) {
+        guard let service = snapshot.busService else { return }
+        func position(_ name: String, at point: GridPoint, route: [GridPoint],
+                      progress: Double, steps: [Double], parkedSecond: Bool) {
+            guard let node = root.childNode(withName: name, recursively: false),
+                  let sample = WorkerRouteInterpolator.sample(
+                    route: route.isEmpty ? [point] : route, progress: progress,
+                    stepMinutes: steps, elapsedRealSeconds: 0, speed: snapshot.speed,
+                    isPaused: snapshot.isPaused, isDelayed: false) else { return }
+            var x = sample.position.x, z = sample.position.y
+            if parkedSecond && route.isEmpty && point == service.station {
+                x -= Double(service.station.y - service.stationRoad.y) * 0.5
+                z += Double(service.station.x - service.stationRoad.x) * 0.5
+            }
+            node.position = SCNVector3(x, 0.03, z)
+            if let direction = sample.direction,
+               let model = node.childNode(withName: "busDirection", recursively: false) {
+                model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
+            }
+        }
+        position("bus", at: service.position, route: service.route,
+                 progress: service.routeProgress, steps: service.routeStepMinutes, parkedSecond: false)
+        if let second = service.secondBus {
+            position("bus:1", at: second.position, route: second.route,
+                     progress: second.routeProgress, steps: second.routeStepMinutes, parkedSecond: true)
+        }
+    }
+
     private func positionEnvironment(_ node: SCNNode, for castle: CastleView) {
         if WalkCarriageRideState.isParked(castle) {
             node.scale = SCNVector3(1, 1, 1)
@@ -320,34 +349,37 @@ final class WalkCarriageRideSceneView: SCNView {
     }
 
     private func addQueenPassenger(to root: SCNNode, name: String) {
-        let figure = SCNNode()
+        let figure = WalkAvatar.build(
+            appearance: WalkInteractionAppearance(skin: Palette.color("#f0c9a6"),
+                                                   clothes: Palette.color("#9772bf")),
+            look: WalkAvatar.Look(hair: Palette.color("#765343"), longHair: true))
         figure.name = "carriageQueenPassenger:\(name)"
-        figure.position = SCNVector3(0.23, 1.085, -0.45)
-        figure.scale = SCNVector3(1.3, 1.3, 1.3)
-        let robe = SCNNode(geometry: SCNCone(topRadius: 0.075, bottomRadius: 0.15, height: 0.36))
-        robe.geometry?.firstMaterial?.diffuse.contents = Palette.color("#a9444b")
-        robe.position.y = 0.18
-        figure.addChildNode(robe)
-        for side: CGFloat in [-1, 1] {
-            let leg = SCNNode(geometry: SCNBox(width: 0.11, height: 0.10, length: 0.25, chamferRadius: 0.02))
-            leg.geometry?.firstMaterial?.diffuse.contents = Palette.color("#a9444b")
-            leg.position = SCNVector3(side * 0.08, 0.02, 0.14)
-            figure.addChildNode(leg)
+        let scale: CGFloat = 2.15
+        figure.position = SCNVector3(0.23, 1.085 - 0.14 * scale, -0.45)
+        figure.scale = SCNVector3(scale, scale, scale)
+        figure.eulerAngles.y = .pi
+        for side in ["left", "right"] {
+            figure.childNode(withName: "walkAvatarLeg:\(side)", recursively: false)?.eulerAngles.x = .pi / 2
+            figure.childNode(withName: "walkAvatarArm:\(side)", recursively: true)?.eulerAngles.x = -.pi / 5
         }
-        let head = SCNNode(geometry: SCNSphere(radius: 0.075))
-        head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#efc19c")
-        head.position.y = 0.42
-        figure.addChildNode(head)
-        for side: CGFloat in [-1, 1] {
-            let eye = SCNNode(geometry: SCNSphere(radius: 0.012))
-            eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#332722")
-            eye.position = SCNVector3(side * 0.026, 0.43, 0.07)
-            figure.addChildNode(eye)
-        }
-        let crown = SCNNode(geometry: SCNCone(topRadius: 0.025, bottomRadius: 0.085, height: 0.09))
+        let mouth = SCNNode(geometry: SCNBox(width: 0.026, height: 0.005, length: 0.005, chamferRadius: 0.002))
+        mouth.name = "carriageQueenMouth"
+        mouth.geometry?.firstMaterial?.diffuse.contents = Palette.color("#a9645e")
+        mouth.position = SCNVector3(0, 0.293, -0.048)
+        figure.addChildNode(mouth)
+        let crown = SCNNode(geometry: SCNTorus(ringRadius: 0.043, pipeRadius: 0.009))
+        crown.name = "carriageQueenCrown"
         crown.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c84f")
-        crown.position.y = 0.51
+        crown.position.y = 0.366
         figure.addChildNode(crown)
+        for index in 0..<5 {
+            let angle = CGFloat(index) * 2 * .pi / 5
+            let point = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.009, height: 0.038))
+            point.name = "carriageQueenCrownPoint"
+            point.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c84f")
+            point.position = SCNVector3(cos(angle) * 0.043, 0.382, sin(angle) * 0.043)
+            figure.addChildNode(point)
+        }
         root.addChildNode(figure)
     }
 
@@ -372,6 +404,11 @@ final class WalkCarriageRideSceneView: SCNView {
         hash.combine(snapshot.castle.position)
         hash.combine(snapshot.castle.appearance)
         hash.combine(snapshot.castle.name)
+        hash.combine(snapshot.busService?.station)
+        hash.combine(snapshot.busService?.stationRoad)
+        hash.combine(snapshot.busService?.stops)
+        hash.combine(snapshot.busService?.passengerIDs)
+        hash.combine(snapshot.busService?.secondBus?.passengerIDs)
         hash.combine(snapshot.houses.map { "\($0.id):\($0.name):\($0.position.x):\($0.position.y):\($0.appearance)" })
         hash.combine(snapshot.buildings.map { "\($0.id):\($0.name ?? ""):\($0.type.rawValue):\($0.position.x):\($0.position.y):\($0.appearance)" })
         hash.combine(snapshot.gatherables.map { "\($0.id):\($0.position.x):\($0.position.y):\($0.kind.rawValue)" })

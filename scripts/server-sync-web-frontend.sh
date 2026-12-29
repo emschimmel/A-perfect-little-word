@@ -156,17 +156,17 @@ else
 fi
 
 if [[ "$CURRENT_MODE" -eq 1 ]]; then
-  CHANGED_FILES="$(git ls-files App Shared GameCore Persistence WebClient WebServer roles/shared/data-contract.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
+  CHANGED_FILES="$(git ls-files App Shared GameCore Persistence WebClient WebServer roles/shared/data-contract.md roles/shared/ui-parity-manifest.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
   APP_CHANGED_FILES="$(git ls-files App 2>/dev/null || true)"
   WEB_CHANGED_FILES="$(git ls-files WebClient WebServer 2>/dev/null || true)"
-  SHARED_CHANGED_FILES="$(git ls-files Shared GameCore Persistence roles/shared/data-contract.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
+  SHARED_CHANGED_FILES="$(git ls-files Shared GameCore Persistence roles/shared/data-contract.md roles/shared/ui-parity-manifest.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
   info "Current-state mode: will ask OpenCode to audit current App/Web state and sync web frontend."
 else
   info "Change range: $BASE_REV..$HEAD_REV"
   CHANGED_FILES="$(git diff --name-only "$BASE_REV" "$HEAD_REV")"
   APP_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep '^App/' || true)"
   WEB_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(WebClient/|WebServer/)' || true)"
-  SHARED_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(Shared/|GameCore/|Persistence/|roles/shared/data-contract.md|roles/specs/lan-web-frontend.md)' || true)"
+  SHARED_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(Shared/|GameCore/|Persistence/|roles/shared/data-contract.md|roles/shared/ui-parity-manifest.md|roles/specs/lan-web-frontend.md)' || true)"
 
   if [[ -z "$APP_CHANGED_FILES" && -z "$SHARED_CHANGED_FILES" ]]; then
     info "No App/ or shared contract/core changes detected in this range."
@@ -207,6 +207,9 @@ Requirements:
 - For WebClient UI text, keep localization consistent with existing project localization patterns.
 - If something is Mac-only (for example SwiftUI/SceneKit internals with no web equivalent), make no web code change and report why.
 - After changes, run the smallest relevant verification you can actually run (for WebClient build/lint/tests that exist). If you cannot run something, say so.
+- Read `roles/shared/ui-parity-manifest.md` before changing web UI. Use it as the parity checklist for App -> WebClient/WebServer.
+- If you change web UI behavior, update affected rows in `roles/shared/ui-parity-manifest.md` (`web_status`/notes/test_id) to reflect reality; do not mark `done` without verification evidence.
+- If App UI changed but the manifest is missing the affected item, add/update the manifest row too.
 - Do not create git commits yourself; the sync script handles committing after verification.
 PROMPT
 
@@ -270,7 +273,7 @@ TASK
     git diff --name-status "$BASE_REV" "$HEAD_REV"
     echo
     echo "=== Git diff (App/ and shared frontend-relevant areas) ==="
-    git diff --unified=5 "$BASE_REV" "$HEAD_REV" -- App/ Shared/ GameCore/ Persistence/ WebClient/ WebServer/ roles/shared/data-contract.md roles/specs/lan-web-frontend.md || true
+    git diff --unified=5 "$BASE_REV" "$HEAD_REV" -- App/ Shared/ GameCore/ Persistence/ WebClient/ WebServer/ roles/shared/data-contract.md roles/shared/ui-parity-manifest.md roles/specs/lan-web-frontend.md || true
     echo
     echo "=== End of diff ==="
     echo

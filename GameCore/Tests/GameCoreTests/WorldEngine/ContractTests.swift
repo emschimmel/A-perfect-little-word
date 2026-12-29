@@ -5,7 +5,7 @@ import Testing
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
         let snapshot = MockWorldSnapshot.make()
-        #expect(snapshot.schemaVersion == 87)
+        #expect(snapshot.schemaVersion == 91)
         #expect(snapshot.busService?.secondBus != nil)
         #expect(snapshot.fair?.siteAvailability?.status == .outsideFairWeek)
         #expect(snapshot.fair?.siteAvailability?.site == nil)
@@ -363,7 +363,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 87)
+        #expect(snapshot.schemaVersion == 91)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

@@ -13,6 +13,14 @@ public enum Balance {
     static var fairCloseMinute = 22 * 60 // D-865.
     static var fairSouvenirInitialPrice = 10 // D-886; applied from fair configuration.
     static var fairAdmissionPrice = 100 // D-865/D-878; applied from fair configuration.
+    static var fairMoodEndMinute = 22 * 60 // D-915; applied from fair configuration.
+    static var fairChildLearningBonus = 0.25 // D-894.
+    static var fairAdultWorkBonus = 0.10 // D-894.
+    static var fairSouvenirCarryDays = 7 // D-888/D-916.
+    static var fairChildInitiativeWeight = 2 // D-893: operational attendance choice.
+    static var fairSouvenirPurchaseChance = 0.5 // D-893: operational purchase choice.
+    static var fairFoodStaffPayment = 10 // D-896: per free portion served.
+    static var fairResidentRideMinutes = 20 // D-920: one resident ride.
 
     // Weather (D-390)
     public static var weatherChangeMinutes = 6 * 60

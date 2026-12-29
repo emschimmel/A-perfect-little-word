@@ -185,7 +185,17 @@ extension GameEngine {
             return
         }
         let totalEarned = earnedNumerator / Balance.residentWorkdayMinutes
-        let delta = max(0, totalEarned - order.creditedOutput)
+        let baseDelta = max(0, totalEarned - order.creditedOutput)
+        guard let bonus = fairBonusForWorkMinute(
+            rate: fullDayYield, duration: Balance.residentWorkdayMinutes,
+            person: world.people[i], remainder: order.fairBonusRemainder
+        ) else { return }
+        let (delta, deltaOverflow) = baseDelta.addingReportingOverflow(bonus.units)
+        guard !deltaOverflow else {
+            world.simulationError = "Divine gathering bonus overflow for resident \(world.people[i].id)."
+            return
+        }
+        order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
         awardResidentXP(i, skill: kind.skill,
             amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes))
         guard delta > 0 else {

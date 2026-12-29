@@ -71,6 +71,10 @@
             <option value="extremelyStrict">extremelyStrict</option>
           </select>
           <div class="subtle" id="lbl-settings-hint" style="margin-top:8px;">Language/sound: per browser. Strictness: per open game.</div>
+          <details style="margin-top:10px;">
+            <summary id="hdr-event-settings" class="subtle" style="cursor:pointer;">Event notifications</summary>
+            <div id="event-prefs" class="event-prefs"></div>
+          </details>
         </section>
 
         <section class="panel">
@@ -118,7 +122,7 @@
             <div class="row">
               <button id="map-reset" class="secondary">Reset camera</button>
               <button id="map-focus" class="secondary">Focus selection</button>
-              <button id="toggle-walk" class="secondary" disabled>Walk mode (coming soon)</button>
+              <button id="toggle-walk" class="secondary">Walk mode (coming soon)</button>
             </div>
           </div>
           <div id="scene-wrap">

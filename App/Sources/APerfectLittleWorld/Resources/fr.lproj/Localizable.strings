@@ -7,11 +7,16 @@
 "fair.entry.again" = "Entrée déjà payée aujourd'hui. Le portail est ouvert.";
 "fair.entry.closed" = "La fête foraine est actuellement fermée.";
 "fair.entry.unavailable" = "Un accès sûr n'est pas disponible pour le moment.";
+"settings.multi.fairWait" = "Attendez que les visiteurs de la fête soient rentrés avant de vous connecter.";
+"settings.multi.fairWalk" = "Quittez d’abord le mode promenade après votre visite à la fête, avant de vous connecter.";
 "fair.entry.saveFailed" = "Échec de la sauvegarde. L'accès et le paiement ne sont pas confirmés.";
 "fair.entry.exit" = "L'accès est terminé. Vous êtes hors de la fête foraine.";
 "fair.entry.exitFailed" = "Aucune sortie sûre trouvée. Le mode promenade va se fermer.";
 "fair.ride.started" = "Faites glisser pour regarder autour de vous. Échap permet de descendre à la station.";
 "fair.ride.saveFailed" = "Le tour n’a pas pu être enregistré et n’a pas commencé.";
+"fair.food.served" = "Vous recevez une portion gratuite.";
+"fair.food.unavailable" = "Le stand de nourriture est indisponible pour le moment.";
+"fair.food.saveFailed" = "La portion n’a pas pu être enregistrée et n’a pas été servie.";
 "fair.tab.wallet" = "Caisse de la fête";
 "fair.tab.rides" = "Attractions";
 "fair.tab.prices" = "Prix des souvenirs (pièces)";

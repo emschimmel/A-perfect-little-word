@@ -182,6 +182,10 @@ LAN server may update the **web** frontend to follow Mac-frontend changes.
   required for the same web frontend contract/API/session behavior, `WebServer/`.
   Do not touch `GameCore/` or `Persistence/` unless explicitly requested for a
   concrete web-contract bug.
+- **UI parity manifest:** `roles/shared/ui-parity-manifest.md` is the single
+  parity spec (source = `App/`). When Mac UI changes, update the manifest in the
+  same change. Server web-sync must read it before web UI changes and update
+  affected `web_status`/notes/`test_id` rows after web UI changes.
 - **Autonomous mode:** when running `scripts/server-sync-web-frontend.sh` or the
   daily wrapper on the server (`APLW_FRONTEND_ROLE=server`), work end-to-end
   without asking the user for validation. Do not pause for confirmation. Make the

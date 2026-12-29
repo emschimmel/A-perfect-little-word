@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 87 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 91 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -215,6 +215,8 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var knownFamilyHomeID: ID? = nil
     /// Most recent recorded adoptive home, or nil if unknown.
     public var knownAdoptiveHomeID: ID? = nil
+    /// The latest unexpired purchased fair souvenir, if any (D-916).
+    public var fairSouvenir: FairSouvenirKind? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, sex, kind, age, isDead, activity, activityText, skills
@@ -222,7 +224,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
         case position, destination, route, insideBuildingID, isRidingBus, knownObjectCount, hasUmbrella, isTanned
         case routeProgress, routeStepMinutes, isRouteDelayed, highestSkillLevel, earnedToday
         case productionToday, dinnerLocation, isPregnant, conversationLanguage, deathTime
-        case skillProgressStorage = "skillProgress", mood, knownParentIDs, knownSiblingID, knownFamilyHomeID, knownAdoptiveHomeID
+        case skillProgressStorage = "skillProgress", mood, knownParentIDs, knownSiblingID, knownFamilyHomeID, knownAdoptiveHomeID, fairSouvenir
     }
 }
 
@@ -753,7 +755,7 @@ public struct FairFoodStallCountView: Codable, Equatable, Sendable {
 public struct FairEditionStatisticsView: Codable, Equatable, Sendable {
     public let startDay: Int
     public let attractions: [FairAttractionCountView]
-    /// Only stalls with actual recorded portions are included.
+    /// From the first staffed edition onward, includes known stalls with zero sales.
     public let foodStalls: [FairFoodStallCountView]
 }
 
@@ -773,12 +775,12 @@ public struct FairFoodStallStatisticsView: Codable, Equatable, Sendable {
 public struct FairStatisticsView: Codable, Equatable, Sendable {
     public let editions: [FairEditionStatisticsView]
     public let attractions: [FairAttractionStatisticsView]
-    /// Includes only stalls with actual recorded sales.
+    /// Includes known stalls with zero sales from schema v89.
     public let foodStalls: [FairFoodStallStatisticsView]
     /// False means no food-stall sales are available, not that sales were zero.
     public let foodSalesAvailable: Bool
 
-    fileprivate func isValid(editionStartDays: [Int]) -> Bool {
+    fileprivate func isValid(editionStartDays: [Int], allowsZeroSales: Bool) -> Bool {
         guard editions.map(\.startDay) == editionStartDays,
               foodSalesAvailable == !foodStalls.isEmpty,
               attractions.map(\.attraction) == FairWalkAttraction.allCases,
@@ -792,11 +794,15 @@ public struct FairStatisticsView: Codable, Equatable, Sendable {
                           ($0.attractionID.map { $0 > 0 } ?? true) &&
                               ($0.visits.map { $0 >= 0 } ?? true)
                       }) &&
-                      edition.foodStalls.allSatisfy { $0.stallID > 0 && $0.sales > 0 } &&
+                      edition.foodStalls.allSatisfy {
+                          $0.stallID > 0 && (allowsZeroSales ? $0.sales >= 0 : $0.sales > 0)
+                      } &&
                       zip(edition.foodStalls, edition.foodStalls.dropFirst())
                           .allSatisfy { $0.stallID < $1.stallID }
               }),
-              foodStalls.allSatisfy({ $0.stallID > 0 && $0.totalSales > 0 }),
+              foodStalls.allSatisfy({
+                  $0.stallID > 0 && (allowsZeroSales ? $0.totalSales >= 0 : $0.totalSales > 0)
+              }),
               zip(foodStalls, foodStalls.dropFirst()).allSatisfy({ $0.stallID < $1.stallID })
         else { return false }
 
@@ -836,6 +842,31 @@ public struct FairStatisticsView: Codable, Equatable, Sendable {
     }
 }
 
+public struct FairStallStaffingView: Codable, Equatable, Sendable {
+    public let residentID: ID?
+}
+
+public struct FairFoodStallView: Codable, Equatable, Sendable {
+    public let side: FairFoodStallSide
+    public let stallID: ID
+    public let staffID: ID
+    public let staffWages: Int
+    public let isStaffed: Bool
+    /// Nil for snapshots predating v91; residentID nil means a replacement.
+    public var staffing: FairStallStaffingView? = nil
+}
+
+public struct FairResidentRideView: Codable, Equatable, Sendable {
+    public let attraction: FairWalkAttraction
+    public let riderIDs: [ID]
+    public let startMinute: Int
+    public let endMinute: Int
+}
+
+public struct FairResidentRidesView: Codable, Equatable, Sendable {
+    public let active: FairResidentRideView?
+}
+
 /// Calendar, saved cash, actual counts and site status.
 public struct FairView: Codable, Sendable {
     public var wallet: Int
@@ -850,6 +881,10 @@ public struct FairView: Codable, Sendable {
     public var statistics: FairStatisticsView? = nil
     /// Nil for snapshots predating v87. Missing custom names use localized defaults.
     public var attractionNames: FairAttractionNames? = nil
+    /// Nil for snapshots predating v89; empty before food service is introduced.
+    public var foodStalls: [FairFoodStallView]? = nil
+    /// Nil for snapshots predating v90; active is nil when no group is riding.
+    public var residentRides: FairResidentRidesView? = nil
 }
 
 public struct WorldSnapshot: Codable, Sendable {
@@ -862,7 +897,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 87
+    public var schemaVersion: Int       // == 91
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -1102,7 +1137,8 @@ extension WorldSnapshot {
         }
         if schemaVersion >= 86 {
             guard let fair, let statistics = fair.statistics,
-                  statistics.isValid(editionStartDays: fair.editionStartDays) else {
+                  statistics.isValid(editionStartDays: fair.editionStartDays,
+                                     allowsZeroSales: schemaVersion >= 89) else {
                 throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                     debugDescription: "v86 fair requires valid per-edition and cumulative statistics.")
             }
@@ -1111,6 +1147,52 @@ extension WorldSnapshot {
             guard let fair, let names = fair.attractionNames, names.isValid() else {
                 throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                     debugDescription: "v87 fair requires valid attraction names.")
+            }
+            if schemaVersion >= 90 {
+                guard let rides = fair.residentRides else {
+                    throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                        debugDescription: "v90 fair requires resident ride state.")
+                }
+                if let ride = rides.active {
+                    let knownWorkerIDs = Set(workers.map(\.id))
+                    guard fair.isOpen, fair.siteAvailability?.status == .reserved,
+                          !ride.riderIDs.isEmpty, ride.riderIDs.count <= 8,
+                          Set(ride.riderIDs).count == ride.riderIDs.count,
+                          Set(ride.riderIDs).isSubset(of: knownWorkerIDs),
+                          ride.attraction != .rollerCoaster || ride.riderIDs.count == 1,
+                          ride.startMinute >= 0, ride.endMinute > ride.startMinute,
+                          ride.endMinute <= Balance.minutesPerDay else {
+                        throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                            debugDescription: "v90 fair resident ride is invalid.")
+                    }
+                }
+            }
+            if schemaVersion >= 89 {
+                guard let stalls = fair.foodStalls,
+                      stalls.isEmpty || stalls.map(\.side) == FairFoodStallSide.allCases,
+                      stalls.allSatisfy({
+                          $0.stallID > 0 && $0.staffID > 0 && $0.staffWages >= 0 &&
+                              $0.isStaffed == (fair.isOpen && fair.siteAvailability?.status == .reserved)
+                      }),
+                      Set(stalls.flatMap { [$0.stallID, $0.staffID] }).count == stalls.count * 2,
+                      stalls.allSatisfy({ stall in
+                          fair.statistics?.foodStalls.contains { $0.stallID == stall.stallID } == true
+                      }) else {
+                    throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                        debugDescription: "v89 fair requires valid food stalls and replacement attendants.")
+                }
+                if schemaVersion >= 91 {
+                    let residentIDs = stalls.compactMap { $0.staffing?.residentID }
+                    let knownWorkerIDs = Set(workers.map(\.id))
+                    guard stalls.allSatisfy({ $0.staffing != nil }),
+                          stalls.allSatisfy({ $0.staffing?.residentID == nil || $0.isStaffed }),
+                          Set(residentIDs).count == residentIDs.count,
+                          Set(residentIDs).isSubset(of: knownWorkerIDs),
+                          residentIDs.isEmpty || fair.isOpen else {
+                        throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                            debugDescription: "v91 fair requires valid resident staffing.")
+                    }
+                }
             }
         }
         if schemaVersion >= 70 && !container.contains(.newspaper) {

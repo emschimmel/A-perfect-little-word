@@ -9,6 +9,35 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v91 (resident fair stall staff, partial)
+
+The food-stall snapshot identifies an active resident attendant, if present;
+otherwise the replacement attendant is shown. Resident wages and eligibility
+remain in GameCore. Older snapshots may omit the wrapper; LAN requires v91.
+
+## Contract v90 (resident fair rides, partial)
+
+The map uses the engine's active ride, rider IDs and game-clock interval to
+place resident figures on the attraction and animate it. The saved engine state
+owns the ride and its occupancy; older snapshots may omit the wrapper. LAN peers
+require v90; multiplayer fair access remains closed pending railway safety.
+
+## Contract v89 (fair food service, partial)
+
+The map projects a replacement attendant at each staffed food stall during
+opening hours. The fair tab can show separate zero or positive portion counts;
+older snapshots may omit the stall identities. The engine handles free food,
+staff wages and the queen's shortfall, not the presentation. An admitted solo
+Walk visitor can request a portion by clicking a staffed counter. Restaurant-worker
+assignment and interactive visual acceptance remain open.
+LAN peers require v89.
+
+## Contract v88 (resident fair souvenirs, partial)
+
+The map uses the resident's projected souvenir kind to draw the latest eligible
+balloon, cuddly toy or party hat. Expiry is calculated by GameCore; older
+snapshots may omit the field. LAN peers require v89; visual acceptance remains open.
+
 ## Contract v87 (fair attraction names, partial)
 
 The year-round fair tab presents the saved wallet in a styled treasury card,
@@ -23,8 +52,8 @@ Interactive visual acceptance remains open.
 The year-round fair tab displays actual ride starts for each recorded edition
 and across editions. Unknown historical attraction attribution remains
 unavailable. Food-stall portions appear only when actual sale records exist; no
-records means unavailable, not zero. Older snapshots have no statistics
-projection. Food-stall sales are not yet connected in the runtime. Interactive
+records means unavailable, not zero in v86; v89 distinguishes supported stalls
+with zero sales. Older snapshots have no statistics projection. Interactive
 validation remains open.
 
 ## Contract v85 (fair site projection, partial)

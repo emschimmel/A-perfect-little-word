@@ -7,11 +7,16 @@
 "fair.entry.again" = "Already paid today. The gate is open.";
 "fair.entry.closed" = "The fair is closed now.";
 "fair.entry.unavailable" = "Safe access is unavailable right now.";
+"settings.multi.fairWait" = "Wait until the fair visitors are home before connecting.";
+"settings.multi.fairWalk" = "Exit Walk mode after visiting the fair before connecting.";
 "fair.entry.saveFailed" = "Saving failed. You were not admitted and payment was not confirmed.";
 "fair.entry.exit" = "Fair access ended. You are outside the fair.";
 "fair.entry.exitFailed" = "No safe exit was found. Walk mode will close.";
 "fair.ride.started" = "Drag to look around. Press Esc to leave at the station.";
 "fair.ride.saveFailed" = "The ride could not be saved and did not start.";
+"fair.food.served" = "You receive a free portion of food.";
+"fair.food.unavailable" = "The food stall is unavailable right now.";
+"fair.food.saveFailed" = "The portion could not be saved and was not served.";
 "fair.tab.wallet" = "Fair wallet";
 "fair.tab.rides" = "Attractions";
 "fair.tab.prices" = "Souvenir prices (coins)";

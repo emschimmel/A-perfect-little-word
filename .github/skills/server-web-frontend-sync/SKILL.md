@@ -37,11 +37,13 @@ Useful flags:
 If OpenCode CLI flags differ on the server, use `OPENCODE_RUN_ARGS` or `OPENCODE_RUN_CMD` (see `--help`).
 
 ## Manual sync (when not using script)
+- Read `roles/shared/ui-parity-manifest.md` first; treat it as the parity checklist.
 - Inspect current `App/` UI/flow changes and relevant shared contract/localization.
 - Inspect current `WebClient/`/`WebServer/` implementation.
 - Apply minimal web-side changes for parity where applicable.
 - Keep GameCore rules in GameCore; no duplicated rules in WebClient.
 - Keep LAN/local-only/session-lock/save behavior intact.
+- Update affected `roles/shared/ui-parity-manifest.md` rows (`web_status`/notes/`test_id`) when web UI changes; do not mark `done` without verification evidence.
 
 ## Verification
 - Run smallest relevant checks that exist (WebClient build/lint/tests; WebServer build only when touched).

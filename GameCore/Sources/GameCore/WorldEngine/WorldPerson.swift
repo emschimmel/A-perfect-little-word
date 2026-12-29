@@ -1,6 +1,16 @@
 import Foundation
 
 extension World {
+    struct FairResidentVisit: Codable, Sendable {
+        let day: Int
+        let escortID: ID?
+    }
+
+    struct FairResidentSouvenir: Codable, Sendable {
+        let kind: FairSouvenirKind
+        let purchasedAtMinute: Int
+    }
+
     struct PlannedBusDeparture: Codable, Sendable {
         var day: Int
         var minute: Int
@@ -116,6 +126,12 @@ extension World {
         var notHappySinceMinute: Int? = nil
         // D-828: restaurant-eaten positive boost expiry (absolute minute). Nil in older saves.
         var restaurantMoodBoostUntilMinute: Int? = nil
+        // Optional for saves from before resident fair admission.
+        var fairVisit: FairResidentVisit? = nil
+        var fairMealDay: Int? = nil
+        var fairLearningBonusDays: [Int]? = nil
+        var fairWorkBonusDays: [Int]? = nil
+        var fairSouvenirs: [FairResidentSouvenir]? = nil
         var tools: [Tool] = []
     }
 }

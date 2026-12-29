@@ -6,7 +6,7 @@ import { state, gameConfig } from './state.js';
 import { el } from './ui/dom.js';
 import { t, fmtTime, seasonName } from './ui/format.js';
 import { renderAll } from './ui/render/tables.js';
-import { renderEvents } from './ui/render/events.js';
+import { renderEvents, isEventSubscribed } from './ui/render/events.js';
 import { renderDetails } from './ui/render/details.js';
 import { sendCommand } from './ui/actions.js';
 
@@ -215,6 +215,9 @@ function applySnapshot(responseOrSnapshot, game = null) {
   const strict = snapshot.queen?.strictness;
   if (strict && el.strictness) el.strictness.value = strict;
   if (el.generalRisk && typeof snapshot.generalRiskLevel === 'number') el.generalRisk.value = String(snapshot.generalRiskLevel);
+  if (snapshot.isGameOver) {
+    el.meta.textContent = `${el.meta.textContent} · ${t('event.kind.gameOver','Game over')}`;
+  }
   map3d.renderSnapshot(snapshot, state.selection);
   renderAll(snapshot, state.workerFilter);
   renderDetails(snapshot, state.selection);
@@ -467,9 +470,60 @@ function wireDetailsActions() {
   });
 }
 
+const EVENT_TYPES = ['gameOver','villagerDeath','queenIntervention','starvationWarning','childAtRisk','buildingCollapse','homelessness','birth','adulthood','adoption','move','starvationRecovery','skillLevelUp','buildingCompleted','buildingUpgradeCompleted','constructionAbandoned','marketOpened','gatheringChest','mouseFoodLoss','catCatchesMouse','mouseAppearsOrDies','buildingWorkStarted','marketTrade','jobOrStudyAssignment','catAssignedOrRehomed','coopLifecycle','slippedOnIce','immigrationArrival','pregnancyStarted','busInstructionFailed','busJourneyFailed','feastStarted'];
+
+function saveEventPrefs() {
+  localStorage.setItem('aplw.eventDisabled', JSON.stringify([...(state.eventPrefs.disabled || [])]));
+  localStorage.setItem('aplw.eventSeverity', JSON.stringify(state.eventPrefs.severity || {}));
+}
+
+function renderEventPrefs() {
+  const root = document.getElementById('event-prefs');
+  if (!root) return;
+  root.innerHTML = '';
+  for (const type of EVENT_TYPES) {
+    const row = document.createElement('div');
+    row.className = 'event-pref-row';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = isEventSubscribed(type);
+    cb.onchange = () => {
+      if (cb.checked) state.eventPrefs.disabled.delete(type); else state.eventPrefs.disabled.add(type);
+      saveEventPrefs();
+      renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
+    };
+    const label = document.createElement('label');
+    label.className = 'subtle';
+    label.style.display = 'flex';
+    label.style.gap = '6px';
+    label.style.alignItems = 'center';
+    const name = document.createElement('span');
+    name.textContent = t(`event.kind.${type}`, type);
+    name.style.flex = '1';
+    label.append(cb, name);
+    const sel = document.createElement('select');
+    sel.style.width = 'auto';
+    sel.style.marginTop = '0';
+    const opts = [['', t('events.severity.default','Default')], ['low','low'], ['normal','normal'], ['high','high'], ['critical','critical']];
+    for (const [v, txt] of opts) {
+      const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.append(o);
+    }
+    sel.value = state.eventPrefs.severity[type] || '';
+    sel.onchange = () => {
+      if (sel.value) state.eventPrefs.severity[type] = sel.value; else delete state.eventPrefs.severity[type];
+      saveEventPrefs();
+      renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
+    };
+    row.append(label, sel);
+    root.append(row);
+  }
+}
+
 function wireControls() {
   if (el.mapReset) el.mapReset.onclick = () => map3d.resetCamera();
   if (el.mapFocus) el.mapFocus.onclick = () => focusSelection();
+  const walkBtn = document.getElementById('toggle-walk');
+  if (walkBtn) { walkBtn.disabled = false; walkBtn.onclick = () => setStatus(t('web.walkNotAvailable','Walk mode is not available in the web frontend (Mac/SceneKit-only). Use the map and tables instead.')); }
   if (el.applyGeneralRisk) el.applyGeneralRisk.onclick = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk?.value ?? 0) }, t('status.updated','Updated.'));
   if (el.hideDeadWorkers) el.hideDeadWorkers.onchange = () => { state.workerFilter.hideDead = !!el.hideDeadWorkers.checked; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
   if (el.workerSort) el.workerSort.onchange = () => { state.workerFilter.sort = el.workerSort.value || ''; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
@@ -566,6 +620,7 @@ function applyLanguageToStaticUI() {
   set('lbl-settings-hint','label.settingsHint');
   set('hdr-events-side','label.events','Events'); set('hdr-events-main','label.events','Events');
   set('refresh-events','action.refresh','Refresh'); set('refresh-events-main','action.refresh','Refresh');
+  set('hdr-event-settings','web.eventNotifications','Event notifications');
   set('hdr-status','label.status','Status');
   set('tabbtn-map','tab.map','Map'); set('tabbtn-workers','tab.workers','Workers'); set('tabbtn-houses','tab.houses','Houses');
   set('tabbtn-buildings','tab.buildings','Buildings'); set('tabbtn-farms','tab.farms','Farms'); set('tabbtn-coops','tab.coops','Chicken coops');
@@ -617,8 +672,10 @@ function setupLanguage() {
     localStorage.setItem('aplw.language', state.language);
     document.documentElement.lang = state.language;
     applyLanguageToStaticUI();
+    renderEventPrefs();
     renderGames();
     if (state.snapshot) applySnapshot(state.snapshot);
+    renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
     setStatus(t('status.languageUpdated','Language updated (browser setting).'), { language: state.language });
   };
 }
@@ -685,6 +742,7 @@ async function boot() {
   wireTableSelection();
   wireDetailsActions();
   wireControls();
+  renderEventPrefs();
   document.documentElement.lang = state.language;
   const health = await api.health().catch(() => null);
   setStatus(t('web.status.loaded','Web basis geladen.'), { language: state.language, availableLanguages: i18n.languages, configDefaultDifficulty: gameConfig?.global?.app?.default_difficulty ?? null, health });

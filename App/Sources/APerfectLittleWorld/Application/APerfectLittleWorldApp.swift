@@ -183,6 +183,7 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
     let remoteBusBridge: RemoteVisitorBusBridge
     let walk: WalkModeState
     let onVisitorActionChange: () -> Void
+    @Binding var trainTravel: WalkTrainTravel?
     @Binding var visitedVillageID: String?
     @Binding var notice: String?
     @Binding var joinNotices: [MultiplayerJoinNotice]
@@ -272,6 +273,27 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
 
     private func configure() {
         multiplayer.updateLocalParticipantID(controller.activeGameID, generation: controller.gameGeneration)
+        let trainTravelBinding = $trainTravel
+        let visitedVillageBinding = $visitedVillageID
+        controller.fairResidentSoloAvailable = { [weak multiplayer] in
+            guard let multiplayer else { return false }
+            return !multiplayer.openToLAN && multiplayer.isConnectingTo == nil &&
+                multiplayer.connectedHost == nil && !multiplayer.hasConnectedPeers &&
+                !multiplayer.hasPlayablePeers && !multiplayer.isClockSynchronizing &&
+                multiplayer.railConnection == nil && !multiplayer.railTrainMovementHeld &&
+                trainTravelBinding.wrappedValue == nil && visitedVillageBinding.wrappedValue == nil
+        }
+        controller.fairResidentRidesAvailable = { [weak walk] in
+            guard let walk else { return false }
+            return !walk.hasActiveFairRide
+        }
+        multiplayer.onPrepareFairSafeSession = {
+            controller.prepareFairSafeNetworkSession()
+        }
+        multiplayer.hasFairWalkAdmission = { [weak walk] in
+            guard let walk else { return true }
+            return walk.isActive && walk.hasFairAdmission
+        }
         multiplayer.onHostClockReading = { [weak multiplayer] in
             guard let multiplayer, multiplayer.hasPlayablePeers,
                   let sessionGameID = multiplayer.sessionParticipantID,
@@ -1129,7 +1151,8 @@ struct ContentView: View {
         activeVillageContext.isLocal && !multiplayer.openToLAN && !multiplayer.isBrowsing &&
             multiplayer.isConnectingTo == nil && multiplayer.connectedHost == nil &&
             !multiplayer.hasConnectedPeers && !multiplayer.hasPlayablePeers &&
-            !multiplayer.isClockSynchronizing && displayRailConnection == nil
+            !multiplayer.isClockSynchronizing && !multiplayer.railTrainMovementHeld &&
+            trainTravel == nil && displayRailConnection == nil
     }
     private var displayRemoteSnapshots: [String: WorldSnapshot] {
         var snapshots = multiplayer.participantSnapshots
@@ -1399,6 +1422,7 @@ struct ContentView: View {
                                               remoteBusBridge: remoteBusBridge,
                                               walk: walk,
                                               onVisitorActionChange: queueReadyRemoteCraft,
+                                              trainTravel: $trainTravel,
                                               visitedVillageID: $visitedVillageID,
                                               notice: $bridgeNotice, joinNotices: $multiplayerJoinNotices))
         .onChange(of: multiplayer.hasPlayablePeers, initial: true) { wasConnected, connected in
@@ -1755,6 +1779,25 @@ struct ContentView: View {
                              case .closed: key = "fair.entry.closed"
                              case .unavailable: key = "fair.entry.unavailable"
                              case .saveFailed: key = "fair.ride.saveFailed"
+                             }
+                             walk.showNotice(preferences.text(key))
+                         },
+                         onFairFood: { side, site, day in
+                             guard fairSoloAllowed, mapGeneration == controller.gameGeneration,
+                                   sceneRevision == mapSceneRevision, walk.isActive,
+                                   trainTravel == nil, !hasPopup, !walkInteractionActive,
+                                   !walkSchoolBellActive, walkGathering.id == nil,
+                                   walk.mountedHorse == nil else { return .unavailable }
+                             return controller.serveLocalFairFood(side, site: site, day: day,
+                                                                  expectedGeneration: mapGeneration)
+                         },
+                         onFairFoodResult: { result in
+                             let key: String
+                             switch result {
+                             case .served: key = "fair.food.served"
+                             case .closed: key = "fair.entry.closed"
+                             case .unavailable: key = "fair.food.unavailable"
+                             case .saveFailed: key = "fair.food.saveFailed"
                              }
                              walk.showNotice(preferences.text(key))
                          },
@@ -2218,54 +2261,56 @@ struct ContentView: View {
                         .id("\(controller.gameGeneration)-\(visitedVillageID ?? "local")-\(buildingID)")
                 }
                 if walk.isActive && trainTravel == nil {
-                    VStack(alignment: .trailing, spacing: 8) {
-                        if visitedVillageAvailable &&
-                            (activeVillageContext.isLocal || visitedVillageSnapshot != nil) &&
-                            activeSnapshot.scavengerHuntEnabled {
-                            if showScavengerHunt {
-                                WalkScavengerHuntPanel(
-                                    hunt: activeSnapshot.scavengerHunt,
-                                    isDaylight: !WorldCalendar.isNight(minute: min(
-                                        Balance.minutesPerDay - 1,
-                                        max(0, Int((activeSnapshot.dayProgress * Double(Balance.minutesPerDay)).rounded())))),
-                                    workers: activeSnapshot.workers,
-                                    animals: activeSnapshot.animals,
-                                    coops: activeSnapshot.coops,
-                                    buildings: activeSnapshot.buildings,
-                                    onClose: {
-                                        showScavengerHunt = false
-                                        walk.requestInputFocus()
+                    GeometryReader { geometry in
+                        VStack(alignment: .trailing, spacing: 8) {
+                            if visitedVillageAvailable &&
+                                (activeVillageContext.isLocal || visitedVillageSnapshot != nil) &&
+                                activeSnapshot.scavengerHuntEnabled {
+                                if showScavengerHunt {
+                                    WalkScavengerHuntPanel(
+                                        hunt: activeSnapshot.scavengerHunt,
+                                        isDaylight: !WorldCalendar.isNight(minute: min(
+                                            Balance.minutesPerDay - 1,
+                                            max(0, Int((activeSnapshot.dayProgress * Double(Balance.minutesPerDay)).rounded())))),
+                                        workers: activeSnapshot.workers,
+                                        animals: activeSnapshot.animals,
+                                        coops: activeSnapshot.coops,
+                                        buildings: activeSnapshot.buildings,
+                                        onClose: {
+                                            showScavengerHunt = false
+                                            walk.requestInputFocus()
+                                        })
+                                }
+                                WalkScavengerHuntButton(
+                                    openQuestCount: activeSnapshot.scavengerHunt?.quests.filter { !$0.isCompleted }.count ?? 0,
+                                    action: {
+                                        showScavengerHunt.toggle()
+                                        if !showScavengerHunt { walk.requestInputFocus() }
                                     })
                             }
-                            WalkScavengerHuntButton(
-                                openQuestCount: activeSnapshot.scavengerHunt?.quests.filter { !$0.isCompleted }.count ?? 0,
-                                action: {
-                                    showScavengerHunt.toggle()
-                                    if !showScavengerHunt { walk.requestInputFocus() }
-                                })
-                        }
-                        if visitedVillageAvailable, let newspaper = activeSnapshot.newspaper {
-                            WalkNewspaperButton {
-                                showNewspaper = true
+                            if visitedVillageAvailable, let newspaper = activeSnapshot.newspaper {
+                                WalkNewspaperButton {
+                                    showNewspaper = true
+                                }
+                                .id("\(controller.gameGeneration)-\(visitedVillageID ?? "local")-\(newspaper.publicationDay)")
                             }
-                            .id("\(controller.gameGeneration)-\(visitedVillageID ?? "local")-\(newspaper.publicationDay)")
-                        }
-                        if !walk.isRidingCarriage {
                             WalkBackpackButton(controller: controller, restoreInputFocus: {
                                 walk.requestInputFocus()
                             })
                         }
+                        .padding(8)
+                        .frame(width: walk.isRidingCarriage
+                               ? min(220, max(0, (geometry.size.width - WalkCastleInteriorLayer.carriagePopupWidth) / 2 - 32))
+                               : 220, alignment: .trailing)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(.black.opacity(0.08), lineWidth: 1)
+                        }
+                        .disabled(walkInteractionActive || walkSchoolBellActive)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }
-                    .padding(8)
-                    .frame(width: 220, alignment: .trailing)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(.black.opacity(0.08), lineWidth: 1)
-                    }
-                    .disabled(walkInteractionActive || walkSchoolBellActive)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
                 if let travel = trainTravel {
                     WalkTrainRideScene(localSnapshot: snapshot,

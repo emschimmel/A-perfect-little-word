@@ -562,6 +562,8 @@ struct WalkInteriorBounds {
 }
 
 struct WalkCastleInteriorLayer: View {
+    static let carriagePopupWidth: CGFloat = 310
+
     let snapshot: WorldSnapshot
     let style: VisualStyle
     let room: CastleRoom
@@ -678,7 +680,7 @@ struct WalkCastleInteriorLayer: View {
             .keyboardShortcut(.defaultAction)
         }
         .padding(18)
-        .frame(width: 310)
+        .frame(width: Self.carriagePopupWidth)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
         .accessibilityElement(children: .contain)

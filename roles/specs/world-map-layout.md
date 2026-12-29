@@ -39,7 +39,10 @@ Define what the map represents and which map behaviors are visual vs gameplay.
   widened layout while preserving remaining travel time; do not teleport the
   traveller or add delay.
 - D-739: the bus and carriage fit alongside each other on the carriageway;
-  neither vehicle enters the sidewalk or its fixtures.
+  neither vehicle enters the sidewalk or its fixtures. For equally short
+  carriage routes, the destination road cell prefers one without a bus stop.
+  This tie-break does not coordinate moving vehicles or guarantee clearance
+  when no equally short alternative exists.
 - D-744: prioritise removing asphalt wider than two standard house-widths.
   Leave the square work for later. Existing-save compatibility is not required
   for this correction; saved games are not to be deleted.

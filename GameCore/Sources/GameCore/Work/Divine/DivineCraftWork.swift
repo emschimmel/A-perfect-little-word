@@ -52,9 +52,46 @@ extension GameEngine {
             let alreadyCredited = order.workedMinutes == nil
                 ? inferredPreviousCredit
                 : (order.creditedOutput ?? inferredPreviousCredit)
-            let newOutput = max(0, outputEarned - alreadyCredited)
+            let baseOutput = max(0, outputEarned - alreadyCredited)
+            guard let bonus = fairBonusForWorkMinute(
+                rate: job.output, duration: Balance.visitorCraftingBatchMinutes,
+                person: person, remainder: order.fairBonusRemainder
+            ) else { continue }
+            let previousBonus = order.fairBonusOutput ?? 0
+            guard previousBonus >= 0 else {
+                world.simulationError = "Invalid divine craft bonus for resident \(person.id)."
+                continue
+            }
+            var bonusOutput = bonus.units
+            var nailHouse: Int?
+            var reservedNails = job.reservedNails ?? 0
+            if bonusOutput > 0, job.kind == .craftWood, job.skill > Balance.woodworkingNailThreshold {
+                let houseID = job.reservedCraftHouseID ?? person.homeID
+                guard let h = world.houses.firstIndex(where: { $0.id == houseID }),
+                      world.houses[h].nails >= 0, job.reservedNails != nil,
+                      reservedNails >= 0 else {
+                    world.simulationError = "Invalid divine craft nail reservation for resident \(person.id)."
+                    continue
+                }
+                bonusOutput = min(bonusOutput, world.houses[h].nails)
+                let (reserved, overflow) = reservedNails.addingReportingOverflow(bonusOutput)
+                guard !overflow else {
+                    world.simulationError = "Divine craft nail reservation overflow for resident \(person.id)."
+                    continue
+                }
+                reservedNails = reserved
+                nailHouse = h
+            }
+            let (newOutput, outputOverflow) = baseOutput.addingReportingOverflow(bonusOutput)
+            let (totalBonus, bonusOverflow) = previousBonus.addingReportingOverflow(bonusOutput)
+            guard !outputOverflow, !bonusOverflow else {
+                world.simulationError = "Divine craft bonus overflow for resident \(person.id)."
+                continue
+            }
             order.workedMinutes = workedMinutes
             order.creditedOutput = max(alreadyCredited, outputEarned)
+            order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
+            if totalBonus > 0 { order.fairBonusOutput = totalBonus }
             if newOutput > 0 {
                 guard world.people[i].carriedResource == nil ||
                         world.people[i].carriedResource == .luxury,
@@ -66,6 +103,10 @@ extension GameEngine {
                 guard !overflow else {
                     world.simulationError = "Divine craft output overflow for resident \(world.people[i].id)."
                     continue
+                }
+                if let h = nailHouse {
+                    world.houses[h].nails -= bonusOutput
+                    world.people[i].job?.reservedNails = reservedNails
                 }
                 world.people[i].carriedResource = .luxury
                 world.people[i].carriedAmount = amount
@@ -82,8 +123,14 @@ extension GameEngine {
             }
             order.completedUnits += 1
             if now < order.cutoff {
-                if reserveNextDivineCraftUnit(i, job: job, completedUnits: order.completedUnits) {
+                if let currentJob = world.people[i].job,
+                   reserveNextDivineCraftUnit(i, job: currentJob, completedUnits: order.completedUnits,
+                                             bonusOutput: totalBonus) {
                     order.minutesRemaining = Balance.residentCraftTaskMinutes
+                    world.people[i].job?.divineCraft = order
+                    continue
+                }
+                if world.failure != nil {
                     world.people[i].job?.divineCraft = order
                     continue
                 }
@@ -106,13 +153,32 @@ extension GameEngine {
 
     /// Reserve only the additional whole stock required by the cumulative
     /// fraction: raw rounds up, output and corresponding nails round down.
-    private func reserveNextDivineCraftUnit(_ i: Int, job: World.Job, completedUnits: Int) -> Bool {
+    private func reserveNextDivineCraftUnit(
+        _ i: Int, job: World.Job, completedUnits: Int, bonusOutput: Int
+    ) -> Bool {
         guard let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return false }
-        let minutes = (completedUnits + 1) * Balance.residentCraftTaskMinutes
         let day = Balance.visitorCraftingBatchMinutes
-        let totalRaw = (Balance.craftingInputPerWorker * minutes + day - 1) / day
-        let totalNails = job.kind == .craftWood && job.skill > Balance.woodworkingNailThreshold
-            ? job.output * minutes / day : 0
+        let (nextUnit, unitOverflow) = completedUnits.addingReportingOverflow(1)
+        let (minutes, minutesOverflow) = nextUnit.multipliedReportingOverflow(by: Balance.residentCraftTaskMinutes)
+        let (rawNumerator, rawOverflow) = Balance.craftingInputPerWorker.multipliedReportingOverflow(by: minutes)
+        let (nailNumerator, nailOverflow) = job.output.multipliedReportingOverflow(by: minutes)
+        guard completedUnits >= 0, bonusOutput >= 0, day > 0, minutes > 0,
+              rawNumerator >= 0, nailNumerator >= 0,
+              (job.reservedCraftInput ?? 0) >= 0, (job.reservedNails ?? 0) >= 0,
+              !unitOverflow, !minutesOverflow, !rawOverflow, !nailOverflow else {
+            world.simulationError = "Invalid divine craft reservation for resident \(world.people[i].id)."
+            return false
+        }
+        let totalRaw = rawNumerator / day + (rawNumerator % day == 0 ? 0 : 1)
+        let baseNails = job.kind == .craftWood && job.skill > Balance.woodworkingNailThreshold
+            ? nailNumerator / day : 0
+        let (totalNails, nailsOverflow) = baseNails.addingReportingOverflow(
+            job.kind == .craftWood && job.skill > Balance.woodworkingNailThreshold ? bonusOutput : 0
+        )
+        guard !nailsOverflow else {
+            world.simulationError = "Divine craft nail reservation overflow for resident \(world.people[i].id)."
+            return false
+        }
         let raw = totalRaw - (job.reservedCraftInput ?? 0)
         let nails = totalNails - (job.reservedNails ?? 0)
         guard raw >= 0, nails >= 0, world.houses[h].nails >= nails else { return false }
@@ -141,8 +207,19 @@ extension GameEngine {
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return }
         let minutes = resolvedDivineCraftWorkedMinutes(order)
         let day = Balance.visitorCraftingBatchMinutes
+        let (outputNumerator, outputOverflow) = job.output.multipliedReportingOverflow(by: minutes)
+        guard day > 0, !outputOverflow, outputNumerator >= 0,
+              (order.fairBonusOutput ?? 0) >= 0 else {
+            world.simulationError = "Invalid divine craft settlement for resident \(world.people[i].id)."
+            return
+        }
+        let (output, bonusOverflow) =
+            (outputNumerator / day).addingReportingOverflow(order.fairBonusOutput ?? 0)
+        guard !bonusOverflow else {
+            world.simulationError = "Divine craft settlement overflow for resident \(world.people[i].id)."
+            return
+        }
         let usedRaw = (Balance.craftingInputPerWorker * minutes + day - 1) / day
-        let output = job.output * minutes / day
         let usedNails = job.kind == .craftWood && job.skill > Balance.woodworkingNailThreshold ? output : 0
         let rawRefund = max(0, (job.reservedCraftInput ?? 0) - usedRaw)
         let nailRefund = max(0, (job.reservedNails ?? 0) - usedNails)

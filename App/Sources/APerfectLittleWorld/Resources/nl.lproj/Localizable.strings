@@ -7,11 +7,16 @@
 "fair.entry.again" = "Vandaag al betaald. De poort is open.";
 "fair.entry.closed" = "De kermis is nu gesloten.";
 "fair.entry.unavailable" = "Veilige toegang is nu niet beschikbaar.";
+"settings.multi.fairWait" = "Wacht tot de kermisbezoekers thuis zijn voordat je verbinding maakt.";
+"settings.multi.fairWalk" = "Verlaat eerst Rondlopen nadat je de kermis hebt bezocht.";
 "fair.entry.saveFailed" = "Opslaan mislukt. Je bent niet toegelaten en de betaling is niet bevestigd.";
 "fair.entry.exit" = "De toegang is beëindigd. Je staat buiten de kermis.";
 "fair.entry.exitFailed" = "Geen veilige uitgang gevonden. Walk wordt gesloten.";
 "fair.ride.started" = "Sleep om rond te kijken. Druk op Esc om bij het station uit te stappen.";
 "fair.ride.saveFailed" = "De rit kon niet worden opgeslagen en is niet gestart.";
+"fair.food.served" = "Je krijgt een gratis portie eten.";
+"fair.food.unavailable" = "De eetkraam is nu niet beschikbaar.";
+"fair.food.saveFailed" = "De portie kon niet worden opgeslagen en is niet geserveerd.";
 "fair.tab.wallet" = "Kermiskas";
 "fair.tab.rides" = "Attracties";
 "fair.tab.prices" = "Souvenirprijzen (munten)";

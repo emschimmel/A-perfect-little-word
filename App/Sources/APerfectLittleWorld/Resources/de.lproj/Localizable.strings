@@ -7,11 +7,16 @@
 "fair.entry.again" = "Heute bereits bezahlt. Das Tor ist offen.";
 "fair.entry.closed" = "Die Kirmes ist derzeit geschlossen.";
 "fair.entry.unavailable" = "Ein sicherer Zugang ist derzeit nicht verfügbar.";
+"settings.multi.fairWait" = "Warte mit der Verbindung, bis die Kirmesbesucher zu Hause sind.";
+"settings.multi.fairWalk" = "Beende nach dem Kirmesbesuch zuerst den Rundgang, bevor du dich verbindest.";
 "fair.entry.saveFailed" = "Speichern fehlgeschlagen. Du wurdest nicht eingelassen und die Zahlung wurde nicht bestätigt.";
 "fair.entry.exit" = "Der Zugang ist beendet. Du stehst außerhalb der Kirmes.";
 "fair.entry.exitFailed" = "Kein sicherer Ausgang gefunden. Der Gehmodus wird geschlossen.";
 "fair.ride.started" = "Zum Umsehen ziehen. Esc drücken, um an der Station auszusteigen.";
 "fair.ride.saveFailed" = "Die Fahrt konnte nicht gespeichert werden und wurde nicht gestartet.";
+"fair.food.served" = "Du bekommst eine kostenlose Portion Essen.";
+"fair.food.unavailable" = "Der Essensstand ist derzeit nicht verfügbar.";
+"fair.food.saveFailed" = "Die Portion konnte nicht gespeichert und nicht serviert werden.";
 "fair.tab.wallet" = "Kirmeskasse";
 "fair.tab.rides" = "Attraktionen";
 "fair.tab.prices" = "Souvenirpreise (Münzen)";

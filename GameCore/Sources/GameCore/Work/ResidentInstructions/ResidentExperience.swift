@@ -149,7 +149,8 @@ extension GameEngine {
 
     /// D-632: actual activity grants XP; legacy D-259 school remainder is
     /// converted once, preserving its fraction of the current threshold.
-    func awardResidentXP(_ index: Int, skill: Skill, amount: Double, workplaceID: ID? = nil) {
+    func awardResidentXP(_ index: Int, skill: Skill, amount: Double, workplaceID: ID? = nil,
+                         schoolLearning: Bool = false) {
         guard amount.isFinite, amount >= 0 else {
             world.simulationError = "Invalid resident skill XP."
             return
@@ -188,7 +189,10 @@ extension GameEngine {
             return
         }
         if level < Balance.maximumWorkSkill {
-            let adjustedAmount = amount * world.moodLearningMultiplier(for: world.people[index].id) // D-823
+            let fairMultiplier = schoolLearning &&
+                (world.people[index].fairLearningBonusDays ?? []).contains(world.day)
+                ? 1 + Balance.fairChildLearningBonus : 1
+            let adjustedAmount = amount * world.moodLearningMultiplier(for: world.people[index].id) * fairMultiplier
             xp += adjustedAmount
             guard xp.isFinite else {
                 world.simulationError = "Resident skill XP overflow."
