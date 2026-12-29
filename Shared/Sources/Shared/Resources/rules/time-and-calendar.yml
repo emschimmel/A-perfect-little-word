@@ -1,6 +1,0 @@
-time_and_calendar:
-  # D-873: first spring days; D-865: open 16:00–22:00.
-  fair:
-    days: 7
-    openMinute: 960
-    closeMinute: 1320

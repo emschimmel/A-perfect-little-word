@@ -126,6 +126,7 @@ struct MapScene: NSViewRepresentable {
     var onOpenBridge: () -> Void
     var onWalkModeChange: (Bool) -> Void
     var walkInteractionAllowed: Bool
+    var busLookAllowed = false
     var beginWalkInteraction: () -> (WorldSnapshot, () -> Void)?
     var beginWalkSchoolBell: (ID, WalkSchoolBell.Context) -> WalkSchoolBell.Session?
     var beginWalkGathering: (GatherableView) -> WalkGatheringSession?
@@ -179,6 +180,7 @@ struct MapScene: NSViewRepresentable {
         view.onWalkAnimalInteraction = onWalkAnimalInteraction
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
+        view.busLookAllowed = busLookAllowed
         view.setWalkInputEnabled(walkInteractionAllowed)
         view.update(snapshot: snapshot, style: style, language: preferences.language,
                     railConnection: railConnection,
@@ -234,6 +236,7 @@ struct MapScene: NSViewRepresentable {
         if interiorVisible { view.isPlaying = false }
         view.isHidden = interiorVisible
         view.walkAppearance = walkAppearance
+        view.busLookAllowed = busLookAllowed
         view.setWalkInputEnabled(walkInteractionAllowed)
         if !walkInteractionAllowed {
             view.finishWalkInteraction()
@@ -494,6 +497,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var panVersion = 0
     private var initialTarget: SCNVector3?
     private var walking = false
+    var busLookAllowed = false
     private var busEndPending = false
     private var busExitReported = false
     private var walkInputEnabled = false
@@ -1384,7 +1388,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard !walking || (walkInputEnabled && walkInteraction.target == nil &&
+        guard !walking || ((walkInputEnabled || (busCameraActive && busLookAllowed)) &&
+                           walkInteraction.target == nil &&
                            walkGathering.object == nil && schoolBellRun == nil &&
                            walkState?.meadowHorseMenu == nil) else { return }
         if isMap { window?.makeFirstResponder(self) }
@@ -1394,7 +1399,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
     override func mouseDragged(with event: NSEvent) {
         if walking {
-            guard walkInputEnabled, walkInteraction.target == nil, walkGathering.object == nil,
+            guard walkInputEnabled || (busCameraActive && busLookAllowed) else { return }
+            guard walkInteraction.target == nil, walkGathering.object == nil,
                   schoolBellRun == nil,
                   parkSeat == nil,
                   let lastMouse, let mouseStart else { return }
@@ -1960,10 +1966,25 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 guard now >= journey.nextAttempt else { continue }
                 let collision = WalkCollision(root: root, bridgeOpen: castleBridge == .open,
                                               visitorRadius: 0.24, ignoredMeadowHorseID: id)
-                let route = collision.allows(x: journey.home.x, z: journey.home.z,
+                var route = collision.allows(x: journey.home.x, z: journey.home.z,
                                              fromX: horse.position.x, fromZ: horse.position.z)
                     ? [horse.position, journey.home]
                     : collision.route(from: horse.position, to: journey.home)
+                if route == nil,
+                   let meadow = interactionSnapshot?.meadows.first(where: { $0.horseIDs.contains(id) }) {
+                    let gate = SCNVector3(CGFloat(meadow.position.x), 0, CGFloat(meadow.position.y) + 0.66)
+                    let approach = SCNVector3(gate.x, 0, gate.z + 0.44)
+                    if collision.allows(x: gate.x, z: gate.z, fromX: approach.x, fromZ: approach.z),
+                       collision.allows(x: journey.home.x, z: journey.home.z, fromX: gate.x, fromZ: gate.z) {
+                        let approachRoute = collision.allows(x: approach.x, z: approach.z,
+                                                              fromX: horse.position.x, fromZ: horse.position.z)
+                            ? [horse.position, approach]
+                            : collision.route(from: horse.position, to: approach)
+                        if let approachRoute {
+                            route = approachRoute + [gate, journey.home]
+                        }
+                    }
+                }
                 guard let route else {
                     if !journey.reportedFailure {
                         NSLog("Walk horse %lld: no safe route home; retrying.", id)
@@ -2416,8 +2437,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             heldKeys.stop()
             cancelWalkJump()
             finishWalkSchoolBell()
-            mouseStart = nil
-            lastMouse = nil
+            if !busCameraActive || !busLookAllowed {
+                mouseStart = nil
+                lastMouse = nil
+            }
         } else if restoreFocus {
             window?.makeFirstResponder(self)
         }
@@ -2727,6 +2750,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         schoolBellPlaybackID = audio?.play(.schoolBell)
         heldKeys.stop()
         cancelWalkJump()
+        applyWalkCamera()
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self, let run = self.schoolBellRun else { return }
@@ -2748,6 +2772,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let run = schoolBellRun
         schoolBellRun = nil
         if cancel { run?.cancel() }
+        if walking { applyWalkCamera() }
     }
 
     private var walkJumpOffset: CGFloat {
@@ -2828,6 +2853,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             walkYaw = busCameraWorldYaw
             busCameraActive = false
             busCameraYawOffset = 0
+        }
+        if let run = schoolBellRun, let root = scene?.rootNode,
+           let school = root.childNode(withName: "select:building:\(run.schoolID)", recursively: false) {
+            let target = school.convertPosition(SCNVector3(0.3, 0.57, 1.2), to: root)
+            let back = SCNVector3(sin(school.eulerAngles.y), 0, cos(school.eulerAngles.y))
+            let distance = walkCollision?.clearDistance(from: target, direction: back, maximum: 1.2) ?? 1.2
+            camera.position = SCNVector3(target.x + back.x * distance, target.y + 0.12,
+                                         target.z + back.z * distance)
+            camera.look(at: target)
+            walkAvatar?.isHidden = true
+            return
         }
         if let seat = parkSeat,
            let bench = scene?.rootNode.childNode(withName: seat.name, recursively: true),

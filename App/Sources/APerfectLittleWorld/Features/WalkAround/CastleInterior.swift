@@ -339,6 +339,14 @@ struct CastlePopup: View {
 
     private var interior: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Text(preferences.text("ui.castle.navigationHint")).font(.caption).foregroundStyle(.secondary)
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(CastleRooms.links(place), id: \.target) { link in
+                        Button("\(preferences.text(link.stair ? "Trap" : "Deur")): \(placeTitle(link.target))") { navigate(link.target) }
+                    }
+                }
+            }
             CastleRoomScene(snapshot: snapshot, style: style, place: place, onNavigate: navigate)
             .id("inside-\(place.key)-\(cameraReset)")
             .overlay(alignment: .bottomTrailing) {
@@ -364,14 +372,6 @@ struct CastlePopup: View {
             } else if place == .stable {
                 Text(AppLocalization.string("Stalgegevens ontbreken in deze oudere opslag.", language: preferences.language))
                     .font(.caption).foregroundStyle(.secondary)
-            }
-            Text(preferences.text("ui.castle.navigationHint")).font(.caption).foregroundStyle(.secondary)
-            ScrollView(.horizontal) {
-                HStack {
-                    ForEach(CastleRooms.links(place), id: \.target) { link in
-                        Button("\(preferences.text(link.stair ? "Trap" : "Deur")): \(placeTitle(link.target))") { navigate(link.target) }
-                    }
-                }
             }
         }
     }
@@ -682,7 +682,8 @@ struct CastleInteriorBuilder {
             snapshot.castle.queenPosition == nil && snapshot.castle.queenRoom == room &&
             (snapshot.castle.queenTargetBuildingID == nil || snapshot.castle.queenTargetBuildingID == snapshot.castle.id)
         if queenIsHere {
-            let queen = figure(root, x: -0.6, z: -1.0, clothes: "#9772bf", crown: true)
+            let queen = figure(root, x: room == .diningHall ? -3.2 : -0.6,
+                               z: -1.0, clothes: "#9772bf", crown: true)
             queen.name = "queen"
             if room == .throneRoom && queenIsSittingOnThrone {
                 seatOnThrone(queen)
@@ -692,7 +693,8 @@ struct CastleInteriorBuilder {
             }
         }
         if !showingStable && !showingCourtyard && snapshot.castle.jester?.room == room {
-            let jester = figure(root, x: 0.7, z: -1.0, clothes: "#cf6584", crown: false)
+            let jester = figure(root, x: room == .diningHall ? 3.2 : 0.7,
+                                z: -1.0, clothes: "#cf6584", crown: false)
             jester.name = "jester"
             if showsIllustrativeStaff && snapshot.castle.jester?.animation != nil && !queenIsHere,
                let staff = CastleStaffPresentation.staff(in: room, snapshot: snapshot).first {
@@ -1012,11 +1014,18 @@ struct CastleInteriorBuilder {
                 let centerY = (2.05 + bottom) / 2
                 box(group, 1.5, height, 0.12, 0, centerY, -0.2, portalWallColor)
                     .name = "castleStairBackWall"
+                // Above the floor, close only the recess behind the room-facing
+                // wall plane (local z = 0), not the stairs out in the room.
                 for side: Float in [-0.75, 0.75] {
-                    box(group, 0.1, height, 1.6, side, centerY, 0.6, portalWallColor)
+                    box(group, 0.1, 2.05, 0.26, side, 1.025, -0.13, portalWallColor)
                         .name = "castleStairSideWall"
+                    if down {
+                        // Keep the full-depth lining inside the floor cutout.
+                        box(group, 0.1, CGFloat(-bottom), 1.6, side, bottom / 2, 0.6, portalWallColor)
+                            .name = "castleStairSideWall"
+                    }
                 }
-                box(group, 1.5, 0.12, 1.6, 0, 2.11, 0.6, portalWallColor)
+                box(group, 1.5, 0.12, 0.26, 0, 2.11, -0.13, portalWallColor)
                     .name = "castleStairCeiling"
             }
             if down {

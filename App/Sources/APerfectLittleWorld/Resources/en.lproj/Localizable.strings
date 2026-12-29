@@ -1,3 +1,18 @@
+"nav.fair" = "Fair";
+"table.title.fair" = "Fair";
+"fair.tab.pending" = "The fair itself is not playable yet.";
+"fair.tab.wallet" = "Fair wallet";
+"fair.tab.prices" = "Souvenir prices (coins)";
+"fair.tab.stats" = "Statistics";
+"fair.tab.statsPending" = "Visit and sales figures are not available yet.";
+"fair.tab.unavailable" = "Fair information is unavailable.";
+"fair.item.balloon" = "Balloon";
+"fair.item.toy" = "Cuddly toy";
+"fair.item.hat" = "Party hat";
+"fair.price.save" = "Save";
+"fair.price.invalid" = "Enter a whole number from 0 to 1000.";
+"fair.price.unavailable" = "The price cannot be changed right now.";
+"fair.price.saveFailed" = "The price changed, but could not be saved.";
 "news.button" = "Weekly newspaper";
 "news.title" = "The weekly newspaper of %@";
 "news.close" = "Close newspaper";
@@ -12,6 +27,7 @@
 "news.story.birth" = "The paper is delighted to make room for a very small new reader.";
 "news.adverts" = "Advertisements";
 "news.feastAd" = "Village feast on day %@! Come and celebrate.";
+"news.fairAd" = "Fair week! The fair is not playable yet.";
 "news.restaurantAd" = "Restaurant %@: come and join us!";
 "news.adsPending" = "Gifts happen only in limited cases when a household has an urgent need.";
 "news.adsEmpty" = "No food advertisements were placed.";
@@ -400,6 +416,7 @@
 "market.stalls.others" = "Non-priority stalls:";
 "notifications.title" = "Notifications";
 "sim.error.unknown" = "Unknown simulation error.";
+"sim.error.details" = "Technical details: %@";
 "config.fairError" = "The fair configuration is missing or invalid. Check rules/time-and-calendar.yml and the system log.";
 "market.offer.stock" = "In stock";
 "market.offer.subtype" = "Choose type";

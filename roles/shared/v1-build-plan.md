@@ -20,10 +20,14 @@
 | 🟡 Boerderijproductie | Deels | Nog te bepalen | Werk de resterende balanskalibratie van boerderijproductie uit. | Nog niet vastgesteld |
 | ⬜ Balans en reistijd: immigranten | Open | 2–6 uur | Onderzoek de werk- en schoolkeuze van immigranten in Knetterveen. | Nog niet vastgesteld |
 | 🟡 Gemelde integratieproblemen | Deels | Nog te bepalen | Onderzoek gemelde problemen rond marktkeuze, vensters en Walk-context. | Nog niet vastgesteld |
+| 🟡 Knetterveen: simulatiefout | Deels | 30–90 min + app-controle | Onbekende enginefouten tonen nu de kopieerbare technische fouttekst; de oorzaak in Knetterveen is nog niet vastgesteld. De actieve save is niet aangeraakt. | Foutdetails of veilige kopie van de save |
 | 🟡 Kasteelbrug en slotgracht | Deels | 2–6 uur | Onderzoek de melding dat de kasteelbrug open blijft staan. | Nog niet vastgesteld |
 | 🟡 Lokalisatiesleutels | Deels | 2–4 uur | Bepaal de context van de resterende oude sleutels en verwijder daarna de oude slug-opzoekroute. De bestaande canonieke-sleuteltest faalt onder meer op `games.summary.difficulty` en drie `difficulty.*`-sleutels. | Nee |
 | 🟡 Bus: uiterlijk, passagiers en parkeren | Deels | 2–6 uur | Rond het rijden van de bus op de rijbaan af. | Nog niet vastgesteld |
+| 🟡 Businterieur: ramen, stoelen en rondkijken | Deels | 15–30 min + app-controle | Ramen sluiten aan op de bus, stoelen hebben rugleuningen en tijdens de rit kan de camera worden gedraaid; controle in de app blijft open. | Nee |
+| 🟡 Treininterieur: ramen en rondkijken | Deels | 15–30 min + app-controle | Ruiten sluiten aan op de bestaande treinwand; camera en interieur moeten in multiplayer visueel worden gecontroleerd. | Nee |
 | 🟡 Wegen: breedte en geometrie | Deels | 4–8 uur | Corrigeer wegbreedte bij vormen, kruisingen, parkeren en groei. | Nog niet vastgesteld |
+| 🟡 Stationsweg: twee rijstroken | Deels | 2–6 uur + app-controle | De aanleg van nieuwe stations zoekt een veilige twee tegels brede aansluiting; bestaande stations, waaronder Knetterveen, hebben nog een veilige migratie en interactieve controle nodig. | Bestaande objecten, reizen en bushaltes |
 | 🟡 Wegen: voertuigen en trottoirs | Deels | 4–8 uur | Werk voertuigpaden, vrije ruimte in bochten, trottoirs en verbindingen voor andere kaartindelingen af; bus en koets moeten van trottoirs en objecten af blijven. | Nog niet vastgesteld |
 | 🟡 Dorpscentrum en groei | Deels | 4–8 uur | Implementeer groei van het dorpscentrum na tien extra huizen en veilige verplaatsing van obstakels. | Nog niet vastgesteld |
 | 🟡 Bushaltes: bewonersritten | Deels | 4–8 uur | Rond timing en afhandeling van bewonersritten naar werk en school af. | Nog niet vastgesteld |
@@ -41,29 +45,34 @@
 
 ## Kermis
 
-Alle onderdelen zijn nog niet geïmplementeerd. Tijden zijn grove schattingen
+De kermis is nog niet als geheel speelbaar. Tijden zijn grove schattingen
 per onderdeel, geen doorlooptijd; afhankelijkheden en gedeeld werk kunnen de
 totale inspanning veranderen. Open ontwerpkeuzes staan uitsluitend in de
 [kermisspec](../specs/kermis.md).
 
 | Onderdeel | Status | Tijd | Impact en afhankelijkheden | Blokkade door onduidelijke regels? |
 |---|---|---:|---|---|
-| ⬜ Jaarplanning en openingstijden | Open | 1–3 uur + app-controle | GameCore: jaarlijkse lenteweek, daggrenzen, opening en sluiting zonder overlap met het seizoensfeest. Basis voor de overige onderdelen. | Nee |
-| ⏸️ Terrein en bereikbaarheid | Geblokkeerd | 2–4 dagen | GameCore/kaart/Walk: tijdelijk terrein ten zuiden van het station, vrije treinsporen en bereikbare aansluiting op bestaande routes. | Ja: terreinafmetingen en toegang |
-| ⏸️ Bezoek en begeleiding | Geblokkeerd | 2–4 dagen | GameCore: bewoners plannen optionele bezoeken en begeleiden kinderen, met bestaande risico-, werk-, school- en reisregels. Afhankelijk van planning en bereikbaarheid. | Ja: bezoek- en begeleidingskeuze |
-| ⏸️ Entree en kermiskas | Geblokkeerd | 1–3 dagen | GameCore: dagelijkse entree, personeelsvrijstelling, externe Walk-betaling, kasbehoud en aanvulling door de koningin; koppelt bezoek, verkoop en salaris. | Ja: bezoekafhandeling |
-| ⏸️ Voedselkramen en maaltijden | Geblokkeerd | 2–4 dagen | GameCore: restaurant- en vervangend kermispersoneel, voedselverstrekking, vergoeding en afhandeling van de verplichte maaltijd zonder dubbeltelling. | Ja: personeelsvergoeding en maaltijdafhandeling |
-| ⏸️ Stemming en bonussen | Geblokkeerd | 1–3 dagen | GameCore: feeststemming en extra leer- en werkbonus de volgende dag voor daadwerkelijk kwalificerende bezoekers en begeleiders. | Ja: stemming en kwalificatie |
-| ⏸️ Souvenirs en prijzen | Geblokkeerd | 1–3 dagen | GameCore: aankopen en risicoafweging, opbrengst naar de kas, drie prijzen van 0–1.000 munten met standaard 10 en directe wijziging. | Ja: aankoopkeuze en huishoudafrekening |
-| ⏸️ Statistieken verzamelen | Geblokkeerd | 1–2 dagen | GameCore: telling per attractie en voedselkraam, per editie en cumulatief; afhankelijk van ritten en voedselafhandeling. | Ja: telling voedselverstrekking |
-| ⏸️ Opslaan en herstel | Geblokkeerd | 1–3 dagen | GameCore/Persistence: kermisstatus, kas, prijzen, statistieken en relevante lopende acties bewaren; oudere saves en herstel meenemen, migratie indien nodig. | Ja: definitieve status en actieafhandeling |
-| ⏸️ Snapshotcontract en compatibiliteit | Geblokkeerd | 1–3 dagen | GameCore/App: benodigde kermisdata projecteren, contractversie en documentatie bijwerken, oudere snapshots en multiplayer-versiecompatibiliteit behouden. Een contractwijziging vereist goedkeuring. | Ja: benodigde data en goedkeuring |
-| ⏸️ Kermisomgeving en kramen | Geblokkeerd | 2–4 dagen | App/SceneKit: tijdelijk terrein, aankleding en voedselkramen in kaart en Walk tonen, alleen tijdens de kermisweek. Afhankelijk van terrein en snapshot. | Ja: terreinindeling |
-| ⏸️ Achtbaan en draaimolen | Geblokkeerd | 3–6 dagen | App/SceneKit en GameCore: bereikbare attracties en instappen, rit, camera en uitstappen in Walk; koppeling met rittellingen en pauze. | Ja: rit-, pauze- en uitstapgedrag |
-| ⏸️ Zichtbare souvenirs | Geblokkeerd | 1–3 dagen | GameCore-snapshot en App: ballon, knuffel en feesthoedje bij bewoners tonen, ook in het dorp, tot zeven speldagen na aankoop. Afhankelijk van aankopen en snapshot. | Ja: aankoopselectie |
-| ⏸️ Kermistab en prijsbediening | Geblokkeerd | 1–3 dagen | App/lokalisatie: jaarrond tab met kas, aantallen per editie en totaal en aparte prijsbediening per souvenir in alle ondersteunde talen. Afhankelijk van statistieken en snapshot. | Ja: onderliggende statistieken en contract |
-| ⏸️ Krantenadvertentie | Geblokkeerd | 2–6 uur | GameCore/App/lokalisatie: advertentie in de bestaande weekkrant tijdens de kermisweek; afhankelijk van jaarplanning en snapshot. | Ja: eventueel effect op bezoek |
-| ⏸️ Multiplayer-integratie | Geblokkeerd | 1–3 dagen | Bestaande LAN-snapshot- en versiecompatibiliteit controleren en benodigde aansluiting realiseren; geen nieuwe netwerkregels aannemen. Afhankelijk van contract en kermisacties. | Ja: gedrag bij bezoek aan ander dorp |
+| 🟡 Jaarplanning en openingstijden | Deels | App-controle | Lenteweek en openingstijden zijn in GameCore geïmplementeerd; interactieve controle volgt wanneer de kermis speelbaar is. | Afhankelijk van speelbare kermis |
+| ⬜ Terrein en bereikbaarheid | Open | 2–4 dagen | GameCore/kaart/Walk: tijdelijk terrein ten zuiden van het station en aansluiting op bestaande routes; volledige bereikbaarheid hangt af van de spoorwegovergang. | Nee |
+| 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur + app-controle | Losse SceneKit-builder voor wegdek en twee slagbomen; plaatsing, aansluiting, standen en visuele controle ontbreken. | Afhankelijk van terrein en veilige aansturing |
+| 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen | Losse host-reserveringslogica is aanwezig; LAN-berichten, treinvertrek en voetgangers moeten nog worden aangesloten en bij verbindingsverlies veilig worden afgehandeld. | Nee |
+| ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen | Slagbomen en Walk- en bewonersroutes koppelen; oversteken elders verhinderen, wachten en veilig uitlopen mogelijk maken; ook solo bereikbaar houden. | Afhankelijk van terrein en treinafstemming |
+| ⬜ Spoorwegovergang: interactieve controle | Open | 2–6 uur | Slagbomen, wachten, uitlopen, meerdere treinen en verbindingsverlies in de app en tussen Macs controleren; daarna gerichte regressietests. | Afhankelijk van implementatie |
+| ⬜ Bezoek en begeleiding | Open | 2–4 dagen | GameCore: bewoners plannen optionele bezoeken en begeleiden kinderen, met bestaande risico-, werk-, school- en reisregels. Volledige werking hangt af van terrein en bereikbaarheid. | Nee |
+| 🟡 Entree en kermiskas | Deels | 1–3 dagen | De kas blijft bewaard; dagelijkse entree, personeelsvrijstelling, externe Walk-betaling en aanvulling door de koningin moeten nog met bezoek, verkoop en salaris worden gekoppeld. | Nee |
+| ⬜ Voedselkramen en maaltijden | Open | 2–4 dagen | GameCore: restaurant- en vervangend kermispersoneel, voedselverstrekking, vergoeding en afhandeling van de verplichte maaltijd zonder dubbeltelling. | Nee |
+| ⬜ Stemming en bonussen | Open | 1–3 dagen | GameCore: feeststemming en extra leer- en werkbonus de volgende dag voor daadwerkelijk kwalificerende bezoekers en begeleiders. Sluit aan op het bestaande stemmingswerk. | Nog open: gedeelde stemmingsregels |
+| 🟡 Souvenirprijzen | Deels | 1–3 uur + app-controle | Drie afzonderlijke prijzen worden direct gewijzigd en opgeslagen; controle van bediening en herladen in de app staat open. | Afhankelijk van app-controle |
+| ⬜ Souveniraankopen | Open | 1–3 dagen | GameCore: aankoopkeuze en risicoafweging, huishoudafrekening en opbrengst naar de kas. | Nee |
+| ⬜ Statistieken verzamelen | Open | 1–2 dagen | GameCore: telling per attractie en voedselkraam, per editie en cumulatief; daadwerkelijke telling hangt af van ritten en voedselafhandeling. | Nee |
+| 🟡 Opslaan en herstel | Deels | 1–3 dagen | Kalender, kas en souvenirprijzen worden bewaard; verificatie van oude saves en herladen, statistieken en lopende acties volgt. | Afhankelijk van verificatie en overige onderdelen |
+| 🟡 Snapshotcontract en compatibiliteit | Deels | 1–3 dagen | Contract v83 projecteert de prijzen en LAN vereist v83; projectie van bezoeken, attracties en statistieken volgt. | Afhankelijk van overige onderdelen |
+| ⬜ Kermisomgeving en kramen | Open | 2–4 dagen | App/SceneKit: tijdelijk terrein, aankleding en voedselkramen in kaart en Walk tonen, alleen tijdens de kermisweek. Volledige aansluiting hangt af van terrein en snapshot. | Nee |
+| ⬜ Achtbaan en draaimolen | Open | 3–6 dagen | App/SceneKit en GameCore: bereikbare attracties en instappen, rit, camera en uitstappen in Walk; koppeling met rittellingen en pauze. | Nee |
+| ⬜ Zichtbare souvenirs | Open | 1–3 dagen | GameCore-snapshot en App: ballon, knuffel en feesthoedje bij bewoners tonen, ook in het dorp, tot zeven speldagen na aankoop. Volledige werking hangt af van aankopen en snapshot. | Nee |
+| 🟡 Kermistab en prijsbediening | Deels | 1–3 dagen + app-controle | Jaarrond tab met kas en prijsbediening is gebouwd in zeven talen; aantallen per editie en totaal en interactieve controle ontbreken. | Afhankelijk van statistieken en app-controle |
+| ⬜ Krantenadvertentie | Open | 2–6 uur | GameCore/App/lokalisatie: informatieve advertentie in de bestaande weekkrant tijdens de kermisweek, zonder bezoekmodifier (D-898). | Nee |
+| ⬜ Multiplayer-integratie | Open | 1–3 dagen | Bestaande LAN-snapshot- en versiecompatibiliteit controleren en benodigde aansluiting realiseren. Volledige werking hangt af van overweg, contract en kermisacties. | Nee |
 | ⏸️ Integratie en gebruikersvalidatie | Geblokkeerd | 1–3 dagen | App-controle van terrein, ritten, bewoners, eten, kas, statistieken, krant en bewaren/herladen; daarna gerichte regressietests. | Afhankelijk van implementatie en interactieve controle |
 
 ## Wereld en interface
@@ -93,10 +102,19 @@ totale inspanning veranderen. Open ontwerpkeuzes staan uitsluitend in de
 | 🟡 Interieurs — maten en overlap D-622 | Deels | 2–6 uur | Uitlijning van deuren, ramen en personen en bijzondere geometrie zijn nog niet afgerond; deur- en raamoverlap voorkomen. | Nee |
 | 🟡 Hotel: trappen, verdieping en buitendeur | Deels | 10–20 min | Trapopening bekleed, camerastandpunt bij etagewissel hersteld en de buitendeur op de bestaande lokale/LAN-verlaatroute aangesloten. App-package bouwt; visuele en interactieve controle blijft open. | Nee |
 | 🟡 Hotel: kamernummers | Deels | 5–10 min | Contrasterende, geschaalde nummerbordjes op de kamerdeuren toegevoegd; visuele controle blijft open. | Nee |
-| 🟡 Huizen: eigen kinderkamers en zolder | Deels | 1–3 uur + app-controle | De illustratieve indeling geeft kinderen afzonderlijke kamers en voegt een zolderverdieping toe zonder woningcapaciteit te wijzigen. Bekende volwassen kinderen blijven apart van ouders en bekende broers/zussen; bij ontbrekende historische familiegegevens is herkenning niet gegarandeerd. Visuele controle blijft open. De bestaande `nightLightsAndWindows`-test faalt op een ontbrekende venster-node. | Herkenning bij onbekende familiebanden |
+| 🟡 Hotel: boekingsvenster sluiten | Deels | 5–10 min | De tekstknop is vervangen door het gebruikelijke rode sluitkruisje; visuele en interactieve controle blijft open. | Nee |
+| 🟡 Paardpopup: naam en sluitknop | Deels | 5–10 min + app-controle | De naam gebruikt dezelfde aanklikbare editor als huizen; rechtsboven staat het gebruikelijke rode sluitkruisje. Visuele en interactieve controle blijft open. | Nee |
+| 🟡 Walk: dakborden verzamelkantoren | Deels | 5–10 min + app-controle | Borden en paaltjes staan verder op het dak en volgen de gebouwhoogte; visuele controle blijft open. | Nee |
+| 🟡 Walk: schoolbelcamera | Deels | 10–20 min + app-controle | De buitencamera richt zich tijdelijk op de schooluitgang en de terugkerende leraar; controle van beeld en obstakels in de app blijft open. | Nee |
+| 🟡 Paarden: terugkeer naar de weide | Deels | 15–30 min + app-controle | De weide-ingang is geopend en de terugweg kan via de ingang worden gepland; interactieve controle van uiteenlopende vertrekpunten en obstakels blijft nodig. | Nee |
+| 🟡 Huizen: eigen kinderkamers en zolder | Deels | 1–3 uur + app-controle | De illustratieve indeling geeft kinderen afzonderlijke kamers; vanaf vier slaapkamers is er een derde etage. Bekende volwassen kinderen blijven apart van ouders en bekende broers/zussen; bij ontbrekende historische familiegegevens is herkenning niet gegarandeerd. Visuele controle blijft open. De bestaande `nightLightsAndWindows`-test faalt op een ontbrekende venster-node. | Herkenning bij onbekende familiebanden |
 | 🟡 Speurtocht: voorwerpen in werkplaatsen | Deels | 15–30 min | Contract v80 en plaatsing, tonen en verzamelen in maakwerkplaatsen en verzamelkantoren zijn aangesloten; controleer bereikbaarheid, zichtbaarheid en beloning in de app, ook na herladen en in multiplayer. | Nee |
+| ⬜ Speurtocht: luxe beloningen | Open | 1–3 uur | Onderzoek waarom luxe voorwerpen mogelijk niet meer als beloning verschijnen. | Oorzaak nog niet vastgesteld |
 | ⬜ Speurtocht: overige gebouwen D-672 | Open | 1–3 dagen | Ondersteun ook de overige toegankelijke gebouwtypen uit D-672 met bereikbare plaatsing, weergave en verzamelen; buiten de huidige werkplaatsmelding. | Nee |
 | 🟡 Kasteel: blauwe gaten bij trappen | Deels | 5–10 min | Trapportalen in Walk hebben nu een achterwand, zijwanden en plafond, ook bij binnenhof en kerker; visuele controle en navigatie in de app zijn nog nodig. | Nee |
+| 🟡 Kasteel: grote dozen rond trappen | Deels | 5–10 min + app-controle | De hoge zijwanden en het plafond steken niet meer boven de trap uit; visuele controle en controle op blauwe gaten blijven open. | Nee |
+| 🟡 Kasteel: personen in eetkamertafel | Deels | 5–10 min + app-controle | Koningin en hofnar staan naast de tafel; visuele controle blijft open. | Nee |
+| 🟡 Kasteel: kaartpopup-navigatie | Deels | 5–10 min + app-controle | Ruimte- en trapknoppen staan boven de ruimteweergave; visuele controle blijft open. | Nee |
 | 🟡 Kasteel: knop naar buiten | Deels | 5–10 min | De Walk-knop is niet langer uitgeschakeld in het kasteel en controleert of de ophaalbrug open is; interactieve validatie is nog nodig. | Nee |
 | 🟡 Map: gras rond vijver en kasteel | Deels | 5–10 min | Afgeronde grondstukken gebruiken nu dezelfde SceneKit-belichting als de omliggende grond; visuele controle in de app blijft nodig. | Nee |
 | 🟡 Markt: Walk-achtergrond | Deels | 5–10 min | Seizoensgroene grond toegevoegd om de blauwe leegte rond het marktplein te vullen; visuele acceptatie in de app is nog nodig. | Nee |

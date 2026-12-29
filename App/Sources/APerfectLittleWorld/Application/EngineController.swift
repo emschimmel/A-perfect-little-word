@@ -213,9 +213,6 @@ final class EngineController: ObservableObject {
         self.clockNow = clockNow
         self.saveRoot = saveRoot
         let bundledConfig = try? GameConfig.loadBundled()
-        if let balance = try? GameConfig.loadBundledBalance() {
-            RulesConfigApplier.apply(balance)
-        }
         do {
             try RulesConfigApplier.applyFair(fairCalendarLoader())
         } catch {
@@ -334,6 +331,25 @@ final class EngineController: ObservableObject {
     var canRenameVillage: Bool { canEditGame }
     var canEditImmigration: Bool { canEditGame }
     var canEditScavengerHunt: Bool { canEditGame }
+    var canEditFairPrices: Bool { canEditGame && !clockSuspended }
+
+    enum FairPriceEditResult {
+        case success, invalidPrice, unavailable, saveFailed
+    }
+
+    func setFairSouvenirPrice(_ price: Int, for kind: FairSouvenirKind) -> FairPriceEditResult {
+        guard canEditFairPrices, let engine else { return .unavailable }
+        tick()
+        guard canEditFairPrices else { return .unavailable }
+        switch engine.setFairSouvenirPrice(price, for: kind) {
+        case .failure(.invalidPrice): return .invalidPrice
+        case .failure: return .unavailable
+        case .success:
+            snapshot = engine.snapshot
+            publishState()
+            return saveGame() ? .success : .saveFailed
+        }
+    }
 
     func reportOutdoorPlacement(
         _ projection: Result<(map: OutdoorWalkMap, diagnostics: WalkCollision.PlacementDiagnostics), OutdoorWalkPlacementError>,
@@ -2552,7 +2568,7 @@ final class EngineController: ObservableObject {
         if failure.hasPrefix("Immigration could not be completed:") {
             return AppLocalization.string("Immigratie kon niet worden voltooid; de simulatie is gepauzeerd.", language: preferences.language)
         }
-        return AppLocalization.string("Onbekende simulatiefout.", language: preferences.language)
+        return AppLocalization.format("sim.error.details", language: preferences.language, failure)
     }
 
     private func summary(for snapshot: WorldSnapshot, name: String, difficulty: String? = nil) -> GameSummaryData {

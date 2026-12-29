@@ -117,6 +117,13 @@ do not invent missing choices.
 
 ## Architecture
 
+Fair souvenir pricing (D-885–D-891) is saved alongside the fair wallet.
+`GameEngine.fairSouvenirPrices` reads the three prices and
+`setFairSouvenirPrice(_:for:)` validates and changes one immediately. The
+initial price loads from `game-config.yml`; old saves without prices receive
+that initial value without resetting the wallet. Snapshot v83 projects the
+prices; the UI is connected, but LAN commands and souvenir purchases are not.
+
 ```
 GameCore (Swift package)
 ├── Simulation/     World, engine, day loop, RNG, snapshots, shared tools

@@ -664,20 +664,26 @@ struct SceneBuilder {
             node.geometry?.firstMaterial?.isDoubleSided = true
             node.geometry?.firstMaterial?.writesToDepthBuffer = false
         }
-        // Interior floor/seats so the bus is not an empty see-through shell.
+        // Seats and windows share the dimensions of the exterior shell.
         box(bus, 0.96, 0.03, 0.44, 0, 0.16, 0, Palette.color("#7b8a95")).name = "busInteriorFloor"
         for sx: Float in [-0.28, -0.06, 0.16] {
-            box(bus, 0.12, 0.10, 0.34, sx, 0.22, 0, Palette.color("#6f8fa8")).name = "busSeat"
+            for z: Float in [-0.12, 0.12] {
+                box(bus, 0.14, 0.04, 0.16, sx, 0.23, z, Palette.color("#6f8fa8")).name = "busSeat"
+                box(bus, 0.035, 0.20, 0.16, sx - 0.065, 0.33, z,
+                    Palette.color("#597d9d")).name = "busSeatBack"
+                box(bus, 0.04, 0.07, 0.04, sx, 0.18, z,
+                    Palette.color("#535f68")).name = "busSeatSupport"
+            }
         }
-        for x: Float in [-0.34, -0.12, 0.10, 0.32] {
+        for (x, width): (Float, CGFloat) in [(-0.355, 0.20), (-0.12, 0.17), (0.10, 0.17), (0.345, 0.22)] {
             for z: Float in [-0.26, 0.26] {
-                let window = box(bus, 0.16, 0.20, 0.008, x, 0.43, z, Palette.color("#cfe8f7"))
+                let window = box(bus, width, 0.24, 0.008, x, 0.43, z, Palette.color("#cfe8f7"))
                 window.name = "busWindow"
                 glass(window)
             }
         }
         for (x, name): (Float, String) in [(0.525, "busWindshield"), (-0.525, "busRearWindow")] {
-            let window = box(bus, 0.008, 0.20, 0.42, x, 0.43, 0, Palette.color("#d8eefb"))
+            let window = box(bus, 0.008, 0.24, 0.52, x, 0.43, 0, Palette.color("#d8eefb"))
             window.name = name
             glass(window)
         }
@@ -820,7 +826,6 @@ struct SceneBuilder {
                     for x: Float in [-0.555, 0.555] {
                         box(group, 0.21, 0.055, 0.055, x, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
                     }
-                    box(group, 0.9, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "meadowFenceGateRail"
                 } else {
                     box(group, 1.32, 0.055, 0.055, 0, y, side, Palette.color("#b38c5d")).name = "meadowFenceRail"
                 }
@@ -1631,9 +1636,10 @@ struct SceneBuilder {
         if type == .school {
             floors = 4
         } else if type == .house {
-            // 2 bedrooms/floors by default (ground + first sleeping floor); >2 bedrooms adds a floor.
-            let bedrooms = buildingLevel <= 2 ? 2 : (buildingLevel <= 4 ? 3 : (buildingLevel <= 6 ? 4 : (buildingLevel <= 9 ? 5 : 6)))
-            floors = bedrooms > 2 ? 3 : 2
+            let capacity = buildingID.flatMap { id in
+                snapshot.houses.first { $0.id == id }?.capacity
+            } ?? 2
+            floors = BuildingInteriorBuilder.houseFloorCount(capacity: capacity)
         } else if type == .restaurant {
             floors = buildingLevel >= 20 ? 2 : 1
         } else {
@@ -1746,7 +1752,7 @@ struct SceneBuilder {
         }
         let themedIndex = type == .house ? (appearance.houseSkinIndex ?? appearance.layoutIndex) : appearance.layoutIndex
         themedDetails(group, type: type, index: themedIndex)
-        professionSign(group, type: type)
+        professionSign(group, type: type, bodyHeight: bodyHeight)
         nameplate(group, name: displayName, x: 0, y: 0.82,
                   z: appearance.layoutIndex == 1 ? 1.02 : 0.64, width: 0.84, height: 0.18)
         if type == .house, let buildingID,
@@ -2487,7 +2493,7 @@ struct SceneBuilder {
         return nil
     }
 
-    private func professionSign(_ group: SCNNode, type: BuildingType) {
+    private func professionSign(_ group: SCNNode, type: BuildingType, bodyHeight: CGFloat) {
         let color: NSColor
         switch type {
         case .woodWorker: color = Palette.color("#64f6a2")
@@ -2501,7 +2507,8 @@ struct SceneBuilder {
         }
         let sign = SCNNode(); sign.name = "professionSign:\(type.rawValue)"
         let isOffice = [.woodGathererOffice, .ironGathererOffice, .stoneGathererOffice, .huntingOffice].contains(type)
-        sign.position = SCNVector3(0, isOffice ? 1.78 : 1.07, 0.64); group.addChildNode(sign)
+        sign.position = SCNVector3(0, isOffice ? bodyHeight + 0.73 : 1.07, isOffice ? 0.43 : 0.64)
+        group.addChildNode(sign)
         if isOffice {
             for side: Float in [-1, 1] {
                 let hunting = type == .huntingOffice

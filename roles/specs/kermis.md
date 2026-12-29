@@ -1,12 +1,14 @@
 # Kermis
 
-Status: `Partly implemented` (D-865–D-870, D-873–D-898). The spring calendar,
+Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905). The spring calendar,
 opening-state projection and persistent fair wallet are implemented. Calendar
-values load from `Shared/Sources/Shared/Resources/rules/time-and-calendar.yml`;
+values load from `Shared/Sources/Shared/Resources/game-config.yml`;
 the currently bundled partial rule set applies only the fair values at startup.
 Invalid fair timing stops the simulation and reports a configuration
-error; its diagnostic is logged. The terrain, attendance, rides,
-transactions and presentation remain open; the wallet has no income or expenses.
+error; its diagnostic is logged. The year-round tab displays the wallet and
+edits the three saved souvenir prices; it clearly marks unavailable statistics.
+Interactive validation remains open. The terrain, attendance, rides and
+transactions remain open; the wallet has no income or expenses.
 Remaining design choices are listed separately.
 
 ## Goal
@@ -27,7 +29,7 @@ separate general calendar rule.
 |---|---|---|
 | Timing | Hold the fair on Spring Days 1–7 (Days 61–67 of each 80-day cycle), once per spring (D-873). This avoids the Spring Day 20 feast. | Required |
 | Attractions | Include at least one roller coaster and one carousel. Both must be usable by the visitor in Walk mode (D-865/D-880). | Required |
-| Ride site | Place the temporary fair south of the train station, far enough south to leave the train tracks clear. Its size is at least six house-sized tiles. | Required; exact dimensions, layout and safe pedestrian access remain open |
+| Ride site | Place the temporary fair south of the train station, far enough south to leave the train tracks clear. Its size is at least six house-sized tiles. Where the active multiplayer railway intersects the access route, use a level crossing with barriers (D-905). | Required; exact dimensions, layout and implementation remain open |
 | Walk mode | The visitor can reach and ride the coaster and carousel. Attractions are visible only during fair week. | Required; ride timing, pause and exit behavior remain open |
 | Opening and admission | Open 16:00–22:00; everyone must be outside by 22:00. Admission is 100 coins per person per day even for an hour; employees are exempt. Admission goes into the fair's wallet (D-868). The Walk visitor also pays 100 coins per day as an external payment without a visitor wallet (D-878). | Required; visit eligibility remains open |
 | Residents | Attendance is optional; work and school continue. Children have a stronger desire to attend and need at least one adult escort. Apply existing household effective-risk rules to admission affordability rather than a separate fair reserve (D-870). | Required; escort and attendance selection remain open |
@@ -52,6 +54,18 @@ separate general calendar rule.
 - Detail staffing and souvenir selection, and any fair events.
 - Detail the shared festival mood implementation and save/snapshot projection
   without inventing undecided mood rules.
+
+## Railway crossing
+
+The crossing is not implemented yet. During an active multiplayer session,
+both tracks must be clear before the barriers open. Close them for an
+approaching train and make pedestrians wait; a pedestrian already on the
+crossing must be able to leave, and a train must wait if necessary until the
+crossing is clear (D-905). Do not grant unsafe access when train or connection
+status is uncertain. Account for multiple trains and participants, and prevent
+crossing the active tracks at other points. Rails between stations appear only
+in multiplayer (D-830); a solo game must retain access without requiring a
+multiplayer connection.
 
 ## Inspiration and boundaries
 
@@ -122,3 +136,7 @@ formulas, or external runtime services are required.
 | K-31 | A free food portion is served by a replacement employee | The stall records one sale and the employee is paid 10 coins, with any shortfall covered by the queen |
 | K-32 | A visitor attends repeatedly or an adult escorts multiple children on one day | Each eligible person gets their applicable next-day bonus once, without stacking repeated visits or escorts |
 | K-33 | A fair advertisement is read | It informs readers without adding a separate attendance modifier |
+| K-34 | A train approaches the fair crossing | Both barriers close before it reaches the crossing; pedestrians wait and a pedestrian already on the crossing can leave safely |
+| K-35 | The last approaching train has passed and the tracks are clear | Both barriers reopen; multiple trains cannot cause premature opening |
+| K-36 | Train or participant status becomes uncertain | No unsafe crossing is granted; disconnection and reconnection do not strand a pedestrian on the tracks |
+| K-37 | A visitor walks to the fair in a solo game | The route remains accessible without multiplayer rails or a network connection |

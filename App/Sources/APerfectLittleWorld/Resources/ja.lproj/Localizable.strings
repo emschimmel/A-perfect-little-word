@@ -1,3 +1,18 @@
+"nav.fair" = "移動遊園地";
+"table.title.fair" = "移動遊園地";
+"fair.tab.pending" = "移動遊園地はまだ遊べません。";
+"fair.tab.wallet" = "遊園地の資金";
+"fair.tab.prices" = "お土産の価格（コイン）";
+"fair.tab.stats" = "統計";
+"fair.tab.statsPending" = "来場数と売上数はまだ利用できません。";
+"fair.tab.unavailable" = "遊園地の情報を利用できません。";
+"fair.item.balloon" = "風船";
+"fair.item.toy" = "ぬいぐるみ";
+"fair.item.hat" = "パーティー帽子";
+"fair.price.save" = "保存";
+"fair.price.invalid" = "0から1000までの整数を入力してください。";
+"fair.price.unavailable" = "現在、価格を変更できません。";
+"fair.price.saveFailed" = "価格は変更されましたが、保存できませんでした。";
 "news.button" = "週刊新聞";
 "news.title" = "%@の週刊新聞";
 "news.close" = "新聞を閉じる";
@@ -12,6 +27,7 @@
 "news.story.birth" = "新聞は、とても小さな新しい読者を喜んでお迎えします。";
 "news.adverts" = "広告";
 "news.feastAd" = "%@日目は村のお祭り！ みんなでお祝いしましょう。";
+"news.fairAd" = "移動遊園地の週！ 遊園地はまだ遊べません。";
 "news.restaurantAd" = "レストラン「%@」へ、ぜひお越しください！";
 "news.adsPending" = "贈り物は、緊急の必要がある限られた場合にのみ行われます。";
 "news.adsEmpty" = "食べ物の広告はありません。";
@@ -394,6 +410,7 @@
 "market.stalls.others" = "優先度の低い売店：";
 "notifications.title" = "通知";
 "sim.error.unknown" = "不明なシミュレーションエラーです。";
+"sim.error.details" = "技術的な詳細：%@";
 "config.fairError" = "移動遊園地の設定がないか無効です。rules/time-and-calendar.yml とシステムログを確認してください。";
 "market.offer.stock" = "在庫あり";
 "market.offer.subtype" = "種類を選択";

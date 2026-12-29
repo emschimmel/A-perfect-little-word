@@ -1,3 +1,18 @@
+"nav.fair" = "Fête foraine";
+"table.title.fair" = "Fête foraine";
+"fair.tab.pending" = "La fête foraine n'est pas encore jouable.";
+"fair.tab.wallet" = "Caisse de la fête";
+"fair.tab.prices" = "Prix des souvenirs (pièces)";
+"fair.tab.stats" = "Statistiques";
+"fair.tab.statsPending" = "Les chiffres des visites et des ventes ne sont pas encore disponibles.";
+"fair.tab.unavailable" = "Les informations sur la fête ne sont pas disponibles.";
+"fair.item.balloon" = "Ballon";
+"fair.item.toy" = "Peluche";
+"fair.item.hat" = "Chapeau de fête";
+"fair.price.save" = "Enregistrer";
+"fair.price.invalid" = "Saisissez un nombre entier entre 0 et 1000.";
+"fair.price.unavailable" = "Le prix ne peut pas être modifié pour le moment.";
+"fair.price.saveFailed" = "Le prix a été modifié, mais n'a pas pu être enregistré.";
 "news.button" = "Journal hebdomadaire";
 "news.title" = "Le journal hebdomadaire de %@";
 "news.close" = "Fermer le journal";
@@ -12,6 +27,7 @@
 "news.story.birth" = "Le journal est ravi de faire une place à un tout petit nouveau lecteur.";
 "news.adverts" = "Annonces";
 "news.feastAd" = "Fête du village au jour %@ ! Venez faire la fête.";
+"news.fairAd" = "Semaine de la fête foraine ! Elle n'est pas encore jouable.";
 "news.restaurantAd" = "Restaurant %@ : venez à notre table !";
 "news.adsPending" = "Les dons n'ont lieu que dans certains cas de besoin urgent.";
 "news.adsEmpty" = "Aucune annonce alimentaire n'a été publiée.";
@@ -394,6 +410,7 @@
 "market.stalls.others" = "Étals non prioritaires :";
 "notifications.title" = "Notifications";
 "sim.error.unknown" = "Erreur de simulation inconnue.";
+"sim.error.details" = "Détails techniques : %@";
 "config.fairError" = "La configuration de la fête foraine est absente ou invalide. Vérifiez rules/time-and-calendar.yml et le journal système.";
 "market.offer.stock" = "En stock";
 "market.offer.subtype" = "Choisir le type";

@@ -1,8 +1,25 @@
 # Engine ↔ UI Data Contract
 
-**Version 82 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 84 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v84 change (D-866/D-898):** An active newspaper projects
+`hasFairAdvertisement`, true when its publication day is in fair week and
+false otherwise. It is required for v84 issues and absent in older snapshots.
+The advertisement is informational and does not affect attendance. The
+publication-day projection also keeps the issue consistent after midnight and
+on legacy-save reconstruction. LAN peers require v84.
+
+**v83 change (D-885–D-891, partial):** `fair.souvenirPrices` carries
+`balloon`, `cuddlyToy` and `partyHat` prices in coins. Each is in 0–1,000;
+v83 requires the price object, and older snapshots decode it as nil when
+absent. GameCore changes one price immediately via
+`setFairSouvenirPrice(_:for:)`; the year-round tab can edit prices, while
+purchases and interactive validation are not yet implemented.
+Older saved worlds retain their wallet and receive the configured initial
+prices when these are absent. LAN peers must use the same snapshot version;
+the App LAN version guard now requires v84.
 
 **v82 change (D-865/D-873–D-875, D-872/D-899, partial):**
 `WorkerView.knownFamilyHomeID` identifies the recorded birth or original
@@ -14,7 +31,7 @@ minute. It is present in v82 snapshots and nil in older snapshots. Older world
 saves start with an empty wallet and no invented past editions; when loaded
 during fair week the current edition is recorded. Attendance, money transfers,
 attractions, staffing and statistics are not implemented. LAN peers must use
-the same snapshot version; the App LAN guard requires v82.
+the same snapshot version; the App LAN guard now requires v84.
 
 **v81 change (D-899–D-902):** `WorkerView.knownParentIDs` contains known
 parent IDs in ascending order, or nil if none are known. `knownSiblingID`
@@ -1163,7 +1180,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 82 for newly produced snapshots
+    public var schemaVersion: Int       // == 84 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x

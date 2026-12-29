@@ -60,11 +60,14 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
     public var days: Int
     public var openMinute: Int
     public var closeMinute: Int
+    public var souvenirInitialPrice: Int
 
-    public init(days: Int = 7, openMinute: Int = 960, closeMinute: Int = 1320) {
+    public init(days: Int = 7, openMinute: Int = 960, closeMinute: Int = 1320,
+                souvenirInitialPrice: Int = 10) {
         self.days = days
         self.openMinute = openMinute
         self.closeMinute = closeMinute
+        self.souvenirInitialPrice = souvenirInitialPrice
     }
 
     public static let defaults = FairCalendarConfig()
@@ -78,17 +81,19 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
-        let expected = Set(["days", "openMinute", "closeMinute"])
-        guard Set(container.allKeys.map(\.stringValue)) == expected else {
+        let required = Set(["days", "openMinute", "closeMinute", "souvenirInitialPrice"])
+        let keys = Set(container.allKeys.map(\.stringValue))
+        guard keys == required else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
-                debugDescription: "Fair requires exactly days, openMinute and closeMinute."))
+                debugDescription: "Fair requires days, openMinute, closeMinute and souvenirInitialPrice."))
         }
         days = try container.decode(Int.self, forKey: Key(stringValue: "days")!)
         openMinute = try container.decode(Int.self, forKey: Key(stringValue: "openMinute")!)
         closeMinute = try container.decode(Int.self, forKey: Key(stringValue: "closeMinute")!)
+        souvenirInitialPrice = try container.decode(Int.self, forKey: Key(stringValue: "souvenirInitialPrice")!)
     }
 
-    private enum CodingKeys: String, CodingKey { case days, openMinute, closeMinute }
+    private enum CodingKeys: String, CodingKey { case days, openMinute, closeMinute, souvenirInitialPrice }
 
     public func validate(minutesPerDay: Int, daysPerSeason: Int) throws {
         guard days > 0, days < daysPerSeason else {
@@ -97,12 +102,21 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         guard openMinute >= 0, openMinute < closeMinute, closeMinute <= minutesPerDay else {
             throw FairCalendarError.invalidHours(open: openMinute, close: closeMinute, minutesPerDay: minutesPerDay)
         }
+        guard FairSouvenirPriceLimits.range.contains(souvenirInitialPrice) else {
+            throw FairCalendarError.invalidSouvenirInitialPrice(souvenirInitialPrice)
+        }
     }
+}
+
+/// D-889/D-890: the player may set prices from free through 1,000 coins.
+public enum FairSouvenirPriceLimits {
+    public static let range = 0...1000
 }
 
 public enum FairCalendarError: Error, LocalizedError {
     case invalidDays(days: Int, daysPerSeason: Int)
     case invalidHours(open: Int, close: Int, minutesPerDay: Int)
+    case invalidSouvenirInitialPrice(Int)
 
     public var errorDescription: String? {
         switch self {
@@ -110,6 +124,8 @@ public enum FairCalendarError: Error, LocalizedError {
             return "Fair days (\(days)) must be positive and less than days per season (\(season)) to avoid the feast."
         case let .invalidHours(open, close, day):
             return "Fair hours must satisfy 0 <= open < close <= minutes per day; got \(open), \(close), \(day)."
+        case let .invalidSouvenirInitialPrice(price):
+            return "Fair souvenir initial price must be in \(FairSouvenirPriceLimits.range); got \(price)."
         }
     }
 }

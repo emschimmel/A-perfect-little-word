@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 82; illustrative village data.
+// Mock snapshot for contract schemaVersion 84; illustrative village data.
 //
 
 import Foundation
@@ -115,7 +115,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 82, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 84, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -192,7 +192,8 @@ public enum MockWorldSnapshot {
         // This mock is an ordinary (non-feast) day; the optional v63 projection
         // is nil until the engine's active saved feast state exists.
         snapshot.feast = nil
-        snapshot.fair = FairView(wallet: 0, editionStartDays: [], isFairWeek: false, isOpen: false)
+        snapshot.fair = FairView(wallet: 0, editionStartDays: [], isFairWeek: false, isOpen: false,
+            souvenirPrices: FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice))
         snapshot.castleClearance = StarterLayout.sorted(
             StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
         return snapshot
@@ -240,7 +241,7 @@ public enum MockWorldSnapshot {
                               facts: [EventFact(key: "building", text: "Example Farm", number: nil, entityID: 106),
                                       EventFact(key: "buildingType", text: BuildingType.farmPlants.rawValue,
                                                 number: nil, entityID: nil)])
-            ])
+            ], hasFairAdvertisement: false)
         return snapshot
     }
 

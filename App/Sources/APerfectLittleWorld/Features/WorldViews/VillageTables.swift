@@ -22,7 +22,7 @@ struct VillageTables: View {
     enum Section: String, CaseIterable {
         case map = "Kaart", workers = "Werkers", houses = "Huizen", buildings = "Gebouwen"
         case farms = "Boerderijen", coops = "Kippenhokken", main = "Kasteel"
-        case events = "Gebeurtenissen"
+        case fair = "Kermis", events = "Gebeurtenissen"
 
         var navigationKey: String {
             switch self {
@@ -33,6 +33,7 @@ struct VillageTables: View {
             case .farms: "nav.farms"
             case .coops: "nav.coops"
             case .main: "nav.castle"
+            case .fair: "nav.fair"
             case .events: "nav.events"
             }
         }
@@ -46,6 +47,7 @@ struct VillageTables: View {
             case .farms: "table.title.farms"
             case .coops: "table.title.coops"
             case .main: "table.title.castle"
+            case .fair: "table.title.fair"
             case .events: "table.title.events"
             }
         }
@@ -311,6 +313,8 @@ struct VillageTables: View {
                     }
                 }
             }
+        case .fair:
+            FairTab(fair: snapshot.fair, controller: controller)
         case .events:
             LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {

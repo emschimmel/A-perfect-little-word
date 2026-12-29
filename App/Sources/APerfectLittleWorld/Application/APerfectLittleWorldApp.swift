@@ -1262,6 +1262,7 @@ struct ContentView: View {
                 Text(AppLocalization.format(
                     "simulation.stopped", language: preferences.language, failure))
                     .foregroundStyle(.red)
+                    .textSelection(.enabled)
             } else if snapshot.isGameOver {
                 Text(preferences.text("games.status.finished")).foregroundStyle(.red)
             }
@@ -1578,6 +1579,10 @@ struct ContentView: View {
     private var mapContent: some View {
         let mapGeneration = controller.gameGeneration
         let sceneRevision = mapSceneRevision
+        let walkViewAllowed = section == .map && walk.isActive && walk.castleRoom == nil &&
+            walk.marketID == nil && walk.buildingID == nil && !walkHotelInteriorPresented &&
+            !hasPopup && trainTravel == nil && visitedVillageAvailable &&
+            (activeVillageContext.isLocal || visitedVillageSnapshot != nil)
         return VStack(alignment: .leading, spacing: 8) {
             villageStockStrip
             ZStack(alignment: .topTrailing) {
@@ -1770,10 +1775,8 @@ struct ContentView: View {
                                                 preserveVisitorAction: !activeVillageContext.isLocal)
                              }
                          },
-                         walkInteractionAllowed: section == .map && walk.isActive && walk.castleRoom == nil &&
-                             walk.marketID == nil && walk.buildingID == nil && !walkHotelInteriorPresented &&
-                             !hasPopup && !busRideLocked && trainTravel == nil && visitedVillageAvailable &&
-                             (activeVillageContext.isLocal || visitedVillageSnapshot != nil),
+                         walkInteractionAllowed: walkViewAllowed && !busRideLocked,
+                         busLookAllowed: walkViewAllowed,
                          beginWalkInteraction: {
                              guard activeVillageContext.isLocal || visitedVillageSnapshot != nil else { return nil }
                              return beginWalkInteraction(buildingID: nil, allowsLiveClock: true)
@@ -4888,37 +4891,40 @@ private struct MeadowHorseMenuCard: View {
     @ObservedObject var walk: WalkModeState
     let snapshot: WorldSnapshot
     let rename: (ID, String) -> Void
-    @State private var draft: String = ""
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                TextField(preferences.text("walk.meadow.name"), text: $draft)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 180)
-                Button(preferences.text("walk.meadow.save")) {
+            HStack {
+                EditableTableName(name: menu.name, enabled: true, singleLine: true) { draft in
                     let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !name.isEmpty else { return "De naam mag niet leeg zijn." }
+                    guard name.count <= 20 else { return "De naam mag maximaal 20 tekens bevatten." }
                     rename(menu.id, name)
+                    return nil
                 }
+                .font(.title2.bold())
+                .environmentObject(preferences)
+                Spacer()
+                PopupCloseButton {
+                    walk.meadowHorseMenu = nil
+                    walk.requestInputFocus()
+                }
+                .environmentObject(preferences)
             }
-            .onAppear { draft = menu.name }
             HStack(spacing: 12) {
                 Button(preferences.text("walk.meadow.pet")) {
-                    let name = draft.isEmpty ? menu.name : draft
-                    walk.notice = String(format: preferences.text("walk.meadow.petted"), name)
+                    walk.notice = String(format: preferences.text("walk.meadow.petted"), menu.name)
                     walk.meadowHorseAction = (id: menu.id, action: .pet)
                     walk.meadowHorseMenu = nil
                 }
                 Button(preferences.text("walk.meadow.brush")) {
-                    let name = draft.isEmpty ? menu.name : draft
-                    walk.notice = String(format: preferences.text("walk.meadow.brushed"), name)
+                    walk.notice = String(format: preferences.text("walk.meadow.brushed"), menu.name)
                     walk.meadowHorseAction = (id: menu.id, action: .brush)
                     walk.meadowHorseMenu = nil
                 }
                 if walk.mountedHorse == nil {
                     Button(preferences.text("walk.meadow.ride")) {
-                        let name = draft.isEmpty ? menu.name : draft
-                        walk.notice = String(format: preferences.text("walk.meadow.mounted"), name)
+                        walk.notice = String(format: preferences.text("walk.meadow.mounted"), menu.name)
                         if let id = walk.buildingID,
                            snapshot.meadows.contains(where: { $0.id == id }) {
                             walk.meadowRideFromInterior = true
@@ -4929,11 +4935,6 @@ private struct MeadowHorseMenuCard: View {
                     }
                 }
             }
-            Button(preferences.text("map.close")) {
-                walk.meadowHorseMenu = nil
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
         }
         .padding(20)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))

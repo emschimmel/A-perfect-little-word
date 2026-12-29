@@ -543,7 +543,7 @@ enum LANMultiplayerIssue {
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
         static let protocolVersion = 39
-        static let snapshotSchemaVersion = 82
+        static let snapshotSchemaVersion = 84
         static let discoveryAddress = "239.255.81.42"
         static let discoveryPort: UInt16 = 45_444
         static let announcementInterval: UInt64 = 1_500_000_000

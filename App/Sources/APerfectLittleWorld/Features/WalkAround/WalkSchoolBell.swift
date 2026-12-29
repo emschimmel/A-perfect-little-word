@@ -198,6 +198,7 @@ final class WalkSchoolBellRun {
     private var actorStart = SCNVector3Zero
     private var actorGoal = SCNVector3Zero
     private var actorOriginalPosition = SCNVector3Zero
+    private var actorOriginalEuler = SCNVector3Zero
     private var actorEuler = SCNVector3Zero
     private var armEulers: [(SCNNode, SCNVector3)] = []
     private var angerFeatures: [SCNNode] = []
@@ -314,7 +315,8 @@ final class WalkSchoolBellRun {
         actor = figure
         actorStart = figure.position
         actorOriginalPosition = figure.position
-        actorEuler = figure.eulerAngles
+        actorOriginalEuler = figure.eulerAngles
+        actorEuler = actorOriginalEuler
         armEulers = figure.childNodes.filter { $0.name == "arm" }.map { ($0, $0.eulerAngles) }
         angerFeatures = figure.childNodes.filter {
             $0.name == "angryBrow" || $0.name == "angryMouth"
@@ -324,6 +326,10 @@ final class WalkSchoolBellRun {
         switch context {
         case .exterior:
             let school = root.childNode(withName: "select:building:\(schoolID)", recursively: false)
+            if let school {
+                figure.eulerAngles.y = school.eulerAngles.y
+                actorEuler = figure.eulerAngles
+            }
             let center = school?.convertPosition(SCNVector3(0, 0, 0), to: root) ?? bellPoint
             actorStart = SCNVector3(center.x, 0, center.z)
             figure.position = actorStart
@@ -380,7 +386,7 @@ final class WalkSchoolBellRun {
                 actor.removeFromParentNode()
             } else {
                 actor.position = actorOriginalPosition
-                actor.eulerAngles = actorEuler
+                actor.eulerAngles = actorOriginalEuler
                 for (arm, euler) in armEulers { arm.eulerAngles = euler }
             }
         }

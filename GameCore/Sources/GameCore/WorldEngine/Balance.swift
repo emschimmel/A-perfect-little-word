@@ -11,6 +11,7 @@ public enum Balance {
     static var fairDays = 7 // D-873: spring days 1–7.
     static var fairOpenMinute = 16 * 60 // D-865.
     static var fairCloseMinute = 22 * 60 // D-865.
+    static var fairSouvenirInitialPrice = 10 // D-886; applied from fair configuration.
 
     // Weather (D-390)
     public static var weatherChangeMinutes = 6 * 60

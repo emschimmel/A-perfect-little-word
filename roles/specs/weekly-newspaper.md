@@ -56,8 +56,9 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
   supported language; running-app verification is open.
 - An issue published during fair week carries a fair advertisement (D-866).
   The normal publication schedule remains unchanged; the advertisement is
-  informational and adds no separate attendance modifier (D-898). This
-  advertisement is not implemented yet.
+  informational and adds no separate attendance modifier (D-898). Its
+  publication-day status is projected in the snapshot; running-app validation
+  remains open. The text notes that the fair is not yet playable.
 - Existing restaurants advertise at publication; the saved list and names do
   not change if a restaurant is renamed or removed afterward. A living member
   of a household must have read the issue for the advertisement to influence

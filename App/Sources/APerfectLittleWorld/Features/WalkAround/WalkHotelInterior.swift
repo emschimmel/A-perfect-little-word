@@ -83,7 +83,15 @@ struct WalkHotelInterior: View {
                 }
                 if receptionist {
                     VStack(spacing: 12) {
-                        Text(text("hotel.reception.title")).font(.headline)
+                        HStack {
+                            Text(text("hotel.reception.title")).font(.headline)
+                            Spacer()
+                            PopupCloseButton {
+                                receptionist = false
+                                message = nil
+                                walk.requestInputFocus()
+                            }
+                        }
                         if let booking = hotel.booking {
                             Text(AppLocalization.format("hotel.booking.info", language: language,
                                                         booking.room, booking.checkoutDay,
@@ -97,12 +105,8 @@ struct WalkHotelInterior: View {
                             .disabled(!inputEnabled)
                         }
                         if let message { Text(message).foregroundStyle(.secondary) }
-                        Button(text("hotel.action.close")) {
-                            receptionist = false
-                            message = nil
-                            walk.requestInputFocus()
-                        }
                     }
+                    .frame(width: 360)
                     .padding(20)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                     .shadow(radius: 10)

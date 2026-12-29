@@ -34,16 +34,21 @@ enum TrainStationLayout {
 
         for column in columns {
             let position = GridPoint(x: column, y: stationY)
-            let path = Set(roadPath.map { GridPoint(x: column, y: $0.y) })
-            let connectsToRoads = path.contains { point in
-                return roads.contains(point) ||
-                    neighbors(of: point).contains(where: roads.contains)
+            guard !roads.contains(position), !occupied.contains(position) else { continue }
+            for offset in [1, -1] {
+                let (adjacentColumn, overflow) = column.addingReportingOverflow(offset)
+                guard !overflow else { continue }
+                let path = Set(roadPath.flatMap {
+                    [GridPoint(x: column, y: $0.y), GridPoint(x: adjacentColumn, y: $0.y)]
+                })
+                let connectsToRoads = path.contains { point in
+                    roads.contains(point) || neighbors(of: point).contains(where: roads.contains)
+                }
+                let roadExtension = path.subtracting(roads)
+                guard connectsToRoads, roadExtension.isDisjoint(with: occupied),
+                      !RoadWideningLayout.addsPavedBlock(roads: roads, added: roadExtension) else { continue }
+                return Site(position: position, roadExtension: roadExtension)
             }
-            let roadExtension = path.subtracting(roads)
-            guard connectsToRoads,
-                  !roads.contains(position), !occupied.contains(position),
-                  roadExtension.isDisjoint(with: occupied) else { continue }
-            return Site(position: position, roadExtension: roadExtension)
         }
         return nil
     }

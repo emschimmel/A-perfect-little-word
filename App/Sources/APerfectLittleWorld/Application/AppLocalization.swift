@@ -1277,6 +1277,10 @@ enum AppLocalization {
 
     private static let migratedCanonicalKeys = Set(migratedKeys.values)
     private static let contextualKeys: Set<String> = [
+        "nav.fair", "table.title.fair", "fair.tab.pending", "fair.tab.wallet",
+        "fair.tab.prices", "fair.tab.stats", "fair.tab.statsPending", "fair.tab.unavailable",
+        "fair.item.balloon", "fair.item.toy", "fair.item.hat", "fair.price.save",
+        "fair.price.invalid", "fair.price.unavailable", "fair.price.saveFailed",
         "config.fairError",
         "house.birth.related", "ui.birth.related",
         "storage.retrySave",
@@ -1293,7 +1297,7 @@ enum AppLocalization {
         "settings.multi.walkError",
         "settings.multi.clockError", "settings.multi.clockSync",
         "news.button", "news.title", "news.close", "news.intro",
-        "news.empty", "news.adverts", "news.adsPending", "news.feastAd", "news.restaurantAd",
+        "news.empty", "news.adverts", "news.adsPending", "news.feastAd", "news.fairAd", "news.restaurantAd",
         "news.adsEmpty", "news.adsUnknown", "news.foodOffer", "news.foodRequest",
         "news.productOffer", "news.productRequest", "news.queenOffer",
         "news.story.cat", "news.story.chest", "news.story.market",

@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 82 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 84 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -647,6 +647,8 @@ public struct NewspaperIssueView: Codable, Sendable {
     public var restaurantAdvertisements: [NewspaperRestaurantAdvertisementView]? = nil
     /// Up to three suitable events in chronological order; nil in older snapshots.
     public var storyEvents: [GameEventView]? = nil
+    /// Whether this issue was published during fair week; nil in older snapshots.
+    public var hasFairAdvertisement: Bool? = nil
 }
 
 public struct RestaurantDinnerView: Codable, Hashable, Sendable {
@@ -708,6 +710,8 @@ public struct FairView: Codable, Sendable {
     public var editionStartDays: [Int]
     public var isFairWeek: Bool
     public var isOpen: Bool
+    /// Nil for snapshots predating v83.
+    public var souvenirPrices: FairSouvenirPrices? = nil
 }
 
 public struct WorldSnapshot: Codable, Sendable {
@@ -720,7 +724,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 82
+    public var schemaVersion: Int       // == 84
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -944,12 +948,20 @@ extension WorldSnapshot {
         fair = schemaVersion >= 82
             ? try container.decode(FairView.self, forKey: .fair)
             : try container.decodeIfPresent(FairView.self, forKey: .fair)
+        if schemaVersion >= 83 && fair?.souvenirPrices == nil {
+            throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                debugDescription: "v83 fair requires souvenir prices")
+        }
         if schemaVersion >= 70 && !container.contains(.newspaper) {
             throw DecodingError.keyNotFound(CodingKeys.newspaper,
                 DecodingError.Context(codingPath: container.codingPath,
                     debugDescription: "v70 snapshots require newspaper (null when unavailable)"))
         }
         newspaper = try container.decodeIfPresent(NewspaperIssueView.self, forKey: .newspaper)
+        if schemaVersion >= 84, let newspaper, newspaper.hasFairAdvertisement == nil {
+            throw DecodingError.dataCorruptedError(forKey: .newspaper, in: container,
+                debugDescription: "v84 newspaper requires fair advertisement status")
+        }
         visitorAction = schemaVersion >= 29
             ? try container.decodeIfPresent(VisitorAction.self, forKey: .visitorAction)
             : nil

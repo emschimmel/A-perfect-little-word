@@ -229,6 +229,17 @@ final class WalkTrainRideSceneView: SCNView {
             for x: CGFloat in [-1.4, 0, 1.4] {
                 box("trainWindowPost", 0.10, 1, 0.12, x, 1.4, side * 0.84, "#765137")
             }
+            for (x, width): (CGFloat, CGFloat) in [(-1.675, 0.45), (-0.7, 1.3), (0.7, 1.3), (1.675, 0.45)] {
+                let glass = SCNBox(width: width, height: 1, length: 0.01, chamferRadius: 0)
+                glass.firstMaterial?.diffuse.contents = Palette.color("#cfe8f7")
+                glass.firstMaterial?.transparency = 0.18
+                glass.firstMaterial?.isDoubleSided = true
+                glass.firstMaterial?.writesToDepthBuffer = false
+                let window = SCNNode(geometry: glass)
+                window.name = "trainWindow"
+                window.position = SCNVector3(x, 1.42, side * 0.9)
+                root.addChildNode(window)
+            }
             box("trainBench", 1.1, 0.16, 0.55, side * 1.23, 0.51, 0, "#8d2826")
             box("trainBenchBack", 0.14, 0.65, 0.55, side * 1.72, 0.85, 0, "#8d2826")
         }

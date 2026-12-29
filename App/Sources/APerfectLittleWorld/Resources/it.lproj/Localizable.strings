@@ -1,3 +1,18 @@
+"nav.fair" = "Luna park";
+"table.title.fair" = "Luna park";
+"fair.tab.pending" = "Il luna park non è ancora giocabile.";
+"fair.tab.wallet" = "Cassa del luna park";
+"fair.tab.prices" = "Prezzi dei souvenir (monete)";
+"fair.tab.stats" = "Statistiche";
+"fair.tab.statsPending" = "I dati sulle visite e sulle vendite non sono ancora disponibili.";
+"fair.tab.unavailable" = "Le informazioni sul luna park non sono disponibili.";
+"fair.item.balloon" = "Palloncino";
+"fair.item.toy" = "Peluche";
+"fair.item.hat" = "Cappellino da festa";
+"fair.price.save" = "Salva";
+"fair.price.invalid" = "Inserisci un numero intero da 0 a 1000.";
+"fair.price.unavailable" = "Il prezzo non può essere modificato ora.";
+"fair.price.saveFailed" = "Il prezzo è stato modificato, ma non è stato possibile salvarlo.";
 "news.button" = "Giornale settimanale";
 "news.title" = "Il giornale settimanale di %@";
 "news.close" = "Chiudi giornale";
@@ -12,6 +27,7 @@
 "news.story.birth" = "Il giornale è felice di fare spazio a un nuovo lettore piccolissimo.";
 "news.adverts" = "Annunci";
 "news.feastAd" = "Festa del villaggio il giorno %@! Vieni a festeggiare.";
+"news.fairAd" = "Settimana del luna park! Il luna park non è ancora giocabile.";
 "news.restaurantAd" = "Ristorante %@: vieni a trovarci!";
 "news.adsPending" = "Le donazioni avvengono solo in casi limitati di bisogno urgente.";
 "news.adsEmpty" = "Non sono stati pubblicati annunci di cibo.";
@@ -394,6 +410,7 @@
 "market.stalls.others" = "Banchi non prioritari:";
 "notifications.title" = "Notifiche";
 "sim.error.unknown" = "Errore di simulazione sconosciuto.";
+"sim.error.details" = "Dettagli tecnici: %@";
 "config.fairError" = "La configurazione del luna park è mancante o non valida. Controlla rules/time-and-calendar.yml e il registro di sistema.";
 "market.offer.stock" = "Disponibile";
 "market.offer.subtype" = "Scegli il tipo";

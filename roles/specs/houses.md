@@ -8,6 +8,8 @@ project selection/cancellation lives in `construction-upgrades.md`.
 - House is a residence (not workplace).
 - Resident capacity: levels 1–2: 2; 3–4: 3; 5–6: 4; 7–9: 5;
   level 10: 6. Maximum house level is 10 (D-46/D-142).
+- Houses with capacity for two or three bedrooms have two above-ground
+  floors; the third floor appears from four bedrooms (D-907).
 - Bedroom presentation keeps the adult pair together and gives each child
   living at home a separate bedroom, including after adulthood (D-852/D-872).
   An additional attic floor contains bedrooms. This does not change resident

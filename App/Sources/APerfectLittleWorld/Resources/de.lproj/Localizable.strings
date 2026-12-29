@@ -1,3 +1,18 @@
+"nav.fair" = "Kirmes";
+"table.title.fair" = "Kirmes";
+"fair.tab.pending" = "Die Kirmes selbst ist noch nicht spielbar.";
+"fair.tab.wallet" = "Kirmeskasse";
+"fair.tab.prices" = "Souvenirpreise (Münzen)";
+"fair.tab.stats" = "Statistik";
+"fair.tab.statsPending" = "Besuchs- und Verkaufszahlen sind noch nicht verfügbar.";
+"fair.tab.unavailable" = "Kirmesdaten sind nicht verfügbar.";
+"fair.item.balloon" = "Luftballon";
+"fair.item.toy" = "Kuscheltier";
+"fair.item.hat" = "Partyhut";
+"fair.price.save" = "Speichern";
+"fair.price.invalid" = "Gib eine ganze Zahl von 0 bis 1000 ein.";
+"fair.price.unavailable" = "Der Preis kann gerade nicht geändert werden.";
+"fair.price.saveFailed" = "Der Preis wurde geändert, konnte aber nicht gespeichert werden.";
 "news.button" = "Wochenzeitung";
 "news.title" = "Die Wochenzeitung von %@";
 "news.close" = "Zeitung schließen";
@@ -12,6 +27,7 @@
 "news.story.birth" = "Die Zeitung macht gern Platz für einen sehr kleinen neuen Leser.";
 "news.adverts" = "Anzeigen";
 "news.feastAd" = "Dorffest an Tag %@! Feiern Sie mit.";
+"news.fairAd" = "Kirmeswoche! Die Kirmes ist noch nicht spielbar.";
 "news.restaurantAd" = "Restaurant %@: Kommen Sie vorbei!";
 "news.adsPending" = "Geschenke gibt es nur in begrenzten Fällen bei dringendem Bedarf.";
 "news.adsEmpty" = "Es wurden keine Lebensmittelanzeigen aufgegeben.";
@@ -394,6 +410,7 @@
 "market.stalls.others" = "Nicht priorisierte Stände:";
 "notifications.title" = "Benachrichtigungen";
 "sim.error.unknown" = "Unbekannter Simulationsfehler.";
+"sim.error.details" = "Technische Details: %@";
 "config.fairError" = "Die Kirmeskonfiguration fehlt oder ist ungültig. Prüfe rules/time-and-calendar.yml und das Systemprotokoll.";
 "market.offer.stock" = "Auf Lager";
 "market.offer.subtype" = "Typ auswählen";

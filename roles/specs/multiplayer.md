@@ -83,7 +83,8 @@ Confirmation owner:
   order. Connect adjacent stations with one continuous pair of parallel
   horizontal tracks, one for each direction, with crossovers at stations
   (D-830). A clickable map board lets the Walk visitor select any connected
-  destination and depart immediately without a timetable. The train passes
+  destination and depart without a timetable. It waits if necessary for the
+  fair level crossing to clear (D-905). The train passes
   intermediate stations without stopping. Travel duration reuses the bus trip
   timing for the rail distance. The visitor can look around inside the moving
   train but cannot exit until arrival (D-828/D-830).
@@ -91,6 +92,11 @@ Confirmation owner:
   ends the session. If it reconnects during that session, restore it to that
   position (D-831). Tracks remain continuous through the reserved position;
   trains may pass it without stopping (D-833).
+- The fair access uses a barrier-controlled level crossing where it intersects
+  these tracks (D-905). Train movements and pedestrian access must be
+  coordinated across participants, including concurrent trains and connection
+  loss; stale presentation positions alone are not crossing authorization.
+  The crossing remains unimplemented pending that coordination.
 - After arrival, the visitor may walk around and view the other player's live
   village snapshot. All normal Walk actions are allowed there, including
   purchases, chest interactions and resident instructions (D-837). Each

@@ -394,8 +394,16 @@ struct BuildingInteriorBuilder {
     var focusedPersonID: ID? = nil
     private let roomFrontZ: Float = 1.6
 
+    static func houseFloorCount(capacity: Int) -> Int {
+        capacity >= 4 ? 3 : 2
+    }
+
+    private var houseCapacity: Int {
+        snapshot.houses.first { $0.id == id }?.capacity ?? 0
+    }
+
     var floorCount: Int {
-        isSchool ? 4 : ((snapshot.houses.first { $0.id == id }?.capacity ?? 0) > 3 ? 4 : 3)
+        isSchool ? 4 : Self.houseFloorCount(capacity: houseCapacity)
     }
     var occupants: [WorkerView] {
         snapshot.workers.filter { !$0.isDead && $0.position == nil && $0.insideBuildingID == id }
@@ -439,20 +447,24 @@ struct BuildingInteriorBuilder {
         let second = first.flatMap { one in candidates.dropFirst().first { canShare(one, $0) } }
         let pair = confirmedPair ?? [first, second].compactMap { $0 }
         let assigned = Set(pair.map(\.id))
-        var rooms: [[WorkerView]] = [pair]
+        var rooms: [[WorkerView]] = pair.isEmpty ? [] : [pair]
         rooms += adults.filter { !assigned.contains($0.id) }.map { [$0] }
         rooms += children.map { [$0] }
         return rooms
     }
-    private var existingAtticRoomCount: Int {
-        let capacity = snapshot.houses.first(where: { $0.id == id })?.capacity ?? 0
-        return max(0, min(3, capacity - 3))
+    private var firstFloorBedroomCount: Int {
+        houseCapacity == 3 || houseCapacity >= 6 ? 3 : 2
     }
+
     private func bedroomRange(on floor: Int) -> Range<Int> {
-        if floor == 1 { return 0..<2 }
-        if floor == 2 { return 2..<(2 + (floorCount == 3 ? 3 : existingAtticRoomCount)) }
-        let start = 2 + existingAtticRoomCount
-        return start..<(start + 3)
+        if floor == 1 { return 0..<firstFloorBedroomCount }
+        let start = firstFloorBedroomCount
+        return start..<max(start, min(houseCapacity, start + 3))
+    }
+
+    private func bedroomCenter(_ index: Int, on floor: Int) -> Float {
+        let center = Float(index * 4 - 4)
+        return floor == 1 && firstFloorBedroomCount == 3 && index == 2 ? center - 1 : center
     }
     private func bedroomExample(_ index: Int) -> [WorkerView] {
         index < bedroomExamples.count ? bedroomExamples[index] : []
@@ -814,7 +826,7 @@ struct BuildingInteriorBuilder {
             let range = bedroomRange(on: floor)
             let count = range.count
             for index in 0..<count {
-                let x = Float(index * 4 - 4)
+                let x = bedroomCenter(index, on: floor)
                 let slot = range.lowerBound + index
                 let example = bedroomExample(slot)
                 let child = example.first(where: { $0.kind == .child })
@@ -876,12 +888,19 @@ struct BuildingInteriorBuilder {
                 }
             }
             if floor == 1 {
-                classroomSign(root, index: 2, x: 4, title: text("Badkamer"))
-                box(root, "bathBase", 2.2, 0.15, 1.1, 4, 0.125, -2.1, "#e9f4f4")
-                for z: Float in [-2.6, -1.6] { box(root, "bathSide", 2.2, 0.45, 0.1, 4, 0.4, z, "#e9f4f4") }
-                for x: Float in [2.95, 5.05] { box(root, "bathEnd", 0.1, 0.45, 1.1, x, 0.4, -2.1, "#e9f4f4") }
-                box(root, "bathWater", 1.95, 0.04, 0.85, 4, 0.43, -2.1, "#b9e3f5")
-                box(root, "bathroomSink", 0.55, 0.22, 0.45, 5.2, 0.7, -3.1, "#f5ffff")
+                let bathroom = SCNNode()
+                if count == 3 {
+                    bathroom.position.x = 4
+                    bathroom.scale.x = 0.35
+                } else {
+                    classroomSign(root, index: 2, x: 4, title: text("Badkamer"))
+                }
+                root.addChildNode(bathroom)
+                box(bathroom, "bathBase", 2.2, 0.15, 1.1, 4, 0.125, -2.1, "#e9f4f4")
+                for z: Float in [-2.6, -1.6] { box(bathroom, "bathSide", 2.2, 0.45, 0.1, 4, 0.4, z, "#e9f4f4") }
+                for x: Float in [2.95, 5.05] { box(bathroom, "bathEnd", 0.1, 0.45, 1.1, x, 0.4, -2.1, "#e9f4f4") }
+                box(bathroom, "bathWater", 1.95, 0.04, 0.85, 4, 0.43, -2.1, "#b9e3f5")
+                box(bathroom, "bathroomSink", 0.55, 0.22, 0.45, 5.2, 0.7, -3.1, "#f5ffff")
             } else if count < 3 {
                 for index in count..<3 {
                     classroomSign(root, index: index, x: Float(index * 4 - 4), title: text("Zolder"))
@@ -1123,7 +1142,7 @@ struct BuildingInteriorBuilder {
             let range = bedroomRange(on: floor)
             if let slot = bedroomIndex(for: person), range.contains(slot) {
                 let room = slot - range.lowerBound
-                let bedX = Float(room * 4 - 4)
+                let bedX = bedroomCenter(room, on: floor)
                 let positionInBed = bedroomExample(slot).firstIndex(where: { $0.id == person.id }) ?? 0
                 let offset: Float = slot == 0 ? (positionInBed == 0 ? -0.47 : 0.47) : 0
                 let pillowX: Float = bedX + offset

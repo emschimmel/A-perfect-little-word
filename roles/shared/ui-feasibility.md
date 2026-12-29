@@ -9,12 +9,26 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v84 (fair newspaper advertisement)
+
+The weekly newspaper displays the informational fair advertisement when its
+publication day falls in fair week; older snapshots may not contain the
+status. The fair is not yet playable. Running-app validation remains open.
+LAN peers require v84.
+
+## Contract v83 (fair souvenir prices, partial)
+
+The year-round fair tab displays the wallet and edits the three independently
+adjustable souvenir prices; visit and sales statistics remain unavailable until
+their simulation exists. Interactive validation and LAN command integration
+remain open. Older snapshots may have no prices. The LAN guard now requires v84.
+
 ## Contract v82 (fair calendar and wallet, partial)
 
 The UI can display the fair's current calendar/opening state, recorded edition
 start days and persistent wallet year-round. No attendance, transactions,
 attractions, or statistics are projected yet. Older snapshots have no fair
-projection. LAN peers must use v82; the App LAN version guard requires that
+projection. At v82 LAN peers required the same version; the version guard required that
 version. Running-app validation remains open.
 
 ## Contract v81–v82 (family data, partial)

@@ -1,3 +1,18 @@
+"nav.fair" = "Feria";
+"table.title.fair" = "Feria";
+"fair.tab.pending" = "La feria aún no está disponible para jugar.";
+"fair.tab.wallet" = "Caja de la feria";
+"fair.tab.prices" = "Precios de recuerdos (monedas)";
+"fair.tab.stats" = "Estadísticas";
+"fair.tab.statsPending" = "Las cifras de visitas y ventas aún no están disponibles.";
+"fair.tab.unavailable" = "La información de la feria no está disponible.";
+"fair.item.balloon" = "Globo";
+"fair.item.toy" = "Peluche";
+"fair.item.hat" = "Sombrero de fiesta";
+"fair.price.save" = "Guardar";
+"fair.price.invalid" = "Introduce un número entero entre 0 y 1000.";
+"fair.price.unavailable" = "El precio no se puede cambiar ahora.";
+"fair.price.saveFailed" = "El precio se ha cambiado, pero no se ha podido guardar.";
 "news.button" = "Periódico semanal";
 "news.title" = "El periódico semanal de %@";
 "news.close" = "Cerrar periódico";
@@ -12,6 +27,7 @@
 "news.story.birth" = "El periódico se alegra de hacer sitio para un nuevo lector muy pequeño.";
 "news.adverts" = "Anuncios";
 "news.feastAd" = "¡Fiesta del pueblo el día %@! Ven a celebrarla.";
+"news.fairAd" = "¡Semana de feria! La feria aún no está disponible para jugar.";
 "news.restaurantAd" = "Restaurante %@: ¡ven a comer con nosotros!";
 "news.adsPending" = "Solo hay donaciones en casos limitados de necesidad urgente.";
 "news.adsEmpty" = "No se publicaron anuncios de comida.";
@@ -394,6 +410,7 @@
 "market.stalls.others" = "Puestos sin prioridad:";
 "notifications.title" = "Notificaciones";
 "sim.error.unknown" = "Error desconocido de la simulación.";
+"sim.error.details" = "Detalles técnicos: %@";
 "config.fairError" = "La configuración de la feria falta o no es válida. Comprueba rules/time-and-calendar.yml y el registro del sistema.";
 "market.offer.stock" = "En existencias";
 "market.offer.subtype" = "Elegir tipo";

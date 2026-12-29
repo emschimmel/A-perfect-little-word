@@ -67,6 +67,9 @@ source comments must be read with their surrounding topic.
 
 | ID | Date | Decision | Replaces |
 |----|------|----------|----------|
+| D-907 | 2026-12-29 | A house has two above-ground floors until it has capacity for four bedrooms; from four bedrooms it has three. Apply the same floor count to the exterior and interior. | User clarification; specifies D-872 without changing resident capacity. |
+| D-906 | 2026-12-28 | Extend the snapshot contract to version 83 for the independently adjustable fair souvenir prices. LAN participants must use the same snapshot version. | Specifies D-886–D-891, as authorized by D-893. |
+| D-905 | 2026-12-28 | Provide a level crossing with barriers for the fair access where the multiplayer railway crosses it. The barriers close for approaching trains and reopen when the tracks are clear; pedestrians wait, and anyone already on the crossing must be able to leave safely. Uncertain train or connection status must not grant unsafe access. | User choice; specifies D-865 and D-830. A train must wait if necessary for the crossing to clear, qualifying D-830's immediate departure. |
 | D-904 | 2026-12-28 | The two children arriving together in an immigrant family are biological siblings. | User choice; specifies D-546 and D-903, including existing immigrant sibling links. |
 | D-903 | 2026-12-28 | Only biological brothers and sisters are excluded as parents together; adoptive siblings are not excluded solely because of adoption. | User choice; specifies D-899. Adoptive parent registration is not yet decided. |
 | D-902 | 2026-12-28 | Extend the snapshot contract to version 81 for the family data needed by the app. LAN participants must use the same snapshot version. | User approval for D-899/D-872. |

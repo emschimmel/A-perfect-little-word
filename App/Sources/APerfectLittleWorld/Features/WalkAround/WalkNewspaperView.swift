@@ -78,6 +78,10 @@ struct WalkNewspaperView: View {
             }
             Divider()
             Text(preferences.text("news.adverts")).font(.headline)
+            if issue.hasFairAdvertisement == true {
+                Text(preferences.text("news.fairAd"))
+                    .fontWeight(.semibold)
+            }
             if let day = issue.upcomingFeastDay {
                 let formattedDay = day.formatted(
                     .number.locale(Locale(identifier: preferences.language.rawValue)))

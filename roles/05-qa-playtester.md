@@ -2,6 +2,10 @@
 
 ## Settings and navigation inspection
 
+- For D-886–D-891, open the fair tab in each language, change the three
+  souvenir prices independently including 0 and 1,000, reject values outside
+  that range, then save and reload. Confirm the wallet remains unchanged and
+  unavailable attraction and stall statistics are not presented as zero.
 - For D-899–D-904, check known biological siblings with a shared mother,
   shared father or recorded immigrant sibling link cannot start a pregnancy
   together; another eligible man can still be selected. Check deterministic selection,
@@ -10,7 +14,7 @@
   living in their recorded birth, immigrant or adoptive home without a parent
   present. Adoptive siblings are not excluded
   solely because of adoption; adoptive parent registration remains undecided.
-  Check all LAN participants require contract v82.
+  Check all LAN participants require contract v83.
 - For D-800–D-815, check publication at 05:30 on days 7 and 14, expiry
   exactly 24 hours later, pause, speed and mid-issue save/reload. Inspect the
   Walk icon, village title, red close control, language changes, event-specific

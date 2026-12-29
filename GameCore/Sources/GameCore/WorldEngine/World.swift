@@ -1356,7 +1356,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 82, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 84, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1458,7 +1458,8 @@ public struct World: Codable, Sendable {
         result.fair = FairView(wallet: fairState?.wallet ?? 0,
             editionStartDays: fairState?.editionStartDays ?? [],
             isFairWeek: WorldCalendar.fairEditionStartDay(day: day) != nil,
-            isOpen: WorldCalendar.isFairOpen(day: day, minute: minute))
+            isOpen: WorldCalendar.isFairOpen(day: day, minute: minute),
+            souvenirPrices: fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice))
         if let issue = newspaperIssue {
             let suitable: Set<EventKind> = [.catCatchesMouse, .gatheringChest, .marketOpened,
                 .buildingCompleted, .buildingUpgradeCompleted, .skillLevelUp, .feastStarted, .birth]
@@ -1479,7 +1480,8 @@ public struct World: Codable, Sendable {
                 restaurantAdvertisements: issue.restaurantAdvertisements?.map {
                     NewspaperRestaurantAdvertisementView(restaurantID: $0.restaurantID,
                                                           restaurantName: $0.restaurantName)
-                }, storyEvents: storyEvents)
+                }, storyEvents: storyEvents,
+                hasFairAdvertisement: WorldCalendar.fairEditionStartDay(day: issue.publicationDay) != nil)
         }
         result.squareFootpaths = StarterLayout.sorted(Set(squareFootpaths ?? []))
         if squareFootpaths != nil {

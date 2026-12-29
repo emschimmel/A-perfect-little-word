@@ -1,3 +1,18 @@
+"nav.fair" = "Kermis";
+"table.title.fair" = "Kermis";
+"fair.tab.pending" = "De kermis zelf is nog niet speelbaar.";
+"fair.tab.wallet" = "Kermiskas";
+"fair.tab.prices" = "Souvenirprijzen (munten)";
+"fair.tab.stats" = "Statistieken";
+"fair.tab.statsPending" = "Bezoek- en verkoopcijfers zijn nog niet beschikbaar.";
+"fair.tab.unavailable" = "Kermisgegevens zijn niet beschikbaar.";
+"fair.item.balloon" = "Ballon";
+"fair.item.toy" = "Knuffel";
+"fair.item.hat" = "Feesthoed";
+"fair.price.save" = "Opslaan";
+"fair.price.invalid" = "Vul een heel getal van 0 tot en met 1000 in.";
+"fair.price.unavailable" = "De prijs kan nu niet worden gewijzigd.";
+"fair.price.saveFailed" = "De prijs is gewijzigd, maar kon niet worden opgeslagen.";
 "news.button" = "Weekkrant";
 "news.title" = "De weekkrant van %@";
 "news.close" = "Krant sluiten";
@@ -12,6 +27,7 @@
 "news.story.birth" = "De krant maakt graag ruimte voor een heel kleine nieuwe lezer.";
 "news.adverts" = "Advertenties";
 "news.feastAd" = "Dorpsfeest op dag %@! Kom gezellig meevieren.";
+"news.fairAd" = "Kermisweek! De kermis is nog niet speelbaar.";
 "news.restaurantAd" = "Restaurant %@: schuif gezellig aan!";
 "news.adsPending" = "Giften gebeuren alleen in beperkte gevallen bij dringende behoefte.";
 "news.adsEmpty" = "Er zijn geen voedseladvertenties geplaatst.";
@@ -400,6 +416,7 @@
 "market.stalls.others" = "Kramen zonder voorrang:";
 "notifications.title" = "Meldingen";
 "sim.error.unknown" = "Onbekende simulatiefout.";
+"sim.error.details" = "Technische details: %@";
 "config.fairError" = "De kermisconfiguratie ontbreekt of is ongeldig. Controleer rules/time-and-calendar.yml en de systeemlog.";
 "market.offer.stock" = "Op voorraad";
 "market.offer.subtype" = "Soort kiezen";
