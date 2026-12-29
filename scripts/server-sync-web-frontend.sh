@@ -30,9 +30,10 @@ Usage: scripts/server-sync-web-frontend.sh [options] [-- opencode-run-args...]
 Options:
   --base <rev>         Git revision before the sync (default: HEAD before pull)
   --head <rev>         Git revision after the sync (default: HEAD after pull)
-  --print-prompt       Print the generated OpenCode prompt and exit
+  --print-prompt       Print the generated OpenCode prompt and exit (implies --no-pull)
   --run                Run OpenCode with the generated prompt (default)
   --dry-run            Show what would happen; do not pull or run OpenCode
+  --no-pull            Do not run git pull (use existing HEAD/range)
   --allow-dirty        Allow a dirty worktree (not recommended)
   --auto-commit        Commit web-frontend changes after a successful sync (default)
   --no-auto-commit     Do not commit automatically
@@ -65,6 +66,7 @@ HEAD_REV=""
 PRINT_PROMPT=0
 RUN_MODE=1
 DRY_RUN=0
+NO_PULL=0
 ALLOW_DIRTY=0
 AUTO_COMMIT=1
 COMMIT_MESSAGE=""
@@ -77,6 +79,7 @@ while [[ $# -gt 0 ]]; do
     --print-prompt) PRINT_PROMPT=1; RUN_MODE=0; shift ;;
     --run) RUN_MODE=1; PRINT_PROMPT=0; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
+    --no-pull) NO_PULL=1; shift ;;
     --allow-dirty) ALLOW_DIRTY=1; shift ;;
     --auto-commit) AUTO_COMMIT=1; shift ;;
     --no-auto-commit) AUTO_COMMIT=0; shift ;;
@@ -122,6 +125,8 @@ fi
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
   info "Dry run: would run 'git pull --ff-only' in $ROOT"
+elif [[ "$NO_PULL" -eq 1 || "$PRINT_PROMPT" -eq 1 ]]; then
+  info "Skipping git pull (--no-pull/--print-prompt)"
 else
   info "Pulling latest changes (ff-only)"
   git pull --ff-only
@@ -255,8 +260,8 @@ else
   if "$OPENCODE_BIN" run --help >/dev/null 2>&1; then
     # shellcheck disable=SC2206
     EXTRA_RUN_ARGS=(${OPENCODE_RUN_ARGS:-})
-    info "Running: $OPENCODE_BIN run ${OPENCODE_RUN_ARGS:-} --file $PROMPT_FILE"
-    "$OPENCODE_BIN" run "${EXTRA_RUN_ARGS[@]}" --file "$PROMPT_FILE" "${EXTRA_OPENCODE_ARGS[@]}"
+    info "Running: $OPENCODE_BIN run ${OPENCODE_RUN_ARGS:-} --file $PROMPT_FILE <prompt-message>"
+    "$OPENCODE_BIN" run "${EXTRA_RUN_ARGS[@]}" --file "$PROMPT_FILE" "${EXTRA_OPENCODE_ARGS[@]}" "Execute the attached server web-frontend sync prompt. Work autonomously and follow the hard rules in the prompt."
   else
     die "Could not confirm '$OPENCODE_BIN run'. Set OPENCODE_RUN_CMD (use {prompt_file}) or use --print-prompt."
   fi

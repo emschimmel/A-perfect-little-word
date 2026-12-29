@@ -70,33 +70,34 @@ export function createMap3D(canvas) {
       box(x, z, 2, 0.05, 2, 0x9a8f7a);
     }
 
+    const posOf = (o) => o?.gridPosition ?? o?.position ?? o?.location ?? null;
     for (const b of buildings) {
-      const x = (b.gridPosition?.x ?? 0) * 2;
-      const z = (b.gridPosition?.y ?? 0) * 2;
+      const p = posOf(b); if (!p) continue;
+      const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
       box(x, z, 1.8, 1.2 + (b.level || 1) * 0.15, 1.8, colorForBuilding(b.type));
     }
     for (const h of houses) {
-      const x = (h.gridPosition?.x ?? 0) * 2;
-      const z = (h.gridPosition?.y ?? 0) * 2;
+      const p = posOf(h); if (!p) continue;
+      const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
       box(x, z, 1.6, 1.1, 1.6, 0xedd6ad);
     }
     for (const g of gatherables.slice(0, 500)) {
-      const x = (g.gridPosition?.x ?? 0) * 2;
-      const z = (g.gridPosition?.y ?? 0) * 2;
+      const p = posOf(g); if (!p) continue;
+      const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: 0x4f8a3a }));
       m.position.set(x, 0.18, z);
       root.add(m);
     }
     for (const a of animals.slice(0, 300)) {
-      const x = (a.gridPosition?.x ?? 0) * 2;
-      const z = (a.gridPosition?.y ?? 0) * 2;
+      const p = posOf(a); if (!p) continue;
+      const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0xb07a4a }));
       m.position.set(x, 0.16, z);
       root.add(m);
     }
     for (const w of workers.slice(0, 400)) {
-      const x = (w.gridPosition?.x ?? 0) * 2;
-      const z = (w.gridPosition?.y ?? 0) * 2;
+      const p = posOf(w); if (!p) continue;
+      const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
       const person = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.25, 4, 8), new THREE.MeshStandardMaterial({ color: w.kind === 'child' ? 0x6fb8ff : 0x335577 }));
       person.position.set(x, 0.25, z);
       root.add(person);
