@@ -42,8 +42,10 @@ struct EntityEditTests {
             if style == .lowPoly { #expect(node.childNodes.first?.geometry?.firstMaterial?.diffuse.contents as? NSColor == Palette.color("#11AA33")) }
             let castle = try #require(scene.rootNode.childNode(withName: "select:__castle__", recursively: true))
             let oldCastle = try #require(previous.rootNode.childNode(withName: "select:__castle__", recursively: true))
-            #expect(castle.childNodes.first?.geometry?.firstMaterial?.diffuse.contents as? NSColor != oldCastle.childNodes.first?.geometry?.firstMaterial?.diffuse.contents as? NSColor)
-            if style == .lowPoly { #expect(castle.childNodes.first?.geometry?.firstMaterial?.diffuse.contents as? NSColor == Palette.color("#ABCDEF")) }
+            let wall = try #require(castle.childNode(withName: "castleMainBody", recursively: false)?.childNodes.first?.geometry?.firstMaterial?.diffuse.contents as? NSColor)
+            let oldWall = try #require(oldCastle.childNode(withName: "castleMainBody", recursively: false)?.childNodes.first?.geometry?.firstMaterial?.diffuse.contents as? NSColor)
+            #expect(wall != oldWall)
+            if style == .lowPoly { #expect(wall == Palette.color("#ABCDEF")) }
         }
         #expect(controller.setAppearance(id: house.id, wall: "bad", roof: nil) == .rejected)
         #expect(controller.appearance(id: house.id) == appearance)

@@ -1125,6 +1125,12 @@ struct ContentView: View {
         guard let visitedVillageID else { return connection }
         return LANRailConnection(localParticipantID: visitedVillageID, villages: connection.villages)
     }
+    private var fairSoloAllowed: Bool {
+        activeVillageContext.isLocal && !multiplayer.openToLAN && !multiplayer.isBrowsing &&
+            multiplayer.isConnectingTo == nil && multiplayer.connectedHost == nil &&
+            !multiplayer.hasConnectedPeers && !multiplayer.hasPlayablePeers &&
+            !multiplayer.isClockSynchronizing && displayRailConnection == nil
+    }
     private var displayRemoteSnapshots: [String: WorldSnapshot] {
         var snapshots = multiplayer.participantSnapshots
         if let visitedVillageID, let localID = multiplayer.localParticipantID {
@@ -1691,6 +1697,66 @@ struct ContentView: View {
                              }
                              trainBoardOriginID = villageID ?? visitedVillageID
                              showTrainBoard = true
+                         },
+                         fairSoloAllowed: fairSoloAllowed,
+                         onFairAdmission: { site, day in
+                             guard fairSoloAllowed, mapGeneration == controller.gameGeneration,
+                                   sceneRevision == mapSceneRevision, walk.isActive,
+                                   trainTravel == nil, !hasPopup else { return .unavailable }
+                             return controller.admitLocalFairVisitor(site: site, day: day,
+                                                                     expectedGeneration: mapGeneration)
+                         },
+                         confirmFairAdmission: { attempt in
+                             guard fairSoloAllowed, walk.isActive, !hasPopup,
+                                   let price = controller.fairAdmissionPrice else {
+                                 walk.showNotice(preferences.text("fair.entry.unavailable"))
+                                 return
+                             }
+                             guard activeSnapshot.fair?.isOpen == true else {
+                                 walk.showNotice(preferences.text("fair.entry.closed"))
+                                 return
+                             }
+                             confirmation = InWindowConfirmation(
+                                 title: preferences.text("fair.entry.title"),
+                                 message: AppLocalization.format("fair.entry.prompt", language: preferences.language,
+                                                                 String(price)),
+                                 actionTitle: preferences.text("fair.entry.action"),
+                                 action: {
+                                     let result = attempt()
+                                     let key: String
+                                     switch result {
+                                     case .charged: key = "fair.entry.paid"
+                                     case .alreadyPaid: key = "fair.entry.again"
+                                     case .closed: key = "fair.entry.closed"
+                                     case .unavailable: key = "fair.entry.unavailable"
+                                     case .saveFailed: key = "fair.entry.saveFailed"
+                                     }
+                                     walk.showNotice(preferences.text(key))
+                                 })
+                         },
+                         onFairEviction: { safe in
+                             DispatchQueue.main.async {
+                                 walk.showNotice(preferences.text(safe ? "fair.entry.exit" : "fair.entry.exitFailed"))
+                             }
+                         },
+                         onFairRideStart: { attraction, site, day in
+                             guard fairSoloAllowed, mapGeneration == controller.gameGeneration,
+                                   sceneRevision == mapSceneRevision, walk.isActive,
+                                   trainTravel == nil, !hasPopup, !walkInteractionActive,
+                                   !walkSchoolBellActive, walkGathering.id == nil,
+                                   walk.mountedHorse == nil else { return .unavailable }
+                             return controller.startLocalFairRide(attraction, site: site, day: day,
+                                                                  expectedGeneration: mapGeneration)
+                         },
+                         onFairRideResult: { result in
+                             let key: String
+                             switch result {
+                             case .started: key = "fair.ride.started"
+                             case .closed: key = "fair.entry.closed"
+                             case .unavailable: key = "fair.entry.unavailable"
+                             case .saveFailed: key = "fair.ride.saveFailed"
+                             }
+                             walk.showNotice(preferences.text(key))
                          },
                          onWalkBusStep: {
                              if let remoteID = activeVillageContext.remoteParticipantID {
@@ -3577,6 +3643,7 @@ struct ContentView: View {
 
     private func beginTrainTravel(_ plan: TrainRoutePlan, _ connection: LANRailConnection) -> Bool {
         guard trainTravel == nil, walk.isActive, walkGeneration == controller.gameGeneration,
+              !multiplayer.railTrainMovementHeld,
               multiplayer.hasPlayablePeers, !multiplayer.isClockSynchronizing,
               multiplayer.sessionParticipantID == controller.activeGameID,
               multiplayer.sessionGameGeneration == controller.gameGeneration,
@@ -3594,8 +3661,7 @@ struct ContentView: View {
         }
         guard case .success(let currentPlan) = TrainRoute.plan(
             stations: stations, from: origin.participantID, to: destination.participantID),
-              currentPlan == plan,
-              multiplayer.requestTrainCrossingReservation(for: plan, connection: connection) else { return false }
+              currentPlan == plan else { return false }
         if let destinationID = controller.remoteVisitorCraftingDestinationID {
             suspendRemoteCrafting(in: destinationID)
         }
@@ -3618,14 +3684,52 @@ struct ContentView: View {
 
     private func advanceTrainTravel() {
         guard var travel = trainTravel else {
+            if multiplayer.railTrainMovementHeld {
+                if walk.isActive, !snapshot.isGameOver, multiplayer.hasPlayablePeers,
+                   multiplayer.sessionParticipantID == controller.activeGameID,
+                   multiplayer.sessionGameGeneration == controller.gameGeneration {
+                    multiplayer.confirmLocalRailTrainStopped(.idle)
+                }
+                return
+            }
             recoverDisconnectedVisitedVillage()
             return
         }
         guard travel.generation == controller.gameGeneration else { return }
+        if multiplayer.railTrainMovementHeld {
+            do {
+                try travel.observeHold(snapshot: snapshot)
+                trainTravel = travel
+                if walk.isActive, !snapshot.isGameOver, multiplayer.hasPlayablePeers,
+                   multiplayer.sessionParticipantID == controller.activeGameID,
+                   multiplayer.sessionGameGeneration == controller.gameGeneration,
+                   let origin = travel.plan.stations.first, let destination = travel.plan.stations.last {
+                    multiplayer.confirmLocalRailTrainStopped(RailTrainStoppedReport(
+                        kind: .held, route: travel.plan.stations.map(\.participantID),
+                        x: trainPositionX,
+                        z: Double(origin.position.y) + WalkTrainTravel.laneOffset(from: origin, to: destination),
+                        recoveryStationID: travel.recovery?.station.participantID
+                    ))
+                }
+            } catch {
+                trainTravel = travel
+            }
+            return
+        }
         let sessionConnected = multiplayer.hasPlayablePeers &&
             multiplayer.sessionParticipantID == controller.activeGameID &&
             multiplayer.sessionGameGeneration == controller.gameGeneration
+        if travel.hasActiveHold && !sessionConnected {
+            try? travel.observeHold(snapshot: snapshot)
+            trainTravel = travel
+            return
+        }
         if sessionConnected && multiplayer.hasPlayablePeers && multiplayer.railConnection == nil {
+            if travel.hasActiveHold {
+                try? travel.observeHold(snapshot: snapshot)
+                trainTravel = travel
+                return
+            }
             multiplayer.updateLocalTraveller(nil)
             lastTrainPresentationTime = 0
             bridgeNotice = preferences.text("settings.multi.railError")
@@ -3633,9 +3737,13 @@ struct ContentView: View {
         }
         let connectedIDs = Set((multiplayer.railConnection?.villages ?? [])
             .filter(\.isConnected).map(\.participantID))
+        let wasHeld = travel.hasActiveHold
         do {
-            let result = try travel.advance(snapshot: snapshot, connectedIDs: connectedIDs,
-                                            sessionConnected: sessionConnected)
+            if wasHeld { try travel.resumeAfterHold(snapshot: snapshot) }
+            guard let result = try multiplayer.performRailTrainMovementIfUnheld({
+                try travel.advance(snapshot: snapshot, connectedIDs: connectedIDs,
+                                   sessionConnected: sessionConnected)
+            }) else { return }
             trainTravel = travel
             trainPositionX = result.x
             if sessionConnected && multiplayer.hasPlayablePeers {
@@ -3680,6 +3788,10 @@ struct ContentView: View {
                 forceExitWalk(preserveVisitorAction: true)
             }
         } catch {
+            if wasHeld {
+                trainTravel = travel
+                return
+            }
             multiplayer.updateLocalTraveller(nil)
             lastTrainPresentationTime = 0
             let message = preferences.text("settings.multi.clockError")

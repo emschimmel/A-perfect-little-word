@@ -1,12 +1,10 @@
 import Foundation
 
-/// Host-side reservation state, not a complete crossing safety protocol.
-/// Callers must authenticate peers, enforce grants at every movement boundary,
-/// and invalidate synchronization whenever membership, connectivity or track
-/// geometry becomes uncertain. The host must register the complete topology
-/// and derive each train's full set of crossings from its actual route. An
-/// old-epoch grant cannot authorize entry; an occupant must still be allowed
-/// to leave and release its reservation.
+/// Host-side topology registration and request queue only. This type cannot
+/// authorize entry: requests stay queued and no movement consumes them.
+/// Grants require a separately integrated protocol that authenticates peers,
+/// validates complete topology and actual routes, and enforces every movement
+/// boundary, including occupant clearance and recovery.
 struct RailCrossingInterlock {
     enum Kind: Equatable {
         case pedestrian
@@ -21,7 +19,6 @@ struct RailCrossingInterlock {
     }
 
     enum ClaimResult: Equatable {
-        case granted
         case waiting
     }
 
@@ -81,8 +78,8 @@ struct RailCrossingInterlock {
         return cancelled
     }
 
-    /// Confirmation is valid only after this participant has cleared all its
-    /// earlier claims and enforces the supplied epoch at all entry points.
+    /// Records a peer's clear report for this epoch; this does not authorize
+    /// entry or change queued claims.
     mutating func confirmClear(participantID: String, epoch: UUID) throws {
         guard epoch == self.epoch else { throw InterlockError.staleEpoch }
         guard members.contains(participantID) else { throw InterlockError.unknownParticipant }
@@ -90,7 +87,6 @@ struct RailCrossingInterlock {
             throw InterlockError.participantBusy
         }
         confirmedMembers.insert(participantID)
-        grantWaiting()
     }
 
     mutating func request(_ claim: Claim, epoch: UUID) throws -> ClaimResult {
@@ -110,8 +106,7 @@ struct RailCrossingInterlock {
         }
         usedClaimIDs.insert(claim.id)
         waiting.append(claim)
-        grantWaiting()
-        return active.contains(where: { $0.id == claim.id }) ? .granted : .waiting
+        return .waiting
     }
 
     /// Release only when the entire occupant has left and cannot re-enter,
@@ -126,7 +121,6 @@ struct RailCrossingInterlock {
         guard active[index].crossings.contains(crossing) else { throw InterlockError.unknownCrossing }
         active[index].crossings.remove(crossing)
         if active[index].crossings.isEmpty { active.remove(at: index) }
-        grantWaiting()
     }
 
     mutating func cancelWaiting(id: UUID, participantID: String, epoch: UUID) throws {
@@ -137,36 +131,6 @@ struct RailCrossingInterlock {
         }
         guard waiting[index].participantID == participantID else { throw InterlockError.wrongOwner }
         waiting.remove(at: index)
-        grantWaiting()
-    }
-
-    /// Only visual indication; entry still requires an individual claim.
-    func requiresClosedBarrier(at crossing: String) -> Bool {
-        guard isSynchronized, crossings.contains(crossing) else { return true }
-        return (active + waiting).contains {
-            $0.kind == .train && $0.crossings.contains(crossing)
-        }
-    }
-
-    private mutating func grantWaiting() {
-        guard isSynchronized else { return }
-        var index = 0
-        while index < waiting.count {
-            let next = waiting[index]
-            // Earlier conflicting requests have priority, but unrelated
-            // crossings need not wait for them.
-            if active.contains(where: { Self.conflicts($0, next) }) ||
-                waiting[..<index].contains(where: { Self.conflicts($0, next) }) {
-                index += 1
-            } else {
-                active.append(waiting.remove(at: index))
-            }
-        }
-    }
-
-    private static func conflicts(_ lhs: Claim, _ rhs: Claim) -> Bool {
-        !lhs.crossings.isDisjoint(with: rhs.crossings) &&
-            (lhs.kind == .train || rhs.kind == .train)
     }
 
     private static func validID(_ value: String) -> Bool {

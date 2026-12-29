@@ -1,6 +1,16 @@
 "nav.fair" = "Kermis";
 "table.title.fair" = "Kermis";
-"fair.tab.pending" = "De kermis zelf is nog niet speelbaar.";
+"fair.tab.pending" = "De attracties en eetkramen werken nog niet.";
+"fair.entry.title" = "Kermisingang";
+"fair.entry.prompt" = "Entree kost %@ munten per dag. Opnieuw binnenkomen op dezelfde dag is gratis.";
+"fair.entry.action" = "Naar binnen";
+"fair.entry.paid" = "Entree opgeslagen. De poort is open.";
+"fair.entry.again" = "Vandaag al betaald. De poort is open.";
+"fair.entry.closed" = "De kermis is nu gesloten.";
+"fair.entry.unavailable" = "Veilige toegang is nu niet beschikbaar.";
+"fair.entry.saveFailed" = "Opslaan mislukt. Je bent niet toegelaten en de betaling is niet bevestigd.";
+"fair.entry.exit" = "De toegang is beëindigd. Je staat buiten de kermis.";
+"fair.entry.exitFailed" = "Geen veilige uitgang gevonden. Walk wordt gesloten.";
 "fair.tab.wallet" = "Kermiskas";
 "fair.tab.prices" = "Souvenirprijzen (munten)";
 "fair.tab.stats" = "Statistieken";
@@ -27,7 +37,7 @@
 "news.story.birth" = "De krant maakt graag ruimte voor een heel kleine nieuwe lezer.";
 "news.adverts" = "Advertenties";
 "news.feastAd" = "Dorpsfeest op dag %@! Kom gezellig meevieren.";
-"news.fairAd" = "Kermisweek! De kermis is nog niet speelbaar.";
+"news.fairAd" = "Kermisweek! De attracties en eetkramen werken nog niet.";
 "news.restaurantAd" = "Restaurant %@: schuif gezellig aan!";
 "news.adsPending" = "Giften gebeuren alleen in beperkte gevallen bij dringende behoefte.";
 "news.adsEmpty" = "Er zijn geen voedseladvertenties geplaatst.";

@@ -9,6 +9,15 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v85 (fair site projection, partial)
+
+The snapshot supplies the actual site status and, only for a currently reserved
+site, its cell origin, dimensions and attraction centers. Missing status in an
+older snapshot means unknown; unavailable or obstructed does not provide a
+location. This is not a safe entrance, crossing, or playable fair. App rendering
+and LAN version handling are not updated or validated; peers need matching
+contract versions. Running-app validation remains open.
+
 ## Contract v84 (fair newspaper advertisement)
 
 The weekly newspaper displays the informational fair advertisement when its

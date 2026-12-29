@@ -1,8 +1,21 @@
 # Engine ↔ UI Data Contract
 
-**Version 84 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 85 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v85 change (D-865/D-893/D-905, partial):** `fair.siteAvailability`
+projects the current actual reservation check as `outsideFairWeek`,
+`unavailable`, `obstructed`, or `reserved`. Only `reserved` contains `site`:
+its grid `origin`, cell `width` and `depth`, and `coasterCenter` and
+`carouselCenter`. The origin is the minimum x/y cell, with both dimensions
+counted in grid cells. Obstructed and unavailable sites expose no geometry;
+older snapshots decode the missing field as nil (unknown). Version 85 requires
+the field and rejects inconsistent status, week, or geometry. Site reservation
+does not imply an entrance, safe railway crossing, visitor access, playable
+rides, or rendering. Site planning is saved per edition; older world saves are
+reconciled by the engine. LAN peers need the same version; the existing App
+guard has not been updated and LAN integration remains open.
 
 **v84 change (D-866/D-898):** An active newspaper projects
 `hasFairAdvertisement`, true when its publication day is in fair week and
@@ -1180,7 +1193,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 84 for newly produced snapshots
+    public var schemaVersion: Int       // == 85 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x

@@ -96,7 +96,28 @@ Confirmation owner:
   these tracks (D-905). Train movements and pedestrian access must be
   coordinated across participants, including concurrent trains and connection
   loss; stale presentation positions alone are not crossing authorization.
-  The crossing remains unimplemented pending that coordination.
+  An App-side geometry prerequisite can examine a proposed route against the
+  current two-track envelope and individual swept train positions. Missing
+  site, route, topology or footprint data is unknown, not clearance. This
+  standalone calculation does not establish an entrance, prove clearance,
+  enforce movement or issue grants; the physical crossing remains unimplemented
+  pending coordination and coverage of all movements, including escape.
+  The host also records time- and topology-bound observations from the existing
+  traveller presentation stream. It reports absent, stale, disconnected or
+  untransformable samples as unknown; even a fresh sample is not an occupancy
+  certificate, and residents and other movement are not covered. A changed
+  observation invalidates any existing queue-only crossing registration.
+
+  Before activation, a new capability-negotiated protocol must hold and
+  acknowledge every train and every relevant pedestrian movement at safe
+  boundaries, including existing occupants, visiting players, residents,
+  vehicles and recovery paths. The host needs current route/occupancy evidence
+  from every owner, a fenced epoch and reservations for the complete train
+  route; stale reports, old peers and disconnects must not grant passage.
+  Release requires authenticated recovery acknowledgements and correction of
+  held train clocks. Anyone already on the crossing must retain an escape path.
+  The current local train hold and presentation observations do not implement
+  that protocol and must not be used to activate the crossing.
 - After arrival, the visitor may walk around and view the other player's live
   village snapshot. All normal Walk actions are allowed there, including
   purchases, chest interactions and resident instructions (D-837). Each

@@ -19,8 +19,13 @@ enum FairVisitorAdmissionError: Error, Equatable {
     case gameOver, simulationFailed, fairClosed, invalidVisitor, staleRequest, requestConflict, walletOverflow
 }
 
-enum FairVisitorAdmissionResult: String, Codable, Equatable, Sendable {
+/// Outcome of recording the local Walk visitor's daily external payment.
+public enum FairVisitorAdmissionResult: String, Codable, Equatable, Sendable {
     case charged, alreadyPaid
+}
+
+public enum FairLocalVisitorAdmissionError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, fairClosed, walletOverflow
 }
 
 private struct FairRemoteVisitorAdmission: Codable, Sendable {
@@ -85,6 +90,9 @@ struct FairState: Codable, Sendable {
     /// Only editions actually reached by this simulation are recorded.
     var editionStartDays: [Int] = []
     var editionStatistics: [FairEditionStatistics] = []
+    var sitePlan: FairSitePlan?
+    /// Assigned once from the world's global ID allocator on the first ride start.
+    var attractionIDs: FairAttractionIDs?
     var souvenirPrices = FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
     var localVisitorAdmissionDay: Int?
     private var remoteVisitorAdmissions: [FairRemoteVisitorAdmission] = []
@@ -94,7 +102,7 @@ struct FairState: Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
-        case remoteAdmissionReceipts, editionStatistics
+        case remoteAdmissionReceipts, editionStatistics, sitePlan, attractionIDs
     }
 
     init(from decoder: Decoder) throws {
@@ -131,6 +139,19 @@ struct FairState: Codable, Sendable {
               Self.statisticsTotalsAreValid(editionStatistics) else {
             throw DecodingError.dataCorruptedError(forKey: .editionStatistics, in: container,
                 debugDescription: "Fair statistics must match editions and contain valid, bounded counts.")
+        }
+        sitePlan = try container.decodeIfPresent(FairSitePlan.self, forKey: .sitePlan)
+        guard sitePlan.map({ plan in
+            editionStartDays.contains(plan.editionStartDay) &&
+                (plan.site.map { $0.cells != nil } ?? true)
+        }) ?? true else {
+            throw DecodingError.dataCorruptedError(forKey: .sitePlan, in: container,
+                debugDescription: "Fair site plan must refer to a recorded edition and fit the grid.")
+        }
+        attractionIDs = try container.decodeIfPresent(FairAttractionIDs.self, forKey: .attractionIDs)
+        guard attractionIDs?.isValid ?? true else {
+            throw DecodingError.dataCorruptedError(forKey: .attractionIDs, in: container,
+                debugDescription: "Fair attractions require two distinct positive IDs.")
         }
         let playerIDs = remoteVisitorAdmissions.map(\.playerID)
         guard localVisitorAdmissionDay.map({ $0 > 0 }) ?? true,
@@ -226,6 +247,27 @@ struct FairState: Codable, Sendable {
 }
 
 extension GameEngine {
+    /// Records the local Walk visitor's external payment, at most once per day (D-878).
+    /// This does not validate location, crossing or access. The caller must validate
+    /// those separately, serialize calls with clock advancement, and atomically
+    /// persist the resulting world before confirming admission.
+    public func recordLocalFairVisitorAdmission()
+        -> Result<FairVisitorAdmissionResult, FairLocalVisitorAdmissionError> {
+        switch recordFairVisitorAdmission(.local) {
+        case .success(let result):
+            return .success(result)
+        case .failure(let error):
+            switch error {
+            case .gameOver: return .failure(.gameOver)
+            case .simulationFailed: return .failure(.simulationFailed)
+            case .fairClosed: return .failure(.fairClosed)
+            case .walletOverflow: return .failure(.walletOverflow)
+            // These are remote-only errors; fail closed if that invariant changes.
+            case .invalidVisitor, .staleRequest, .requestConflict: return .failure(.simulationFailed)
+            }
+        }
+    }
+
     /// Call only after the visitor's entrance and, for LAN, request are validated.
     func recordFairVisitorAdmission(_ visitor: FairVisitor)
         -> Result<FairVisitorAdmissionResult, FairVisitorAdmissionError> {

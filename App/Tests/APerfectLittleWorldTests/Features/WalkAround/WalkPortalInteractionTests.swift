@@ -84,8 +84,11 @@ struct WalkPortalInteractionTests {
         view.select = { if $0 != "workbench:leave" { selections.append($0) } }
         apply(.forward)
         for _ in 0..<12 { version += 1; apply(.right) }
-        // 65 steps at the original indoor speed; indoor movement is 1.25× faster.
-        for _ in 0..<52 { version += 1; apply(.forward) }
+        for _ in 0..<100 {
+            if let camera = view.pointOfView, camera.position.x >= 3.45 { break }
+            version += 1; apply(.forward)
+        }
+        #expect(abs(try #require(view.pointOfView).position.x - 3.5) < 0.4)
         for _ in 0..<12 { version += 1; apply(.left) }
         for _ in 0..<100 { version += 1; apply(.backward) }
         #expect(selections == ["barn:outside"], "Position \(String(describing: view.pointOfView?.position))")
@@ -110,7 +113,11 @@ struct WalkPortalInteractionTests {
         view.select = { if $0 != "workbench:leave" { selections.append($0) } }
         apply(.forward)
         for _ in 0..<12 { version += 1; apply(.right) }
-        for _ in 0..<61 { version += 1; apply(.forward) }
+        for _ in 0..<100 {
+            if let camera = view.pointOfView, camera.position.x >= 3.45 { break }
+            version += 1; apply(.forward)
+        }
+        #expect(abs(try #require(view.pointOfView).position.x - 3.5) < 0.4)
         for _ in 0..<12 { version += 1; apply(.left) }
         for _ in 0..<130 { version += 1; apply(.forward) }
         #expect(selections == ["barn:inside"], "Position \(String(describing: view.pointOfView?.position))")

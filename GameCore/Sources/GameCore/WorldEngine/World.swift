@@ -805,6 +805,9 @@ public struct World: Codable, Sendable {
         if let hotel { occupied.insert(hotel.position) }
         if let project = firstMarketProject { occupied.insert(project.building.position) }
         for project in allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
+        if let cells = fairSiteReservation?.cells {
+            occupied.formUnion(cells)
+        }
         for building in buildings where building.type == .restaurant {
             if let terrace = restaurantTerracePosition(for: building, occupied: occupied) {
                 occupied.insert(terrace)
@@ -1356,7 +1359,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 84, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 85, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1459,7 +1462,8 @@ public struct World: Codable, Sendable {
             editionStartDays: fairState?.editionStartDays ?? [],
             isFairWeek: WorldCalendar.fairEditionStartDay(day: day) != nil,
             isOpen: WorldCalendar.isFairOpen(day: day, minute: minute),
-            souvenirPrices: fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice))
+            souvenirPrices: fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice),
+            siteAvailability: GameEngine(projecting: self).fairSiteAvailability().view)
         if let issue = newspaperIssue {
             let suitable: Set<EventKind> = [.catCatchesMouse, .gatheringChest, .marketOpened,
                 .buildingCompleted, .buildingUpgradeCompleted, .skillLevelUp, .feastStarted, .birth]

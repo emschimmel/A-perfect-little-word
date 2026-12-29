@@ -113,6 +113,7 @@ public final class GameEngine {
         migrateMeadows()
         migrateBusService()
         visitorHotelMigrationFailure = migrateVisitorHotel()
+        reconcileFairSite()
         validateVisitorBusAction()
         migrateFarmTypes()
         migrateCoopLifecycle()
@@ -532,6 +533,7 @@ public final class GameEngine {
         world.day += 1
         world.minute = 0
         reconcileFairCalendar()
+        reconcileFairSite()
         if WorldCalendar.isFeastDay(day: world.day), !prepareFeastDay() { return false }
         if WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) {
             releaseDepartingMarketSellers()

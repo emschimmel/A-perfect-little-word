@@ -141,6 +141,8 @@ final class WalkBusRideSceneView: SCNView {
     private func mapFingerprint(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language) -> Int {
         var hasher = Hasher()
         hasher.combine(snapshot.day)
+        hasher.combine(snapshot.fair?.isFairWeek == true)
+        FairSiteScenery.hash(snapshot, into: &hasher)
         hasher.combine(snapshot.buildings.count)
         hasher.combine(snapshot.houses.count)
         hasher.combine(snapshot.roads.count)

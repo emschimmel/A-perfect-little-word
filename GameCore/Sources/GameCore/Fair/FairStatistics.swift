@@ -1,3 +1,28 @@
+/// Stable semantic identities for the two current Walk attractions.
+public enum FairWalkAttraction: String, Codable, Sendable {
+    case rollerCoaster, carousel
+}
+
+public enum FairWalkRideStartError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, fairClosed, missingEdition, admissionRequired
+    case siteUnavailable, idExhausted, invalidAttractionState, countOverflow
+}
+
+/// Global entity IDs, retained across editions rather than reused or invented by the UI.
+struct FairAttractionIDs: Codable, Sendable {
+    let rollerCoaster: ID
+    let carousel: ID
+
+    var isValid: Bool { rollerCoaster > 0 && carousel > 0 && rollerCoaster != carousel }
+
+    func id(for attraction: FairWalkAttraction) -> ID {
+        switch attraction {
+        case .rollerCoaster: return rollerCoaster
+        case .carousel: return carousel
+        }
+    }
+}
+
 /// Saved counts for one fair edition (D-876, D-879, D-896). IDs identify
 /// individual attractions and stalls, not their kinds.
 struct FairEditionStatistics: Codable, Sendable {
@@ -47,7 +72,66 @@ extension FairState {
         -> Result<Void, FairStatisticsError> {
         recordCount(id: attractionID, day: day, minute: minute, isFood: false)
     }
+}
 
+extension GameEngine {
+    /// Record one actual local Walk ride start (D-879/D-893), including repeats.
+    /// Does not start a ride or validate the visitor's location or crossing.
+    /// The caller must serialize this with clock advancement, ensure a real
+    /// start, and atomically persist the world before confirming or animating it.
+    public func recordLocalFairRideStart(_ attraction: FairWalkAttraction)
+        -> Result<Void, FairWalkRideStartError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute),
+              let edition = WorldCalendar.fairEditionStartDay(day: world.day) else {
+            return .failure(.fairClosed)
+        }
+        guard var fair = world.fairState,
+              fair.editionStartDays.contains(edition),
+              fair.editionStatistics.contains(where: { $0.startDay == edition }) else {
+            return .failure(.missingEdition)
+        }
+        guard fair.localVisitorAdmissionDay == world.day else { return .failure(.admissionRequired) }
+        guard case .reserved = fairSiteAvailability() else { return .failure(.siteUnavailable) }
+
+        let nextID = world.nextID
+        guard nextID > 0 else { return .failure(.invalidAttractionState) }
+        // Historical counters may exist in legacy saves, but must not be
+        // silently rebound to a new attraction or overlap the global allocator.
+        guard fair.editionStatistics.allSatisfy({ edition in
+            (edition.attractionVisits + edition.foodStallSales).allSatisfy { $0.id < nextID }
+        }) else { return .failure(.invalidAttractionState) }
+
+        let ids: FairAttractionIDs
+        let allocating = fair.attractionIDs == nil
+        if let existing = fair.attractionIDs {
+            guard existing.isValid, existing.rollerCoaster < nextID, existing.carousel < nextID,
+                  fair.editionStatistics.allSatisfy({ edition in
+                      edition.foodStallSales.allSatisfy {
+                          $0.id != existing.rollerCoaster && $0.id != existing.carousel
+                      }
+                  }) else { return .failure(.invalidAttractionState) }
+            ids = existing
+        } else {
+            guard nextID <= ID.max - 2 else { return .failure(.idExhausted) }
+            ids = FairAttractionIDs(rollerCoaster: nextID, carousel: nextID + 1)
+        }
+        switch fair.recordRideStart(attractionID: ids.id(for: attraction), day: world.day, minute: world.minute) {
+        case .failure(.fairClosed): return .failure(.fairClosed)
+        case .failure(.missingEdition): return .failure(.missingEdition)
+        case .failure(.invalidID): return .failure(.invalidAttractionState)
+        case .failure(.countOverflow): return .failure(.countOverflow)
+        case .success:
+            fair.attractionIDs = ids
+            if allocating { world.nextID = nextID + 2 }
+            world.fairState = fair
+            return .success(())
+        }
+    }
+}
+
+extension FairState {
     /// Call only as part of committing a served portion, including free food.
     mutating func recordFoodPortion(stallID: ID, day: Int, minute: Int)
         -> Result<Void, FairStatisticsError> {

@@ -5,11 +5,17 @@ import GameCore
 enum SeasonalScenery {
     static func isDecoration(_ node: SCNNode) -> Bool {
         ["weatherFootprint", "weatherPuddle", "weatherSplash", "weatherSnowball",
-         "springWildflower", "autumnWindLeaf"].contains(node.name ?? "")
+         "springWildflower", "autumnWindLeaf", "skyBalloon", FairStationDecoration.nodeName].contains(node.name ?? "")
     }
 
     static func showsFeastDecorations(_ snapshot: WorldSnapshot) -> Bool {
         snapshot.feast?.decorationsAndMusicActive == true
+    }
+
+    /// Decorative sky balloons: only in clear/good weather.
+    /// Visual-only ambient detail; no simulation state or save data.
+    static func showsSkyBalloons(_ snapshot: WorldSnapshot) -> Bool {
+        snapshot.season.weather == .sunny || snapshot.season.weather == .heatwave
     }
 }
 
@@ -186,6 +192,7 @@ struct SceneBuilder {
         pondReeds(pondGroup, x: pondX, z: pondZ)
         if !snapshot.season.isPondFrozen {
             pondFish(pondGroup, x: pondX, z: pondZ)
+            pondDucks(pondGroup, x: pondX, z: pondZ)
             if snapshot.season.hasPondSwimmers {
                 for (index, point) in [(-0.75 as Float, 0.45 as Float), (0.55, -0.35), (0.95, 0.7)].enumerated() {
                     let ripple = SCNCylinder(radius: 0.22, height: 0.012)
@@ -235,6 +242,9 @@ struct SceneBuilder {
                 for x: Float in [-0.10, 0, 0.10] {
                     box(board, 0.035, 0.035, 0.025, x, 0, 0.05, Palette.color("#b04739"))
                 }
+                if snapshot.fair?.isFairWeek == true {
+                    stationNode.addChildNode(FairStationDecoration.make())
+                }
             }
         }
         if let railConnection, !railPlacements.isEmpty {
@@ -270,8 +280,22 @@ struct SceneBuilder {
             decorationOccupied.insert(adjacent)
         }
 
+        if let site = FairSiteScenery.site(in: snapshot) {
+            root.addChildNode(FairSiteScenery.make(snapshot: snapshot, site: site))
+            for dy in 0..<site.depth {
+                for dx in 0..<site.width {
+                    let (x, ox) = site.origin.x.addingReportingOverflow(dx)
+                    let (y, oy) = site.origin.y.addingReportingOverflow(dy)
+                    if !ox && !oy { decorationOccupied.insert(GridPoint(x: x, y: y)) }
+                }
+            }
+        }
         busStation(root, occupied: &decorationOccupied)
         feastDecorations(root, occupied: &decorationOccupied)
+        festivalFireworks(root)
+        skyBalloons(root)
+        bannerBalloon(root)
+        funnyFlyer(root)
         feastStalls(root, occupied: &decorationOccupied)
         busStops(root)
         houseGardens(root, occupied: &decorationOccupied)
@@ -464,6 +488,275 @@ struct SceneBuilder {
                 count += 1
                 break
             }
+        }
+    }
+
+    private func funnyFlyer(_ root: SCNNode) {
+        guard SeasonalScenery.showsSkyBalloons(snapshot) else { return } // sunny/good weather, visual-only
+        let cells = snapshot.roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position)
+        let xs = cells.map(\.x)
+        let ys = cells.map(\.y)
+        let minX = Float(xs.min() ?? 0)
+        let maxX = Float(xs.max() ?? 10)
+        let minY = Float(ys.min() ?? 0)
+        let maxY = Float(ys.max() ?? 8)
+        let centerX = (minX + maxX) / 2
+        let centerZ = (minY + maxY) / 2
+
+        let flyer = SCNNode()
+        flyer.name = "funnyFlyer"
+        flyer.position = SCNVector3(centerX, 5.5, centerZ)
+        root.addChildNode(flyer)
+
+        let body = SCNNode(geometry: SCNSphere(radius: 0.18))
+        body.scale = SCNVector3(1.2, 0.9, 1.4)
+        body.geometry?.firstMaterial?.diffuse.contents = Palette.color("#7fd7ff")
+        flyer.addChildNode(body)
+        let wingL = SCNNode(geometry: SCNBox(width: 0.45, height: 0.02, length: 0.18, chamferRadius: 0.01))
+        wingL.position = SCNVector3(-0.25, 0.05, 0)
+        wingL.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ffd36a")
+        flyer.addChildNode(wingL)
+        let wingR = SCNNode(geometry: SCNBox(width: 0.45, height: 0.02, length: 0.18, chamferRadius: 0.01))
+        wingR.position = SCNVector3(0.25, 0.05, 0)
+        wingR.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ffd36a")
+        flyer.addChildNode(wingR)
+        let beak = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.04, height: 0.1))
+        beak.position = SCNVector3(0, 0, 0.24)
+        beak.eulerAngles.x = .pi / 2
+        beak.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ff9b5e")
+        flyer.addChildNode(beak)
+
+        // Inspired by OpenSC2K moving/maxis_man.rs: roam around targets in a loop; visual-only.
+        let loop = SCNAction.repeatForever(.sequence([
+            .group([.moveBy(x: 2.5, y: 0.2, z: 1.5, duration: 3.0), .rotateTo(x: 0, y: 0.4, z: 0, duration: 0.4)]),
+            .group([.moveBy(x: -1.0, y: -0.1, z: 2.0, duration: 3.0), .rotateTo(x: 0, y: 2.2, z: 0, duration: 0.4)]),
+            .group([.moveBy(x: -2.5, y: 0.1, z: -1.0, duration: 3.0), .rotateTo(x: 0, y: 3.8, z: 0, duration: 0.4)]),
+            .group([.moveBy(x: 1.0, y: -0.2, z: -2.5, duration: 3.0), .rotateTo(x: 0, y: 5.4, z: 0, duration: 0.4)])
+        ]))
+        flyer.runAction(loop, forKey: "funnyFlyerRoam")
+        let flap = SCNAction.sequence([
+            .rotateBy(x: 0, y: 0, z: 0.25, duration: 0.18),
+            .rotateBy(x: 0, y: 0, z: -0.5, duration: 0.36),
+            .rotateBy(x: 0, y: 0, z: 0.25, duration: 0.18)
+        ])
+        wingL.runAction(.repeatForever(flap), forKey: "flap")
+        let flapR = SCNAction.sequence([
+            .rotateBy(x: 0, y: 0, z: -0.25, duration: 0.18),
+            .rotateBy(x: 0, y: 0, z: 0.5, duration: 0.36),
+            .rotateBy(x: 0, y: 0, z: -0.25, duration: 0.18)
+        ])
+        wingR.runAction(.repeatForever(flapR), forKey: "flap")
+    }
+
+    private func bannerBalloon(_ root: SCNNode) {
+        let feastActive = SeasonalScenery.showsFeastDecorations(snapshot)
+        let fairOpen = snapshot.fair?.isOpen == true
+        guard feastActive || fairOpen else { return }
+
+        let cells = snapshot.roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position)
+        let xs = cells.map(\.x)
+        let ys = cells.map(\.y)
+        let minX = Float(xs.min() ?? 0)
+        let maxX = Float(xs.max() ?? 10)
+        let minY = Float(ys.min() ?? 0)
+        let maxY = Float(ys.max() ?? 8)
+        let centerZ = (minY + maxY) / 2
+
+        let node = SCNNode()
+        node.name = "skyBalloon"
+        node.position = SCNVector3(minX - 2, 6.2, centerZ)
+        root.addChildNode(node)
+
+        let body = SCNNode()
+        body.name = "skyBalloon"
+        node.addChildNode(body)
+
+        let balloon = SCNNode(geometry: SCNSphere(radius: 0.34))
+        balloon.name = "skyBalloon"
+        balloon.scale = SCNVector3(1.0, 1.15, 1.0)
+        balloon.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ff7ab6")
+        balloon.geometry?.firstMaterial?.emission.contents = Palette.color("#ff7ab6").withAlphaComponent(0.08)
+        body.addChildNode(balloon)
+
+        let basket = SCNNode(geometry: SCNBox(width: 0.12, height: 0.09, length: 0.12, chamferRadius: 0.01))
+        basket.name = "skyBalloon"
+        basket.position = SCNVector3(0, -0.45, 0)
+        basket.geometry?.firstMaterial?.diffuse.contents = Palette.color("#9a6a45")
+        body.addChildNode(basket)
+
+        let banner = SCNNode(geometry: SCNBox(width: 1.2, height: 0.35, length: 0.02, chamferRadius: 0.01))
+        banner.name = "skyBalloon"
+        banner.position = SCNVector3(-1.1, -0.15, 0)
+        banner.geometry?.firstMaterial?.diffuse.contents = Palette.color("#fff4b8")
+        body.addChildNode(banner)
+
+        let bannerLine = SCNNode(geometry: SCNCylinder(radius: 0.008, height: 0.8))
+        bannerLine.name = "skyBalloon"
+        bannerLine.position = SCNVector3(-0.45, -0.2, 0)
+        bannerLine.eulerAngles.z = .pi / 2
+        bannerLine.geometry?.firstMaterial?.diffuse.contents = Palette.color("#d8ccb8")
+        body.addChildNode(bannerLine)
+
+        let distance = (maxX - minX) + 8
+        let fly = SCNAction.moveBy(x: CGFloat(distance), y: 0, z: 0.8, duration: 40)
+        let reset = SCNAction.moveBy(x: CGFloat(-distance), y: 0, z: -0.8, duration: 0)
+        node.runAction(.repeatForever(.sequence([fly, reset])), forKey: "bannerBalloonFly")
+        let bob = SCNAction.sequence([
+            .moveBy(x: 0, y: 0.12, z: 0, duration: 2.2),
+            .moveBy(x: 0, y: -0.12, z: 0, duration: 2.2)
+        ])
+        bob.timingMode = .easeInEaseOut
+        body.runAction(.repeatForever(bob), forKey: "bannerBalloonBob")
+    }
+
+    private func festivalFireworks(_ root: SCNNode) {
+        let feastActive = SeasonalScenery.showsFeastDecorations(snapshot)
+        let fairOpen = snapshot.fair?.isOpen == true
+        guard feastActive || fairOpen else { return }
+
+        let cells = snapshot.roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position)
+        let xs = cells.map(\.x)
+        let ys = cells.map(\.y)
+        let centerX = Float(((xs.min() ?? 0) + (xs.max() ?? 10))) / 2
+        let centerZ = Float(((ys.min() ?? 0) + (ys.max() ?? 8))) / 2
+
+        let fireworks = SCNNode()
+        fireworks.name = "festivalFireworks"
+        root.addChildNode(fireworks)
+
+        let colors = ["#ff5f6d", "#ffd166", "#7ae7ff", "#95f28f", "#ff9fe0", "#ffffff"]
+        let positions: [(Float, Float, Float)] = [
+            (centerX - 2.5, 4.8, centerZ - 1.5),
+            (centerX + 2.0, 5.4, centerZ + 1.0),
+            (centerX, 5.8, centerZ - 2.5),
+            (centerX + 1.2, 6.1, centerZ - 0.5)
+        ]
+
+        for (index, pos) in positions.enumerated() {
+            let color = Palette.color(colors[index % colors.count])
+            let burst = SCNNode()
+            burst.name = "festivalFireworks"
+            burst.position = SCNVector3(pos.0, pos.1, pos.2)
+            fireworks.addChildNode(burst)
+
+            let delay = TimeInterval(index) * 0.9
+            let wait = SCNAction.wait(duration: delay)
+            let cycle = SCNAction.run { [weak burst] _ in
+                guard let burst else { return }
+                Self.makeFireworkBurst(in: burst, color: color)
+            }
+            let pause = SCNAction.wait(duration: 2.8)
+            burst.runAction(.repeatForever(.sequence([wait, cycle, pause, .wait(duration: 1.2)])), forKey: "fireworkBurst")
+        }
+    }
+
+    private static func makeFireworkBurst(in node: SCNNode, color: NSColor) {
+        for direction in 0..<10 {
+            let angle = (Float(direction) / 10.0) * .pi * 2
+            let spark = SCNNode(geometry: SCNSphere(radius: 0.07))
+            spark.geometry?.firstMaterial?.diffuse.contents = color
+            spark.geometry?.firstMaterial?.emission.contents = color
+            spark.position = SCNVector3(0, 0, 0)
+            node.addChildNode(spark)
+
+            let distance: Float = 0.9
+            let dx = cos(angle) * distance
+            let dy = sin(angle) * distance * 0.7
+            let dz = sin(angle * 1.3) * 0.35
+            let expand = SCNAction.moveBy(x: CGFloat(dx), y: CGFloat(dy), z: CGFloat(dz), duration: 0.9)
+            expand.timingMode = .easeOut
+            let fade = SCNAction.fadeOut(duration: 0.8)
+            let group = SCNAction.group([expand, fade])
+            let cleanup = SCNAction.removeFromParentNode()
+            spark.runAction(.sequence([group, cleanup]))
+        }
+    }
+
+    private func skyBalloons(_ root: SCNNode) {
+        guard SeasonalScenery.showsSkyBalloons(snapshot) else { return }
+
+        let cells = snapshot.roads + snapshot.houses.map(\.position) + snapshot.buildings.map(\.position)
+        let xs = cells.map(\.x)
+        let ys = cells.map(\.y)
+        let minX = Float(xs.min() ?? 0)
+        let maxX = Float(xs.max() ?? 10)
+        let minY = Float(ys.min() ?? 0)
+        let maxY = Float(ys.max() ?? 8)
+        let spanX = max(8, maxX - minX + 4)
+        let spanY = max(6, maxY - minY + 4)
+
+        // Deterministic visual placement from snapshot time and castle position.
+        // Movement pattern inspired by OpenSC2K moving-things motion (directional drift).
+        let progress = snapshot.dayProgress.isFinite ? min(1, max(0, snapshot.dayProgress)) : 0
+        let minute = min(1439, Int(progress * 1440))
+        let period = WorldCalendar.periodIndex(day: snapshot.day, minute: minute)
+        let colors = ["#ff6f91", "#6fd3ff", "#ffe066", "#8ee38a", "#ffb45e", "#c89cff"]
+        let count = 3
+
+        let container = SCNNode()
+        container.name = "skyBalloons"
+        root.addChildNode(container)
+
+        for index in 0..<count {
+            let seed = ((snapshot.castle.position.x &* 31 &+ snapshot.castle.position.y &* 17
+                         &+ snapshot.day &* 31 &+ index &* 17 &+ period &* 13) & Int.max) % 1_000_000
+            let lane = Float((seed % 100)) / 100.0
+            let laneY = Float(((seed / 100) % 100)) / 100.0
+            let startX = minX - spanX * 0.35 + lane * spanX * 1.7
+            let startZ = minY - spanY * 0.20 + laneY * spanY * 1.4
+            let height: Float = 4.8 + Float(index) * 0.55 + Float((seed / 7) % 5) * 0.08
+            let color = colors[(abs(seed) + index) % colors.count]
+
+            let balloon = SCNNode()
+            balloon.name = "skyBalloon"
+            balloon.position = SCNVector3(startX, height, startZ)
+            container.addChildNode(balloon)
+
+            let body = SCNNode()
+            body.name = "skyBalloon"
+            balloon.addChildNode(body)
+
+            let envelope = SCNNode(geometry: SCNSphere(radius: 0.42))
+            envelope.name = "skyBalloon"
+            envelope.position = SCNVector3(0, 0.42, 0)
+            envelope.scale = SCNVector3(1.0, 1.18, 1.0)
+            envelope.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
+            envelope.geometry?.firstMaterial?.emission.contents = Palette.color(color).withAlphaComponent(0.08)
+            body.addChildNode(envelope)
+
+            let knot = SCNNode(geometry: SCNCone(topRadius: 0.04, bottomRadius: 0.11, height: 0.14))
+            knot.name = "skyBalloon"
+            knot.position = SCNVector3(0, -0.02, 0)
+            knot.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e8d9c2")
+            body.addChildNode(knot)
+
+            let basket = SCNNode(geometry: SCNBox(width: 0.16, height: 0.12, length: 0.16, chamferRadius: 0.015))
+            basket.name = "skyBalloon"
+            basket.position = SCNVector3(0, -0.32, 0)
+            basket.geometry?.firstMaterial?.diffuse.contents = Palette.color("#9a6a45")
+            body.addChildNode(basket)
+
+            for (dx, dz): (Float, Float) in [(-0.055, -0.055), (0.055, -0.055), (-0.055, 0.055), (0.055, 0.055)] {
+                let rope = SCNNode(geometry: SCNCylinder(radius: 0.006, height: 0.28))
+                rope.name = "skyBalloon"
+                rope.position = SCNVector3(dx, -0.16, dz)
+                rope.geometry?.firstMaterial?.diffuse.contents = Palette.color("#d8ccb8")
+                body.addChildNode(rope)
+            }
+
+            // Slow drift across the village and gentle bobbing.
+            // Drift pattern inspired by OpenSC2K moving-things motion (directional step over the map).
+            let driftDistance = spanX * 0.55 + Float(index) * 0.8
+            let driftSeconds = TimeInterval(55 + index * 12)
+            let drift = SCNAction.moveBy(x: CGFloat(driftDistance), y: 0, z: CGFloat((index % 2 == 0 ? 0.35 : -0.25)), duration: driftSeconds)
+            let reset = SCNAction.moveBy(x: CGFloat(-driftDistance), y: 0, z: CGFloat((index % 2 == 0 ? -0.35 : 0.25)), duration: 0)
+            balloon.runAction(.repeatForever(.sequence([drift, reset])), forKey: "skyBalloonDrift")
+
+            let bobUp = SCNAction.moveBy(x: 0, y: 0.12, z: 0, duration: 2.4 + Double(index) * 0.25)
+            bobUp.timingMode = .easeInEaseOut
+            let bobDown = SCNAction.moveBy(x: 0, y: -0.12, z: 0, duration: 2.4 + Double(index) * 0.25)
+            bobDown.timingMode = .easeInEaseOut
+            body.runAction(.repeatForever(.sequence([bobUp, bobDown])), forKey: "skyBalloonBob")
         }
     }
 
@@ -1625,6 +1918,25 @@ struct SceneBuilder {
                 }
             }
         }
+
+        // Decorative mini train, inspired by OpenSC2K moving/train.rs (route follow/pause pattern), visual-only.
+        let train = SCNNode()
+        train.name = "decorativeTrain"
+        train.position = SCNVector3(trackStart, 0.13, Float(localStation.position.y) + laneOffsets[0])
+        track.addChildNode(train)
+        box(train, 0.62, 0.24, 0.24, 0, 0.12, 0, Palette.color("#4e7ea8"))
+        box(train, 0.28, 0.18, 0.2, -0.45, 0.09, 0, Palette.color("#c96a5a"))
+        box(train, 0.18, 0.14, 0.18, 0.42, 0.2, 0, Palette.color("#d8c8a6"))
+        let chimney = SCNNode(geometry: SCNCylinder(radius: 0.045, height: 0.16))
+        chimney.position = SCNVector3(0.2, 0.34, 0)
+        chimney.geometry?.firstMaterial?.diffuse.contents = Palette.color("#55524f")
+        train.addChildNode(chimney)
+        let travel = trackEnd - trackStart
+        let duration = max(6.0, TimeInterval(travel) * 0.8)
+        let go = SCNAction.moveBy(x: CGFloat(travel), y: 0, z: 0, duration: duration)
+        let wait = SCNAction.wait(duration: 1.5)
+        let back = SCNAction.moveBy(x: CGFloat(-travel), y: 0, z: 0, duration: duration)
+        train.runAction(.repeatForever(.sequence([go, wait, back, wait])), forKey: "decorativeTrainRide")
     }
 
     private func building(_ root: SCNNode, position: GridPoint, name: String, appearance: BuildingAppearance,
@@ -3058,6 +3370,49 @@ struct SceneBuilder {
 
         }
         VisualMovement.updateFish(in: pondFish, minute: VisualMovement.minute(snapshot))
+    }
+
+    private func pondDucks(_ root: SCNNode, x: Float, z: Float) {
+        let ducks = SCNNode()
+        ducks.name = "pondDucks"
+        ducks.position = SCNVector3(x, 0, z)
+        root.addChildNode(ducks)
+        for index in 0..<2 {
+            let orbit = SCNNode()
+            orbit.name = "duckOrbit"
+            orbit.eulerAngles.y = CGFloat(index) * .pi + 0.4
+            ducks.addChildNode(orbit)
+
+            let duck = SCNNode()
+            duck.name = "pondDuck"
+            duck.position = SCNVector3(1.05 + Float(index) * 0.25, -0.05, 0.15 * Float(index == 0 ? 1 : -1))
+            orbit.addChildNode(duck)
+
+            let body = SCNNode(geometry: SCNSphere(radius: 0.11))
+            body.scale = SCNVector3(1.1, 0.72, 1.35)
+            body.geometry?.firstMaterial?.diffuse.contents = Palette.color(index == 0 ? "#f2e36b" : "#f6f1df")
+            duck.addChildNode(body)
+
+            let head = SCNNode(geometry: SCNSphere(radius: 0.065))
+            head.position = SCNVector3(0, 0.1, 0.1)
+            head.geometry?.firstMaterial?.diffuse.contents = Palette.color(index == 0 ? "#f2d84a" : "#f6f1df")
+            duck.addChildNode(head)
+
+            let beak = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.035, height: 0.08))
+            beak.position = SCNVector3(0, 0.09, 0.18)
+            beak.eulerAngles.x = .pi / 2
+            beak.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e39a3a")
+            duck.addChildNode(beak)
+
+            let swim = SCNAction.rotateBy(x: 0, y: CGFloat(index == 0 ? -1 : 1) * .pi * 2, z: 0, duration: 18 + Double(index) * 4)
+            orbit.runAction(.repeatForever(swim), forKey: "pondDuckSwim")
+            let bob = SCNAction.sequence([
+                .moveBy(x: 0, y: 0.015, z: 0, duration: 1.2),
+                .moveBy(x: 0, y: -0.015, z: 0, duration: 1.2)
+            ])
+            bob.timingMode = .easeInEaseOut
+            duck.runAction(.repeatForever(bob), forKey: "pondDuckBob")
+        }
     }
 
     private func frozenPondSkatingMarks(_ root: SCNNode, x: Float, z: Float) {

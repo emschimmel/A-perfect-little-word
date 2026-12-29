@@ -2,10 +2,34 @@ import AppKit
 import GameCore
 import SceneKit
 
-/// A closed display on an engine-reserved plot, not an entrance or a ride.
+/// Presentation on an engine-reserved plot. Rides remain inaccessible scenery.
 enum FairSiteScenery {
     static let nodeName = "fairSite"
     static let barrierName = "fairSiteWalkBarrier"
+    static let gateName = "fairSiteGate"
+    static let obstacleName = "fairSiteObstacle"
+
+    struct Entrance {
+        let x: CGFloat
+        let edgeZ: CGFloat
+        var outside: SCNVector3 { SCNVector3(x, 0.32, edgeZ - 0.8) }
+        var inside: SCNVector3 { SCNVector3(x, 0.32, edgeZ + 0.5) }
+    }
+
+    /// A narrow gap in the north fence, in the clear strip between the rides.
+    static func entrance(_ site: FairSiteView) -> Entrance? {
+        let left = CGFloat(site.coasterCenter.x) + CGFloat(FairRideNodeBuilder.coasterBounds.maxX)
+        let right = CGFloat(site.carouselCenter.x) - CGFloat(FairRideNodeBuilder.carouselRadius)
+        let edgeZ = CGFloat(site.origin.y) - 0.5
+        let x = (left + right) / 2
+        guard right - left >= 0.7,
+              x - 0.45 > CGFloat(site.origin.x) - 0.5,
+              x + 0.45 < CGFloat(site.origin.x) - 0.5 + CGFloat(site.width),
+              CGFloat(site.coasterCenter.y) + CGFloat(FairRideNodeBuilder.coasterBounds.minZ) > edgeZ + 0.5,
+              CGFloat(site.carouselCenter.y) - CGFloat(FairRideNodeBuilder.carouselRadius) > edgeZ + 0.5
+        else { return nil }
+        return Entrance(x: x, edgeZ: edgeZ)
+    }
 
     static func site(in snapshot: WorldSnapshot) -> FairSiteView? {
         guard snapshot.schemaVersion >= 85, snapshot.fair?.isFairWeek == true,
@@ -65,15 +89,37 @@ enum FairSiteScenery {
         let width = CGFloat(site.width), depth = CGFloat(site.depth)
         // The existing ground remains intact; this thin overlay is only scenery.
         box("fairSiteSurface", width, 0.025, depth, 0, 0.004, 0, "#cbb992")
-        for z in [-depth / 2 + 0.06, depth / 2 - 0.06] {
-            box("fairSiteFence", width, 1.15, 0.12, 0, 0.575, z, "#8d6044")
+        if let entrance = entrance(site) {
+            let gateX = entrance.x - CGFloat(centerX)
+            let leftWidth = gateX - 0.45 + width / 2
+            let rightWidth = width / 2 - gateX - 0.45
+            box("fairSiteFence", leftWidth, 1.15, 0.12,
+                -width / 2 + leftWidth / 2, 0.575, -depth / 2 + 0.06, "#8d6044")
+            box("fairSiteFence", rightWidth, 1.15, 0.12,
+                gateX + 0.45 + rightWidth / 2, 0.575, -depth / 2 + 0.06, "#8d6044")
+            box(gateName, 0.9, 0.95, 0.12, gateX, 0.475, -depth / 2 + 0.06, "#c05e48")
+        } else {
+            box("fairSiteFence", width, 1.15, 0.12, 0, 0.575, -depth / 2 + 0.06, "#8d6044")
         }
+        box("fairSiteFence", width, 1.15, 0.12, 0, 0.575, depth / 2 - 0.06, "#8d6044")
         for x in [-width / 2 + 0.06, width / 2 - 0.06] {
             box("fairSiteFence", 0.12, 1.15, depth, x, 0.575, 0, "#8d6044")
         }
         // The full footprint blocks ground movement and jumping; no gap implies access.
         let barrier = box(barrierName, width, 3, depth, 0, 1.5, 0, "#ffffff")
         barrier.opacity = 0
+
+        let bounds = FairRideNodeBuilder.coasterBounds
+        let coasterBarrier = box(obstacleName, CGFloat(bounds.maxX - bounds.minX), 3,
+                                 CGFloat(bounds.maxZ - bounds.minZ),
+                                 CGFloat(site.coasterCenter.x) - CGFloat(centerX) + CGFloat(bounds.minX + bounds.maxX) / 2,
+                                 1.5, CGFloat(site.coasterCenter.y) - CGFloat(centerZ), "#ffffff")
+        coasterBarrier.opacity = 0
+        let carouselBarrier = box(obstacleName, CGFloat(FairRideNodeBuilder.carouselRadius * 2), 3,
+                                  CGFloat(FairRideNodeBuilder.carouselRadius * 2),
+                                  CGFloat(site.carouselCenter.x) - CGFloat(centerX), 1.5,
+                                  CGFloat(site.carouselCenter.y) - CGFloat(centerZ), "#ffffff")
+        carouselBarrier.opacity = 0
 
         let coaster = FairRideNodeBuilder.makeCoaster()
         coaster.position = SCNVector3(Double(site.coasterCenter.x) - centerX, 0,
@@ -91,6 +137,10 @@ enum FairSiteScenery {
                 if let stall = FairFoodStallScenery.make(snapshot: snapshot, appearance: appearance) {
                     stall.position = SCNVector3(Double(site.origin.x) + offset - centerX, 0, stallZ - centerZ)
                     root.addChildNode(stall)
+                    let obstacle = box(obstacleName, FairFoodStallScenery.width, 3,
+                                       FairFoodStallScenery.depth, stall.position.x, 1.5,
+                                       stall.position.z, "#ffffff")
+                    obstacle.opacity = 0
                 }
             }
         }

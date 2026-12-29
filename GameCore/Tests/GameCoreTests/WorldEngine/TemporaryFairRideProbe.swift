@@ -17,6 +17,12 @@ import Testing
         }
         #expect(try encoder.encode(engine.world) == before)
         #expect(engine.recordLocalFairVisitorAdmission() == .success(.charged))
+        var noEdition = engine.world
+        noEdition.fairState?.editionStatistics = []
+        let missing = GameEngine(projecting: noEdition)
+        #expect(throws: FairWalkRideStartError.missingEdition) {
+            try missing.recordLocalFairRideStart(.rollerCoaster).get()
+        }
         try engine.recordLocalFairRideStart(.rollerCoaster).get()
         try engine.recordLocalFairRideStart(.rollerCoaster).get()
         try engine.recordLocalFairRideStart(.carousel).get()
@@ -83,6 +89,33 @@ import Testing
         try nextEdition.recordLocalFairRideStart(.rollerCoaster).get()
         #expect(nextEdition.world.fairState?.attractionIDs?.rollerCoaster == ids.rollerCoaster)
         #expect(nextEdition.world.fairState?.totalAttractionVisits(id: ids.rollerCoaster) == 3)
+
+        let nextData = try encoder.encode(nextEdition.world)
+        var aggregateJSON = try #require(JSONSerialization.jsonObject(with: nextData) as? [String: Any])
+        var aggregateFair = try #require(aggregateJSON["fairState"] as? [String: Any])
+        var aggregateEditions = try #require(aggregateFair["editionStatistics"] as? [[String: Any]])
+        var firstCounts = try #require(aggregateEditions[0]["attractionVisits"] as? [[String: Any]])
+        firstCounts[0]["value"] = Int.max - 1
+        aggregateEditions[0]["attractionVisits"] = firstCounts
+        aggregateFair["editionStatistics"] = aggregateEditions
+        aggregateJSON["fairState"] = aggregateFair
+        let aggregateWorld = try JSONDecoder().decode(World.self,
+            from: JSONSerialization.data(withJSONObject: aggregateJSON))
+        let aggregateEngine = GameEngine(world: aggregateWorld)
+        #expect(throws: FairWalkRideStartError.countOverflow) {
+            try aggregateEngine.recordLocalFairRideStart(.rollerCoaster).get()
+        }
+
+        var legacyJSON = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        var legacyFair = try #require(legacyJSON["fairState"] as? [String: Any])
+        legacyFair.removeValue(forKey: "attractionIDs")
+        legacyJSON["fairState"] = legacyFair
+        let legacyWithCounts = try JSONDecoder().decode(World.self,
+            from: JSONSerialization.data(withJSONObject: legacyJSON))
+        let legacyEngine = GameEngine(world: legacyWithCounts)
+        try legacyEngine.recordLocalFairRideStart(.rollerCoaster).get()
+        #expect(legacyEngine.world.fairState?.totalAttractionVisits(id: ids.rollerCoaster) == 2)
+        #expect(legacyEngine.world.fairState?.attractionIDs?.rollerCoaster == initialID + 2)
 
         fair.removeValue(forKey: "attractionIDs")
         fair.removeValue(forKey: "sitePlan")

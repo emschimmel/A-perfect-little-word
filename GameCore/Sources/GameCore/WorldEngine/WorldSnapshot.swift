@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 84 (roles/shared/data-contract.md).
+// Engine <-> UI data contract, schemaVersion 85 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -704,7 +704,40 @@ public struct FeastDayView: Codable, Sendable {
 
 // MARK: - Snapshot
 
-/// Calendar and saved cash for the fair; attendance and transactions are not yet modeled.
+public enum FairSiteStatus: String, Codable, Sendable {
+    case outsideFairWeek, unavailable, obstructed, reserved
+}
+
+/// Grid cells occupied by a reserved site; centers are not entrances or ride access.
+public struct FairSiteView: Codable, Equatable, Sendable {
+    public let origin: GridPoint
+    public let width: Int
+    public let depth: Int
+    public let coasterCenter: GridPoint
+    public let carouselCenter: GridPoint
+
+    fileprivate var isValid: Bool {
+        guard width > 0, depth > 0 else { return false }
+        let (lastX, ox) = origin.x.addingReportingOverflow(width - 1)
+        let (lastY, oy) = origin.y.addingReportingOverflow(depth - 1)
+        guard !ox, !oy else { return false }
+        return [coasterCenter, carouselCenter].allSatisfy {
+            (origin.x...lastX).contains($0.x) && (origin.y...lastY).contains($0.y)
+        }
+    }
+}
+
+public struct FairSiteAvailabilityView: Codable, Equatable, Sendable {
+    public let status: FairSiteStatus
+    /// Only reserved sites have geometry; this does not establish access.
+    public let site: FairSiteView?
+
+    fileprivate var isValid: Bool {
+        status == .reserved ? (site?.isValid == true) : site == nil
+    }
+}
+
+/// Calendar, saved cash and site status; attendance and rides are not yet modeled.
 public struct FairView: Codable, Sendable {
     public var wallet: Int
     public var editionStartDays: [Int]
@@ -712,6 +745,8 @@ public struct FairView: Codable, Sendable {
     public var isOpen: Bool
     /// Nil for snapshots predating v83.
     public var souvenirPrices: FairSouvenirPrices? = nil
+    /// Nil for snapshots predating v85; unknown is not a usable site.
+    public var siteAvailability: FairSiteAvailabilityView? = nil
 }
 
 public struct WorldSnapshot: Codable, Sendable {
@@ -724,7 +759,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 84
+    public var schemaVersion: Int       // == 85
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -951,6 +986,16 @@ extension WorldSnapshot {
         if schemaVersion >= 83 && fair?.souvenirPrices == nil {
             throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                 debugDescription: "v83 fair requires souvenir prices")
+        }
+        if let fair, let availability = fair.siteAvailability {
+            guard availability.isValid,
+                  (availability.status == .outsideFairWeek) == !fair.isFairWeek else {
+                throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                    debugDescription: "Fair site status and geometry must be consistent.")
+            }
+        } else if schemaVersion >= 85 {
+            throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                debugDescription: "v85 fair requires site availability.")
         }
         if schemaVersion >= 70 && !container.contains(.newspaper) {
             throw DecodingError.keyNotFound(CodingKeys.newspaper,

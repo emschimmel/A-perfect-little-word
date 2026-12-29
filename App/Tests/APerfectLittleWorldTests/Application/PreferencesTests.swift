@@ -15,7 +15,7 @@ struct PreferencesTests {
             controller.dismissNotification(id: notification.id)
         }
         let initialEventCount = controller.events.count
-        let base = try #require(controller.snapshot.newEvents.first)
+        let base = try #require(MockWorldSnapshot.make().newEvents.first)
         var batch: [GameEventView] = []
         for id in 100...104 {
             var event = base; event.id = Int64(id); event.kind = id < 103 ? .birth : .marketTrade

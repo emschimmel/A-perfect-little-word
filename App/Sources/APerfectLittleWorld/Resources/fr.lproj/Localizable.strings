@@ -1,6 +1,16 @@
 "nav.fair" = "Fête foraine";
 "table.title.fair" = "Fête foraine";
-"fair.tab.pending" = "La fête foraine n'est pas encore jouable.";
+"fair.tab.pending" = "Les manèges et les stands de nourriture ne fonctionnent pas encore.";
+"fair.entry.title" = "Entrée de la fête";
+"fair.entry.prompt" = "L'entrée coûte %@ pièces par jour. Revenir le même jour est gratuit.";
+"fair.entry.action" = "Entrer";
+"fair.entry.paid" = "Entrée enregistrée. Le portail est ouvert.";
+"fair.entry.again" = "Entrée déjà payée aujourd'hui. Le portail est ouvert.";
+"fair.entry.closed" = "La fête foraine est actuellement fermée.";
+"fair.entry.unavailable" = "Un accès sûr n'est pas disponible pour le moment.";
+"fair.entry.saveFailed" = "Échec de la sauvegarde. L'accès et le paiement ne sont pas confirmés.";
+"fair.entry.exit" = "L'accès est terminé. Vous êtes hors de la fête foraine.";
+"fair.entry.exitFailed" = "Aucune sortie sûre trouvée. Le mode promenade va se fermer.";
 "fair.tab.wallet" = "Caisse de la fête";
 "fair.tab.prices" = "Prix des souvenirs (pièces)";
 "fair.tab.stats" = "Statistiques";
@@ -27,7 +37,7 @@
 "news.story.birth" = "Le journal est ravi de faire une place à un tout petit nouveau lecteur.";
 "news.adverts" = "Annonces";
 "news.feastAd" = "Fête du village au jour %@ ! Venez faire la fête.";
-"news.fairAd" = "Semaine de la fête foraine ! Elle n'est pas encore jouable.";
+"news.fairAd" = "Semaine de la fête foraine ! Les manèges et les stands de nourriture ne fonctionnent pas encore.";
 "news.restaurantAd" = "Restaurant %@ : venez à notre table !";
 "news.adsPending" = "Les dons n'ont lieu que dans certains cas de besoin urgent.";
 "news.adsEmpty" = "Aucune annonce alimentaire n'a été publiée.";

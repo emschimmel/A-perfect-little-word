@@ -162,6 +162,91 @@ struct LANRemoteVillagePlacement: Equatable, Sendable {
     let bounds: LANMapBounds
 }
 
+/// Registration evidence only; it is not permission to enter the tracks.
+struct LANRailCrossingRegistration: Equatable {
+    let epoch: UUID
+    let crossings: Set<String>
+}
+
+/// Queue status only. None of these states permits a train to move.
+struct LANRailTrainReservation: Equatable {
+    enum State: Equatable {
+        case requested
+        case waiting
+        case cancelling
+        case rejected
+    }
+
+    let id: UUID
+    let epoch: UUID
+    var state: State
+}
+
+/// A recent presentation report, not a reservation or proof of clearance.
+struct LANRailHostObservation: Equatable {
+    enum Position: Equatable {
+        case unknown
+        case train(x: Double, z: Double)
+        case outdoorVisitor(x: Double, z: Double)
+    }
+
+    let participantID: String
+    let position: Position
+    let receivedAt: TimeInterval?
+
+    static func resolve(village: LANSessionVillage, sample: RailHostSample?, sessionID: UUID,
+                        topology: LANRailConnection, placements: [LANRemoteVillagePlacement],
+                        isCurrentConnection: Bool, now: TimeInterval,
+                        maximumAge: TimeInterval) -> LANRailHostObservation {
+        let unknown = LANRailHostObservation(participantID: village.participantID,
+                                             position: .unknown, receivedAt: nil)
+        guard village.isConnected, !village.isRecoveryOnly, isCurrentConnection,
+              maximumAge.isFinite, maximumAge > 0, now.isFinite,
+              let sample, sample.sessionID == sessionID, sample.topology == topology,
+              sample.receivedAt.isFinite, now >= sample.receivedAt,
+              now - sample.receivedAt <= maximumAge,
+              let presentation = sample.presentation, presentation.isValid,
+              presentation.interior == nil,
+              let x = presentation.x, let z = presentation.z else { return unknown }
+        let frameID: String
+        let isTrain: Bool
+        switch presentation.phase {
+        case .home:
+            frameID = village.participantID
+            isTrain = false
+        case .visitingPeer:
+            guard let destination = presentation.villageID else { return unknown }
+            frameID = destination
+            isTrain = false
+        case .travellingToPeer, .returningHome:
+            frameID = village.participantID
+            isTrain = true
+        }
+        guard let frameVillage = topology.villages.first(where: {
+            $0.participantID == frameID && $0.isConnected
+        }), let layout = frameVillage.layout,
+              let placement = placements.first(where: { $0.participantID == frameID }) else {
+            return unknown
+        }
+        let hostX = x + Double(placement.station.x) - Double(layout.station.x)
+        let hostZ = z + Double(placement.station.y) - Double(layout.station.y)
+        guard hostX.isFinite, hostZ.isFinite else { return unknown }
+        return LANRailHostObservation(
+            participantID: village.participantID,
+            position: isTrain ? .train(x: hostX, z: hostZ) : .outdoorVisitor(x: hostX, z: hostZ),
+            receivedAt: sample.receivedAt
+        )
+    }
+}
+
+struct RailHostSample {
+    let sessionID: UUID
+    let connectionID: UUID?
+    let topology: LANRailConnection
+    let receivedAt: TimeInterval
+    let presentation: LANTravellerPresentation?
+}
+
 struct LANDiscoveredVillage: Identifiable {
     let id: UUID
     let name: String
@@ -486,10 +571,6 @@ struct LANTravellerPresentation: Codable, Equatable, Sendable {
     var posture: Posture? = nil
     var interior: Interior? = nil
 
-    var isTrainTravel: Bool {
-        phase == .travellingToPeer || phase == .returningHome
-    }
-
     var isValid: Bool {
         let requiresPosition = phase == .visitingPeer || phase == .travellingToPeer || phase == .returningHome
         if let posture {
@@ -546,9 +627,13 @@ enum LANMultiplayerIssue {
 @MainActor
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
-        // Peers must also enforce the fail-closed train departure gate.
         static let protocolVersion = 40
-        static let snapshotSchemaVersion = 84
+        static let snapshotSchemaVersion = 85
+        static let railCrossingRegistrationVersion = 2
+        static let railTrainStopVersion = 1
+        static let railTrainStopHeartbeatNanoseconds: UInt64 = 1_000_000_000
+        static let railTrainStopTimeout: TimeInterval = 3
+        static let maximumRegisteredCrossings = 512
         static let discoveryAddress = "239.255.81.42"
         static let discoveryPort: UInt16 = 45_444
         static let announcementInterval: UInt64 = 1_500_000_000
@@ -573,6 +658,40 @@ final class LANMultiplayerService: ObservableObject {
         let layout: LANVillageLayout?
         let sessionSize: Int
         let isRecoveryOnly: Bool
+        let railCrossingRegistrationVersion: Int?
+        let railTrainStopVersion: Int?
+    }
+
+    private struct RailTrainStopMessage: Codable {
+        enum Action: String, Codable {
+            case stop
+            case check
+            case stopped
+        }
+
+        let action: Action
+        let epoch: UUID
+        let sessionID: UUID
+        let nonce: UUID
+        let report: RailTrainStoppedReport?
+    }
+
+    private struct RailCrossingMessage: Codable {
+        enum Action: String, Codable {
+            case challenge
+            case clear
+            case invalidate
+            case trainRequest
+            case trainCancel
+            case trainWaiting
+            case trainRejected
+            case trainCancelled
+        }
+
+        let action: Action
+        let epoch: UUID
+        var crossings: [String]? = nil
+        var claimID: UUID? = nil
     }
 
     private struct PeerMessage: Codable {
@@ -581,6 +700,8 @@ final class LANMultiplayerService: ObservableObject {
             case roster
             case snapshot
             case traveller
+            case railCrossingRegistration
+            case railTrainStop
             case hotelAction
             case hotelActionResponse
             case visitorTransfer
@@ -606,6 +727,8 @@ final class LANMultiplayerService: ObservableObject {
         var destinationParticipantID: String? = nil
         var snapshot: WorldSnapshot? = nil
         var traveller: LANTravellerPresentation? = nil
+        var railCrossingRegistration: RailCrossingMessage? = nil
+        var railTrainStop: RailTrainStopMessage? = nil
         var hotelAction: LANHotelActionRequest? = nil
         var hotelActionResponse: LANHotelActionResponse? = nil
         var visitorTransfer: LANVisitorTransferMessage? = nil
@@ -638,6 +761,10 @@ final class LANMultiplayerService: ObservableObject {
         var sessionSize = 0
         var requiresInitialClockAlignment = false
         var isRecoveryOnly = false
+        var supportsRailCrossingRegistration = false
+        var supportsRailTrainStop = false
+        var expectedHostSessionID: UUID?
+        var connectionReady = false
         var localRecoveryAtHandshake: Bool?
         var handshakeTimeout: Task<Void, Never>?
 
@@ -675,6 +802,11 @@ final class LANMultiplayerService: ObservableObject {
     @Published private(set) var sessionVillages: [LANSessionVillage] = []
     @Published private(set) var participantSnapshots: [String: WorldSnapshot] = [:]
     @Published private(set) var participantTravellers: [String: LANTravellerPresentation] = [:]
+    @Published private(set) var railCrossingRegistration: LANRailCrossingRegistration?
+    @Published private(set) var railTrainReservation: LANRailTrainReservation?
+    private var railTrainHoldLifecycle = RailTrainHoldLifecycle()
+    var railTrainMovementHeld: Bool { railTrainHoldLifecycle.isHeld }
+    private(set) var railTrainStopRound: RailTrainStopRound?
     @Published private(set) var hostClockObservation: LANHostClockObservation?
     @Published private(set) var isClockSynchronizing = false
     @Published private(set) var issue: LANMultiplayerIssue?
@@ -734,12 +866,398 @@ final class LANMultiplayerService: ObservableObject {
         return connection.placements() == nil
     }
 
-    /// No grant is possible until the host can register every crossing and
-    /// pedestrian, reserve the entire train route, and handle lost peers.
-    /// This does not yet send a reservation request.
-    func requestTrainCrossingReservation(for _: TrainRoutePlan,
-                                         connection _: LANRailConnection) -> Bool {
-        false
+    /// Host-frame observations of the existing presentation stream. Unknown,
+    /// stale or absent reports never mean that a track is clear. Even recent
+    /// reports do not cover all actors or authorize any movement.
+    func railHostObservations(maximumAge: TimeInterval) -> [LANRailHostObservation]? {
+        guard isHosting, maximumAge.isFinite, maximumAge > 0,
+              let localParticipantID, let connection = railConnection,
+              let placements = connection.placements() else { return nil }
+        let now = ProcessInfo.processInfo.systemUptime
+        return connection.villages.map { village in
+            let sample = railHostSamples[village.participantID]
+            let isCurrentConnection: Bool
+            if village.participantID == localParticipantID {
+                isCurrentConnection = sample != nil && sample?.connectionID == nil
+            } else if let peerID = sample?.connectionID, let peer = peers[peerID] {
+                isCurrentConnection = peer.role == .incomingClient && peer.connectionReady &&
+                    !peer.isRecoveryOnly && peer.participantID == village.participantID
+            } else {
+                isCurrentConnection = false
+            }
+            return LANRailHostObservation.resolve(village: village, sample: sample, sessionID: localSessionID,
+                                                  topology: connection, placements: placements,
+                                                  isCurrentConnection: isCurrentConnection, now: now,
+                                                  maximumAge: maximumAge)
+        }
+    }
+
+    private var railHostSamples: [String: RailHostSample] = [:]
+
+    private struct RailTrainStopContext {
+        let epoch: UUID
+        let sessionID: UUID
+        let topology: LANRailConnection
+        let hostPeerID: UUID?
+        var nonce: UUID? = nil
+    }
+
+    private var railTrainStopContext: RailTrainStopContext?
+    private var seenRailTrainStopEpochs: Set<UUID> = []
+    private var railTrainStopChecks: [UUID: (nonce: UUID, sentAt: TimeInterval)] = [:]
+    private var railTrainStopHeartbeat: Task<Void, Never>?
+
+    private func recordRailHostSample(participantID: String, connectionID: UUID?,
+                                      presentation: LANTravellerPresentation?) {
+        guard isHosting, let topology = railConnection, topology.placements() != nil else {
+            railHostSamples.removeValue(forKey: participantID)
+            return
+        }
+        // A changed pose invalidates queue-era clear reports; presentation
+        // samples can disprove clearance but can never establish it.
+        if railCrossingRegistration != nil,
+           railHostSamples[participantID]?.presentation != presentation {
+            invalidateRailCrossingRegistration(invalidateTrainStop: false)
+        }
+        railHostSamples[participantID] = RailHostSample(
+            sessionID: localSessionID, connectionID: connectionID, topology: topology,
+            receivedAt: ProcessInfo.processInfo.systemUptime, presentation: presentation
+        )
+    }
+
+    /// Local emergency hold only: no registration, peer coordination or
+    /// authorization. Once held, even recovery and disconnect relocation
+    /// must remain stopped. There is deliberately no resume operation until a
+    /// coordinated protocol can account for elapsed travel time and occupancy.
+    /// This does not make activating a physical crossing safe.
+    func holdRailTrainMovement() {
+        railTrainHoldLifecycle.hold()
+    }
+
+    /// Only enforces the local hold; executing the closure is not a host grant.
+    func performRailTrainMovementIfUnheld<T>(_ movement: () throws -> T) rethrows -> T? {
+        guard !railTrainMovementHeld else { return nil }
+        return try movement()
+    }
+
+    /// Explicit staging request only. A complete stop round does not make
+    /// a crossing safe, clear pedestrians, or permit train movement.
+    @discardableResult
+    func requestRailTrainStop() -> UUID? {
+        guard isHosting, hasPlayablePeers, !railTrainMovementHeld,
+              railTrainStopContext == nil, railTrainStopRound == nil,
+              let localParticipantID, localParticipantID == sessionParticipantID,
+              localGameGeneration == sessionGameGeneration,
+              let topology = railConnection, topology.placements() != nil,
+              topology.villages.allSatisfy({
+                  $0.isConnected && !$0.isRecoveryOnly && $0.layout != nil
+              }) else { return nil }
+        let clients = peers.values.filter { $0.role == .incomingClient }
+        guard !clients.isEmpty, clients.count + 1 == topology.villages.count,
+              clients.allSatisfy({
+                  $0.connectionReady && !$0.isRecoveryOnly && $0.supportsRailTrainStop &&
+                      $0.villageName != nil && $0.participantID != nil && $0.layout != nil
+              }) else { return nil }
+        var members = [localParticipantID: localSessionID]
+        for peer in clients {
+            guard let participantID = peer.participantID, members[participantID] == nil else { return nil }
+            members[participantID] = peer.id
+        }
+        guard Set(members.keys) == Set(topology.villages.map(\.participantID)) else { return nil }
+        let epoch = UUID()
+        guard let round = RailTrainStopRound(epoch: epoch, sessionID: localSessionID,
+                                              members: members) else { return nil }
+        let context = RailTrainStopContext(epoch: epoch, sessionID: localSessionID,
+                                           topology: topology, hostPeerID: nil)
+        holdRailTrainMovement()
+        railTrainStopRound = round
+        railTrainStopContext = context
+        seenRailTrainStopEpochs.insert(epoch)
+        for peer in clients {
+            sendRailTrainStopCheck(to: peer, context: context, action: .stop)
+        }
+        railTrainStopHeartbeat = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: Constants.railTrainStopHeartbeatNanoseconds) }
+                catch { return }
+                guard let self, self.maintainRailTrainStop() else { return }
+            }
+        }
+        return epoch
+    }
+
+    /// Train-only diagnostic; it is not permission to move or open a crossing.
+    func railTrainStopReportsCurrent(epoch: UUID) -> Bool {
+        guard let context = railTrainStopContext, context.epoch == epoch,
+              let round = railTrainStopRound, currentRailTrainStopClients(context, round) != nil else {
+            return false
+        }
+        return round.allStopped(now: ProcessInfo.processInfo.systemUptime,
+                                maximumAge: Constants.railTrainStopTimeout)
+    }
+
+    /// Called by the train flow only after it has observed and frozen the
+    /// actual local journey, or established that no local train exists.
+    func confirmLocalRailTrainStopped(_ report: RailTrainStoppedReport) {
+        guard railTrainMovementHeld, var context = railTrainStopContext,
+              localParticipantID == sessionParticipantID, localGameGeneration == sessionGameGeneration,
+              let participantID = localParticipantID, railConnection == context.topology,
+              validRailTrainStopReport(report, topology: context.topology) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if isHosting {
+            guard context.hostPeerID == nil, context.sessionID == localSessionID,
+                  var round = railTrainStopRound,
+                  round.confirm(epoch: context.epoch, sessionID: context.sessionID,
+                                participantID: participantID, connectionID: localSessionID,
+                                report: report, receivedAt: now) else {
+                invalidateRailTrainStop()
+                return
+            }
+            railTrainStopRound = round
+        } else {
+            guard let nonce = context.nonce, let peerID = context.hostPeerID, peerID == clientPeerID,
+                  let peer = peers[peerID], peer.connectionReady, !peer.isRecoveryOnly,
+                  peer.supportsRailTrainStop, peer.expectedHostSessionID == context.sessionID else { return }
+            let message = RailTrainStopMessage(action: .stopped, epoch: context.epoch,
+                                               sessionID: context.sessionID, nonce: nonce, report: report)
+            send(PeerMessage(kind: .railTrainStop, railTrainStop: message), to: peerID)
+            context.nonce = nil
+        }
+        railTrainStopContext = context
+    }
+
+    private func currentRailTrainStopClients(_ context: RailTrainStopContext,
+                                             _ round: RailTrainStopRound) -> [Peer]? {
+        guard isHosting, railTrainMovementHeld, context.hostPeerID == nil,
+              context.sessionID == localSessionID, round.sessionID == context.sessionID,
+              round.epoch == context.epoch, !round.isInvalidated,
+              localParticipantID == sessionParticipantID, localGameGeneration == sessionGameGeneration,
+              railConnection == context.topology, let localParticipantID else { return nil }
+        let clients = peers.values.filter { $0.role == .incomingClient }
+        guard clients.count + 1 == round.members.count,
+              round.members[localParticipantID] == localSessionID,
+              clients.allSatisfy({ peer in
+                  guard let id = peer.participantID else { return false }
+                  return peer.connectionReady && !peer.isRecoveryOnly && peer.supportsRailTrainStop &&
+                      round.members[id] == peer.id
+              }) else { return nil }
+        return clients
+    }
+
+    private func sendRailTrainStopCheck(to peer: Peer, context: RailTrainStopContext,
+                                        action: RailTrainStopMessage.Action) {
+        let nonce = UUID()
+        railTrainStopChecks[peer.id] = (nonce, ProcessInfo.processInfo.systemUptime)
+        let message = RailTrainStopMessage(action: action, epoch: context.epoch,
+                                           sessionID: context.sessionID, nonce: nonce, report: nil)
+        send(PeerMessage(kind: .railTrainStop, railTrainStop: message), to: peer.id)
+    }
+
+    private func maintainRailTrainStop() -> Bool {
+        guard let context = railTrainStopContext, let round = railTrainStopRound,
+              let clients = currentRailTrainStopClients(context, round) else {
+            invalidateRailTrainStop()
+            return false
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        for peer in clients {
+            if let check = railTrainStopChecks[peer.id] {
+                guard now >= check.sentAt, now - check.sentAt <= Constants.railTrainStopTimeout else {
+                    invalidateRailTrainStop()
+                    return false
+                }
+            } else {
+                sendRailTrainStopCheck(to: peer, context: context, action: .check)
+            }
+        }
+        return true
+    }
+
+    private func validRailTrainStopReport(_ report: RailTrainStoppedReport,
+                                          topology: LANRailConnection) -> Bool {
+        guard report.isValid(members: Set(topology.villages.map(\.participantID))) else { return false }
+        guard report.kind == .held else { return true }
+        guard let first = report.route.first, let last = report.route.last,
+              let placements = topology.placements() else { return false }
+        let stations = placements.map {
+            TrainRouteStation(participantID: $0.participantID, position: $0.station,
+                              isConnected: $0.isConnected)
+        }
+        guard case .success(let plan) = TrainRoute.plan(stations: stations, from: first, to: last) else {
+            return false
+        }
+        return plan.stations.map(\.participantID) == report.route
+    }
+
+    private func invalidateRailTrainStop() {
+        railTrainStopHeartbeat?.cancel()
+        railTrainStopHeartbeat = nil
+        railTrainStopChecks.removeAll()
+        railTrainStopContext = nil
+        railTrainStopRound?.invalidate()
+        // The local train hold is intentionally retained.
+    }
+
+    /// Registration is not a movement grant. The caller must supply the complete
+    /// topology; no crossing or train currently calls this method.
+    @discardableResult
+    func beginRailCrossingRegistration(crossings: Set<String>) -> Bool {
+        guard isHosting, hasPlayablePeers, railCrossingRegistration == nil,
+              let localParticipantID, localParticipantID == sessionParticipantID,
+              localGameGeneration == sessionGameGeneration,
+              railConnection?.placements() != nil,
+              hostSessionVillages().allSatisfy({
+                  $0.isConnected && !$0.isRecoveryOnly && $0.layout != nil
+              }),
+              !crossings.isEmpty, crossings.count <= Constants.maximumRegisteredCrossings else { return false }
+        let clients = peers.values.filter { $0.role == .incomingClient }
+        guard !clients.isEmpty, clients.allSatisfy({
+            $0.villageName != nil && $0.participantID != nil && !$0.isRecoveryOnly &&
+                $0.connectionReady && $0.supportsRailCrossingRegistration && $0.layout != nil
+        }) else { return false }
+        let members = Set(clients.compactMap(\.participantID) + [localParticipantID])
+        guard members.count == clients.count + 1 else { return false }
+        var interlock = RailCrossingInterlock()
+        do {
+            try interlock.setMembers(members)
+            try interlock.setCrossings(crossings)
+        } catch {
+            return false
+        }
+        railCrossingInterlock = interlock
+        railCrossingRegistration = LANRailCrossingRegistration(epoch: interlock.epoch, crossings: crossings)
+        let challenge = RailCrossingMessage(action: .challenge, epoch: interlock.epoch,
+                                            crossings: crossings.sorted())
+        for client in clients {
+            send(PeerMessage(kind: .railCrossingRegistration, railCrossingRegistration: challenge), to: client.id)
+        }
+        return railCrossingRegistration?.epoch == interlock.epoch
+    }
+
+    /// Call only after locally clearing all earlier claims and arranging
+    /// enforcement of this epoch at every entry point. This grants no entry.
+    @discardableResult
+    func confirmRailCrossingClear(epoch: UUID) -> Bool {
+        guard railCrossingRegistration?.epoch == epoch, let localParticipantID else { return false }
+        if isHosting {
+            guard var interlock = railCrossingInterlock else { return false }
+            do {
+                try interlock.confirmClear(participantID: localParticipantID, epoch: epoch)
+                railCrossingInterlock = interlock
+                return true
+            } catch {
+                return false
+            }
+        }
+        guard let id = clientPeerID, let peer = peers[id], peer.villageName != nil, peer.connectionReady,
+              peer.supportsRailCrossingRegistration else { return false }
+        let clear = RailCrossingMessage(action: .clear, epoch: epoch)
+        send(PeerMessage(kind: .railCrossingRegistration, railCrossingRegistration: clear), to: id)
+        return true
+    }
+
+    /// Diagnostic registration state only, not a safety or departure decision.
+    var railCrossingConfirmedMembers: Set<String> {
+        railCrossingInterlock?.confirmedMembers ?? []
+    }
+
+    /// This queues a request, never a permission to enter or move.
+    @discardableResult
+    func requestRailTrainReservation(epoch: UUID) -> UUID? {
+        guard railCrossingRegistration?.epoch == epoch, railTrainReservation == nil,
+              let localParticipantID, localParticipantID == sessionParticipantID,
+              localGameGeneration == sessionGameGeneration else { return nil }
+        let id = UUID()
+        if isHosting {
+            guard queueRailTrainReservation(id: id, participantID: localParticipantID, epoch: epoch) else {
+                return nil
+            }
+            railTrainReservation = LANRailTrainReservation(id: id, epoch: epoch, state: .waiting)
+        } else {
+            guard let peerID = clientPeerID, let peer = peers[peerID],
+                  peer.connectionReady, peer.villageName != nil,
+                  peer.supportsRailCrossingRegistration else { return nil }
+            railTrainReservation = LANRailTrainReservation(id: id, epoch: epoch, state: .requested)
+            let request = RailCrossingMessage(action: .trainRequest, epoch: epoch, claimID: id)
+            send(PeerMessage(kind: .railCrossingRegistration, railCrossingRegistration: request), to: peerID)
+        }
+        return railTrainReservation?.id == id && railCrossingRegistration?.epoch == epoch ? id : nil
+    }
+
+    @discardableResult
+    func cancelRailTrainReservation(id: UUID, epoch: UUID) -> Bool {
+        guard let reservation = railTrainReservation, reservation.id == id, reservation.epoch == epoch,
+              railCrossingRegistration?.epoch == epoch else { return false }
+        if reservation.state == .rejected {
+            railTrainReservation = nil
+            return true
+        }
+        if isHosting {
+            guard let localParticipantID,
+                  cancelQueuedRailTrainReservation(id: id, participantID: localParticipantID, epoch: epoch)
+            else { return false }
+            railTrainReservation = nil
+        } else {
+            guard reservation.state != .cancelling, let peerID = clientPeerID, let peer = peers[peerID],
+                  peer.connectionReady, peer.supportsRailCrossingRegistration else { return false }
+            railTrainReservation?.state = .cancelling
+            let cancel = RailCrossingMessage(action: .trainCancel, epoch: epoch, claimID: id)
+            send(PeerMessage(kind: .railCrossingRegistration, railCrossingRegistration: cancel), to: peerID)
+        }
+        return true
+    }
+
+    private func queueRailTrainReservation(id: UUID, participantID: String, epoch: UUID) -> Bool {
+        guard isHosting, railCrossingRegistration?.epoch == epoch,
+              var interlock = railCrossingInterlock, interlock.epoch == epoch else { return false }
+        if let existing = interlock.waiting.first(where: { $0.id == id }) {
+            return existing.participantID == participantID && existing.kind == .train &&
+                existing.crossings == interlock.crossings
+        }
+        let claim = RailCrossingInterlock.Claim(id: id, participantID: participantID,
+                                                kind: .train, crossings: interlock.crossings)
+        do {
+            guard try interlock.request(claim, epoch: epoch) == .waiting else {
+                invalidateRailCrossingRegistration()
+                return false
+            }
+            railCrossingInterlock = interlock
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func cancelQueuedRailTrainReservation(id: UUID, participantID: String, epoch: UUID) -> Bool {
+        guard isHosting, railCrossingRegistration?.epoch == epoch,
+              var interlock = railCrossingInterlock else { return false }
+        do {
+            try interlock.cancelWaiting(id: id, participantID: participantID, epoch: epoch)
+            railCrossingInterlock = interlock
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func invalidateRailCrossingRegistration(invalidateTrainStop: Bool = true) {
+        if invalidateTrainStop { invalidateRailTrainStop() }
+        railTrainHoldLifecycle.invalidateRecovery()
+        railHostSamples.removeAll()
+        guard let registration = railCrossingRegistration else { return }
+        railCrossingRegistration = nil
+        railCrossingInterlock = nil
+        railTrainReservation = nil
+        let invalidation = RailCrossingMessage(action: .invalidate, epoch: registration.epoch)
+        let message = PeerMessage(kind: .railCrossingRegistration, railCrossingRegistration: invalidation)
+        if isHosting {
+            for peer in peers.values where peer.role == .incomingClient &&
+                peer.villageName != nil && peer.supportsRailCrossingRegistration {
+                send(message, to: peer.id)
+            }
+        } else if let id = clientPeerID, peers[id]?.supportsRailCrossingRegistration == true {
+            send(message, to: id)
+        }
     }
 
     var remoteSnapshot: WorldSnapshot? {
@@ -779,6 +1297,7 @@ final class LANMultiplayerService: ObservableObject {
     private var lastPlacedVillages: [String: (layout: LANVillageLayout, stationX: Int)] = [:]
     private var clientPeerID: UUID?
     private var peers: [UUID: Peer] = [:]
+    private var railCrossingInterlock: RailCrossingInterlock?
     private var announcements: [UUID: (village: LANDiscoveredVillage, lastSeen: Date)] = [:]
     private var advertisementTask: Task<Void, Never>?
     private var expiryTask: Task<Void, Never>?
@@ -844,6 +1363,7 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     func stopHosting(preservingRetry: Bool = false) {
+        invalidateRailCrossingRegistration()
         for pending in Array(pendingHotelActions.values) {
             finishHotelAction(hotelActionFailure(pending.request, .deliveryUnknown), pending: pending)
         }
@@ -902,6 +1422,7 @@ final class LANMultiplayerService: ObservableObject {
         sessionGameGeneration = localGameGeneration
         let connection = NWConnection(to: village.endpoint, using: .tcp)
         let peer = Peer(id: UUID(), connection: connection, role: .outgoingHost)
+        peer.expectedHostSessionID = village.id
         clientPeerID = peer.id
         peers[peer.id] = peer
         configure(peer)
@@ -925,6 +1446,7 @@ final class LANMultiplayerService: ObservableObject {
 
     func updateLocalLayout(_ layout: LANVillageLayout?) {
         guard localLayout != layout else { return }
+        invalidateRailCrossingRegistration()
         localLayout = layout
         if isHosting {
             broadcastHostLayout()
@@ -937,6 +1459,7 @@ final class LANMultiplayerService: ObservableObject {
         let trimmedID = id?.trimmingCharacters(in: .whitespacesAndNewlines)
         let nextID = trimmedID?.isEmpty == false ? trimmedID : nil
         if nextID != localParticipantID || generation != localGameGeneration {
+            invalidateRailCrossingRegistration()
             localTraveller = nil
             localSnapshot = nil
             localSnapshotData = nil
@@ -960,6 +1483,9 @@ final class LANMultiplayerService: ObservableObject {
             return
         }
         guard data != localSnapshotData else { return }
+        if localSnapshot?.isGameOver != snapshot.isGameOver {
+            invalidateRailCrossingRegistration()
+        }
         localSnapshot = snapshot
         localSnapshotData = data
         if isHosting {
@@ -970,9 +1496,13 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     func updateLocalTraveller(_ traveller: LANTravellerPresentation?) {
-        guard traveller?.isValid != false, traveller?.isTrainTravel != true else {
+        guard traveller?.isValid != false else {
+            if let localParticipantID { railHostSamples.removeValue(forKey: localParticipantID) }
             issue = .connection
             return
+        }
+        if let localParticipantID {
+            recordRailHostSample(participantID: localParticipantID, connectionID: nil, presentation: traveller)
         }
         guard traveller != localTraveller else { return }
         localTraveller = traveller
@@ -1369,10 +1899,11 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     private func accept(_ connection: NWConnection) {
-        guard isHosting else {
+        guard isHosting, !railTrainMovementHeld else {
             connection.cancel()
             return
         }
+        invalidateRailCrossingRegistration()
         let peer = Peer(id: UUID(), connection: connection, role: .incomingClient)
         peers[peer.id] = peer
         configure(peer)
@@ -1390,10 +1921,15 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     private func handlePeerState(_ state: NWConnection.State, id: UUID) {
+        guard let peer = peers[id] else { return }
         switch state {
         case .ready:
+            peer.connectionReady = true
             sendHandshake(for: id)
             receiveNext(for: id)
+        case .waiting:
+            peer.connectionReady = false
+            invalidateRailCrossingRegistration()
         case .failed:
             let role = peers[id]?.role
             removePeer(id, issue: role == .outgoingHost ? .connection : nil)
@@ -1419,7 +1955,9 @@ final class LANMultiplayerService: ObservableObject {
         let handshake = Handshake(protocolVersion: Constants.protocolVersion, villageName: localName,
                                   participantID: localParticipantID,
                                   layout: localLayout, sessionSize: sessionSize,
-                                  isRecoveryOnly: localSnapshot.isGameOver)
+                                  isRecoveryOnly: localSnapshot.isGameOver,
+                                  railCrossingRegistrationVersion: Constants.railCrossingRegistrationVersion,
+                                  railTrainStopVersion: Constants.railTrainStopVersion)
         peer.localRecoveryAtHandshake = localSnapshot.isGameOver
         guard var data = try? JSONEncoder().encode(handshake) else {
             removePeer(id, issue: peer.role == .outgoingHost ? .connection : nil)
@@ -1769,6 +2307,9 @@ final class LANMultiplayerService: ObservableObject {
                 }
 
                 peer.isRecoveryOnly = handshake.isRecoveryOnly || localSnapshot.isGameOver
+                peer.supportsRailCrossingRegistration =
+                    handshake.railCrossingRegistrationVersion == Constants.railCrossingRegistrationVersion
+                peer.supportsRailTrainStop = handshake.railTrainStopVersion == Constants.railTrainStopVersion
                 if isHosting, peer.role == .incomingClient, !peer.isRecoveryOnly {
                     if isMultiplayerHotelSleepStarted, let round = hotelSleepRound {
                         abortHotelSleep(round: round, reason: .unavailable, notifyPeers: true)
@@ -1833,6 +2374,9 @@ final class LANMultiplayerService: ObservableObject {
                         removePeer(id, issue: peer.role == .outgoingHost ? .connection : nil)
                         return
                     }
+                    if peer.layout != message.layout {
+                        invalidateRailCrossingRegistration()
+                    }
                     peer.layout = message.layout
                     if let name = message.villageName, name != peer.villageName {
                         if let participantID = peer.participantID {
@@ -1876,6 +2420,9 @@ final class LANMultiplayerService: ObservableObject {
                         removePeer(id, issue: .connection)
                         return
                     }
+                    if sessionVillages != villages {
+                        invalidateRailCrossingRegistration()
+                    }
                     let connected = Set(villages.filter { $0.isConnected && !$0.isRecoveryOnly }.map(\.participantID))
                     let departed = sessionVillages.filter {
                         $0.isConnected && !$0.isRecoveryOnly && $0.participantID != sessionParticipantID &&
@@ -1909,6 +2456,10 @@ final class LANMultiplayerService: ObservableObject {
                         return
                     }
                     guard snapshot.villageName == sourceVillage.name else { continue }
+                    if let previous = participantSnapshots[sourceID],
+                       previous.isGameOver != snapshot.isGameOver {
+                        invalidateRailCrossingRegistration()
+                    }
                     let encoder = JSONEncoder()
                     encoder.outputFormatting = [.sortedKeys]
                     guard let encoded = try? encoder.encode(snapshot),
@@ -1937,12 +2488,16 @@ final class LANMultiplayerService: ObservableObject {
                               $0.participantID == sourceID && $0.isConnected
                           }),
                           peer.role != .incomingClient || sourceID == peer.participantID,
-                          message.traveller?.isValid != false,
-                          message.traveller?.isTrainTravel != true else {
+                          message.traveller?.isValid != false else {
                         removePeer(id, issue: peer.role == .outgoingHost ? .connection : nil)
                         return
                     }
                     participantTravellers[sourceID] = message.traveller
+                    if isHosting, peer.role == .incomingClient,
+                       peer.connectionReady, !peer.isRecoveryOnly {
+                        recordRailHostSample(participantID: sourceID, connectionID: peer.id,
+                                             presentation: message.traveller)
+                    }
                     if peer.role == .outgoingHost, sourceID == peer.participantID {
                         peer.traveller = message.traveller
                         connectedHostTraveller = message.traveller
@@ -1953,6 +2508,14 @@ final class LANMultiplayerService: ObservableObject {
                             recipient.villageName != nil && recipient.id != id {
                             sendTraveller(message.traveller, sourceParticipantID: sourceID, to: recipient.id)
                         }
+                    }
+                case .railCrossingRegistration:
+                    if let registration = message.railCrossingRegistration {
+                        handleRailCrossingRegistration(registration, from: peer)
+                    }
+                case .railTrainStop:
+                    if let stop = message.railTrainStop {
+                        handleRailTrainStop(stop, from: peer)
                     }
                 case .hotelAction:
                     guard let request = message.hotelAction, request.hasValidPlayerName,
@@ -2580,6 +3143,127 @@ final class LANMultiplayerService: ObservableObject {
         hotelSleepFailure = LANHotelSleepFailure(id: UUID(), reason: stopHotelSleepReason(reason))
     }
 
+    private func handleRailTrainStop(_ message: RailTrainStopMessage, from peer: Peer) {
+        guard peer.connectionReady, !peer.isRecoveryOnly, peer.supportsRailTrainStop,
+              localParticipantID == sessionParticipantID,
+              localGameGeneration == sessionGameGeneration else { return }
+        switch message.action {
+        case .stop:
+            guard !isHosting, peer.role == .outgoingHost, clientPeerID == peer.id,
+                  peer.expectedHostSessionID == message.sessionID, message.report == nil,
+                  !railTrainMovementHeld, railTrainStopContext == nil,
+                  !seenRailTrainStopEpochs.contains(message.epoch),
+                  let topology = railConnection, topology.placements() != nil,
+                  topology.villages.allSatisfy({
+                      $0.isConnected && !$0.isRecoveryOnly && $0.layout != nil
+                  }) else { return }
+            seenRailTrainStopEpochs.insert(message.epoch)
+            holdRailTrainMovement()
+            railTrainStopContext = RailTrainStopContext(epoch: message.epoch,
+                                                       sessionID: message.sessionID,
+                                                       topology: topology, hostPeerID: peer.id,
+                                                       nonce: message.nonce)
+        case .check:
+            guard !isHosting, peer.role == .outgoingHost, clientPeerID == peer.id,
+                  peer.expectedHostSessionID == message.sessionID, message.report == nil,
+                  railTrainMovementHeld, var context = railTrainStopContext,
+                  context.hostPeerID == peer.id, context.epoch == message.epoch,
+                  context.sessionID == message.sessionID, railConnection == context.topology,
+                  context.nonce == nil else { return }
+            context.nonce = message.nonce
+            railTrainStopContext = context
+        case .stopped:
+            guard isHosting, peer.role == .incomingClient,
+                  let context = railTrainStopContext, context.hostPeerID == nil,
+                  context.epoch == message.epoch, context.sessionID == message.sessionID,
+                  context.sessionID == localSessionID, railConnection == context.topology,
+                  let participantID = peer.participantID, let report = message.report,
+                  let check = railTrainStopChecks[peer.id], check.nonce == message.nonce,
+                  var round = railTrainStopRound else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now >= check.sentAt, now - check.sentAt <= Constants.railTrainStopTimeout else {
+                invalidateRailTrainStop()
+                return
+            }
+            guard validRailTrainStopReport(report, topology: context.topology),
+                  round.confirm(epoch: message.epoch, sessionID: message.sessionID,
+                                participantID: participantID, connectionID: peer.id,
+                                report: report, receivedAt: now) else {
+                invalidateRailTrainStop()
+                return
+            }
+            railTrainStopChecks.removeValue(forKey: peer.id)
+            railTrainStopRound = round
+        }
+    }
+
+    private func handleRailCrossingRegistration(_ message: RailCrossingMessage, from peer: Peer) {
+        guard peer.connectionReady, peer.supportsRailCrossingRegistration else { return }
+        switch message.action {
+        case .challenge:
+            guard peer.role == .outgoingHost, clientPeerID == peer.id,
+                  message.claimID == nil,
+                  railCrossingRegistration == nil,
+                  localParticipantID == sessionParticipantID,
+                  localGameGeneration == sessionGameGeneration,
+                  railConnection?.placements() != nil,
+                  let crossings = message.crossings, !crossings.isEmpty,
+                  crossings.count <= Constants.maximumRegisteredCrossings,
+                  Set(crossings).count == crossings.count else { return }
+            var validation = RailCrossingInterlock()
+            guard (try? validation.setCrossings(Set(crossings))) != nil else { return }
+            railCrossingRegistration = LANRailCrossingRegistration(epoch: message.epoch,
+                                                                    crossings: Set(crossings))
+        case .clear:
+            guard isHosting, peer.role == .incomingClient, message.crossings == nil, message.claimID == nil,
+                  let participantID = peer.participantID, var interlock = railCrossingInterlock,
+                  interlock.epoch == message.epoch else { return }
+            do {
+                try interlock.confirmClear(participantID: participantID, epoch: message.epoch)
+                railCrossingInterlock = interlock
+            } catch {
+                return
+            }
+        case .invalidate:
+            guard message.crossings == nil, message.claimID == nil,
+                  railCrossingRegistration?.epoch == message.epoch,
+                  (isHosting && peer.role == .incomingClient) ||
+                    (!isHosting && peer.role == .outgoingHost && clientPeerID == peer.id) else { return }
+            invalidateRailCrossingRegistration()
+        case .trainRequest, .trainCancel:
+            guard isHosting, peer.role == .incomingClient, message.crossings == nil,
+                  let participantID = peer.participantID, let claimID = message.claimID else { return }
+            let succeeded: Bool
+            let action: RailCrossingMessage.Action
+            if message.action == .trainRequest {
+                succeeded = queueRailTrainReservation(id: claimID, participantID: participantID, epoch: message.epoch)
+                action = succeeded ? .trainWaiting : .trainRejected
+            } else {
+                succeeded = cancelQueuedRailTrainReservation(id: claimID, participantID: participantID,
+                                                             epoch: message.epoch)
+                action = succeeded ? .trainCancelled : .trainRejected
+            }
+            let response = RailCrossingMessage(action: action, epoch: message.epoch, claimID: claimID)
+            send(PeerMessage(kind: .railCrossingRegistration, railCrossingRegistration: response), to: peer.id)
+        case .trainWaiting, .trainRejected, .trainCancelled:
+            guard !isHosting, peer.role == .outgoingHost, clientPeerID == peer.id,
+                  message.crossings == nil, let claimID = message.claimID,
+                  railCrossingRegistration?.epoch == message.epoch,
+                  let reservation = railTrainReservation,
+                  reservation.id == claimID, reservation.epoch == message.epoch else { return }
+            switch message.action {
+            case .trainWaiting:
+                if reservation.state == .requested { railTrainReservation?.state = .waiting }
+            case .trainRejected:
+                railTrainReservation?.state = .rejected
+            case .trainCancelled:
+                if reservation.state == .cancelling { railTrainReservation = nil }
+            default:
+                break
+            }
+        }
+    }
+
     private func send(_ message: PeerMessage, to id: UUID) {
         guard let peer = peers[id], peer.villageName != nil else { return }
         guard var data = try? JSONEncoder().encode(message),
@@ -2604,6 +3288,7 @@ final class LANMultiplayerService: ObservableObject {
             $0.role == .incomingClient && $0.villageName != nil && !$0.isRecoveryOnly
         }.count
         let villages = hostSessionVillages()
+        if sessionVillages != villages { railHostSamples.removeAll() }
         if preparedHotelSleepDestinations != nil,
            Set(villages.filter { $0.isConnected && !$0.isRecoveryOnly }.map(\.participantID)) != hotelSleepParticipants {
             cancelHotelSleepPreparation(notifyPeers: true)
@@ -2908,6 +3593,7 @@ final class LANMultiplayerService: ObservableObject {
 
     private func removePeer(_ id: UUID, issue: LANMultiplayerIssue? = nil) {
         guard let peer = peers.removeValue(forKey: id) else { return }
+        invalidateRailCrossingRegistration()
         if let sessionParticipantID, let sessionGameGeneration {
             let departed: [String]
             if peer.role == .outgoingHost {

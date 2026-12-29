@@ -76,7 +76,7 @@ struct QueenNavigationTests {
         let camera = try #require(view.pointOfView)
         #expect(abs(camera.position.x - 18.5) < 0.001)
         view.renderer(view, updateAtTime: 100)
-        view.renderer(view, updateAtTime: 100.5)
+        view.renderer(view, updateAtTime: 100.625)
         #expect(abs(camera.position.x - (18 + 2.0 / 3.0)) < 0.001)
         view.setQueenFollow(false, snapshot: snapshot)
         let stopped = camera.position.x

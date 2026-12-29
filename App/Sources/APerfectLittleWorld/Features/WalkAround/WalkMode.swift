@@ -409,7 +409,8 @@ struct WalkCollision {
     private static let maximumProjectionCells = 100_000
 
     init(root: SCNNode, bridgeOpen: Bool = false, visitorRadius: CGFloat = 0.09,
-         ignoredMeadowHorseID: ID? = nil, bridgeEscapeAllowed: Bool = false) {
+         ignoredMeadowHorseID: ID? = nil, bridgeEscapeAllowed: Bool = false,
+         fairSiteOpen: Bool = false) {
         self.bridgeOpen = bridgeOpen
         self.bridgeEscapeAllowed = bridgeEscapeAllowed
         self.radius = visitorRadius
@@ -565,6 +566,19 @@ struct WalkCollision {
                 visit(node)
                 if name == "cosmeticSled" {
                     blockers.insert("Animated sled movement is not represented over time")
+                }
+            } else if name == FairSiteScenery.nodeName {
+                if fairSiteOpen,
+                   node.childNode(withName: FairSiteScenery.gateName, recursively: false) != nil,
+                   node.childNodes.filter({ $0.name == FairSiteScenery.obstacleName }).count >= 2 {
+                    for child in node.childNodes
+                        where child.name == "fairSiteFence" || child.name == FairSiteScenery.obstacleName {
+                        addBounds(child)
+                    }
+                } else if let barrier = node.childNode(withName: FairSiteScenery.barrierName, recursively: false) {
+                    addBounds(barrier)
+                } else {
+                    blockers.insert("Fair site safety barrier missing")
                 }
             } else if name == "pondReeds" {
                 // Reeds were omitted by the legacy collision collector.

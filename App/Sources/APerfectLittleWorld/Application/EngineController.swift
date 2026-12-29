@@ -101,6 +101,7 @@ final class EngineController: ObservableObject {
     @Published private(set) var snapshot: WorldSnapshot
     @Published private(set) var failure: String?
     let configurationFailed: Bool
+    private(set) var fairAdmissionPrice: Int?
     private static let fairConfigurationFailure = "Invalid fair configuration"
     @Published private(set) var events: [GameEventView] = []
     @Published private(set) var notifications: [GameEventView] = []
@@ -214,7 +215,9 @@ final class EngineController: ObservableObject {
         self.saveRoot = saveRoot
         let bundledConfig = try? GameConfig.loadBundled()
         do {
-            try RulesConfigApplier.applyFair(fairCalendarLoader())
+            let fairConfig = try fairCalendarLoader()
+            try RulesConfigApplier.applyFair(fairConfig)
+            fairAdmissionPrice = fairConfig.admissionPrice
         } catch {
             Logger(subsystem: "local.aperfectlittleworld", category: "configuration")
                 .error("Fair configuration failed: \(String(reflecting: error), privacy: .public)")
@@ -348,6 +351,122 @@ final class EngineController: ObservableObject {
             snapshot = engine.snapshot
             publishState()
             return saveGame() ? .success : .saveFailed
+        }
+    }
+
+    enum FairAdmissionOutcome {
+        case charged, alreadyPaid, closed, unavailable, saveFailed
+    }
+
+    /// Validate again after ticking, then commit a staged world before admitting
+    /// the visitor. A failed transaction never mutates the live admission state.
+    func admitLocalFairVisitor(site: FairSiteView, day: Int, expectedGeneration: Int) -> FairAdmissionOutcome {
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
+              multiplayerClockSettings == nil, saveRoot != nil, activeGameID != nil,
+              store != nil, snapshot.visitorAction == nil else { return .unavailable }
+        tick()
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
+              multiplayerClockSettings == nil, let engine, let store,
+              snapshot.visitorAction == nil, snapshot.day == day,
+              snapshot.fair?.siteAvailability?.status == .reserved,
+              snapshot.fair?.siteAvailability?.site == site else { return .unavailable }
+        guard snapshot.fair?.isOpen == true else { return .closed }
+        // Flush pending events and backups before the separate admission transaction.
+        guard saveGame() else { return .saveFailed }
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let before = try encoder.encode(engine.world)
+            let staged = GameEngine(world: engine.world)
+            guard try encoder.encode(staged.world) == before else { return .unavailable }
+            let result: FairVisitorAdmissionResult
+            switch staged.recordLocalFairVisitorAdmission() {
+            case .success(let value): result = value
+            case .failure(.fairClosed): return .closed
+            case .failure: return .unavailable
+            }
+            let data = try encoder.encode(staged.world)
+            let metadata = try JSONDecoder().decode(WorldMetadata.self, from: data)
+            let stagedSnapshot = staged.snapshot
+            let saved = SavedGame(day: stagedSnapshot.day,
+                                  minuteOfDay: min(1439, Int((stagedSnapshot.dayProgress * 1440).rounded())),
+                                  rngSeed: metadata.seed, rngState: metadata.rng.state,
+                                  isPaused: paused, speed: speed, worldJSON: data,
+                                  pendingMinutes: pendingMinutes)
+            try store.save(saved, summary: summary(for: stagedSnapshot, name: metadata.villageName),
+                           visitorProfile: preferences.visitorProfile)
+
+            // Both calls are synchronous on the main actor. Preserve the live
+            // engine's transient caches; if an invariant changes, use the exact
+            // already-committed staged engine instead.
+            let liveResult = engine.recordLocalFairVisitorAdmission()
+            let liveData = try? encoder.encode(engine.world)
+            if liveResult != .success(result) || liveData != data {
+                self.engine = staged
+            }
+            snapshot = (self.engine ?? staged).snapshot
+            publishState()
+            preferences.visitorProfileSaveDidSucceed()
+            return result == .charged ? .charged : .alreadyPaid
+        } catch {
+            persistenceIssue = localizedError("storage.saveError", error)
+            return .saveFailed
+        }
+    }
+
+    enum FairRideStartOutcome {
+        case started, closed, unavailable, saveFailed
+    }
+
+    /// Persist the counted start before the scene is allowed to board a rider.
+    func startLocalFairRide(_ attraction: FairWalkAttraction, site: FairSiteView,
+                            day: Int, expectedGeneration: Int) -> FairRideStartOutcome {
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
+              multiplayerClockSettings == nil, saveRoot != nil, activeGameID != nil,
+              store != nil, snapshot.visitorAction == nil, !snapshot.isPaused else { return .unavailable }
+        tick()
+        guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
+              multiplayerClockSettings == nil, let engine, let store,
+              snapshot.visitorAction == nil, !snapshot.isPaused, snapshot.day == day,
+              snapshot.fair?.siteAvailability?.status == .reserved,
+              snapshot.fair?.siteAvailability?.site == site else { return .unavailable }
+        guard snapshot.fair?.isOpen == true else { return .closed }
+        guard saveGame() else { return .saveFailed }
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let before = try encoder.encode(engine.world)
+            let staged = GameEngine(world: engine.world)
+            guard try encoder.encode(staged.world) == before else { return .unavailable }
+            switch staged.recordLocalFairRideStart(attraction) {
+            case .success: break
+            case .failure(.fairClosed): return .closed
+            case .failure: return .unavailable
+            }
+            let data = try encoder.encode(staged.world)
+            let metadata = try JSONDecoder().decode(WorldMetadata.self, from: data)
+            let stagedSnapshot = staged.snapshot
+            let saved = SavedGame(day: stagedSnapshot.day,
+                                  minuteOfDay: min(1439, Int((stagedSnapshot.dayProgress * 1440).rounded())),
+                                  rngSeed: metadata.seed, rngState: metadata.rng.state,
+                                  isPaused: paused, speed: speed, worldJSON: data,
+                                  pendingMinutes: pendingMinutes)
+            try store.save(saved, summary: summary(for: stagedSnapshot, name: metadata.villageName),
+                           visitorProfile: preferences.visitorProfile)
+            let liveResult = engine.recordLocalFairRideStart(attraction)
+            let liveData = try? encoder.encode(engine.world)
+            if case .failure = liveResult {
+                self.engine = staged
+            } else if liveData != data {
+                self.engine = staged
+            }
+            snapshot = (self.engine ?? staged).snapshot
+            publishState()
+            preferences.visitorProfileSaveDidSucceed()
+            return .started
+        } catch {
+            persistenceIssue = localizedError("storage.saveError", error)
+            return .saveFailed
         }
     }
 
@@ -2898,7 +3017,7 @@ final class EngineController: ObservableObject {
             failure = nil; persistenceIssue = nil; creationIssue = nil; selectionIssue = nil; failedGameID = nil; recoveryAvailable = false
             events = []; knownEventIDs = []; storedEventIDs = []; validHistoryIDs = []; validHistory = [:]; eventCursor = nil
             hasMoreEvents = false; queuedNotifications = []; notifications = []
-            preferences.resetGameSettings(); gameGeneration += 1
+            preferences.resetGameSettings(resetVisitorProfile: false); gameGeneration += 1
             snapshot = nextEngine.snapshot
             ingest(snapshot.newEvents); publishState(); startClock(); refreshGames()
             return true

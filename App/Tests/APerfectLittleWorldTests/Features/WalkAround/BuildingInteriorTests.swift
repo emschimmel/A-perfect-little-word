@@ -74,7 +74,7 @@ struct BuildingInteriorTests {
             for floor in 0..<3 {
                 let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: floor, style: style).build()
                 #expect(scene.rootNode.childNodes.filter { $0.name?.hasPrefix("classroomSign:") == true }.count == 3)
-                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 3))
+                #expect((scene.rootNode.childNode(withName: "select:floor:\(floor + 1)", recursively: true) != nil) == (floor < 2))
                 #expect((scene.rootNode.childNode(withName: "doorPane", recursively: true) != nil) == (floor == 0))
                 #expect((scene.rootNode.childNode(withName: "bathBase", recursively: true) != nil) == (floor == 1))
             }
@@ -166,7 +166,7 @@ struct BuildingInteriorTests {
         #expect(selectedFloor == 1)
     }
 
-    @Test func nightLightsAndWindows() {
+    @Test func nightLightsAndWindows() throws {
         var snapshot = MockWorldSnapshot.make()
         snapshot.dayProgress = 0.5
         let day = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: 0, style: .lowPoly).build()
@@ -179,9 +179,9 @@ struct BuildingInteriorTests {
         #expect(dayColor != nightColor)
         let dayGarden = BuildingInteriorBuilder(snapshot: { var s = snapshot; s.dayProgress = 0.5; return s }(), id: 1, isSchool: false, floor: -1, style: .lowPoly).build()
         let nightGarden = BuildingInteriorBuilder(snapshot: snapshot, id: 1, isSchool: false, floor: -1, style: .lowPoly).build()
-        let dayWindow = dayGarden.rootNode.childNode(withName: "exteriorWindow", recursively: true)?.geometry?.firstMaterial
-        let nightWindow = nightGarden.rootNode.childNode(withName: "exteriorWindow", recursively: true)?.geometry?.firstMaterial
-        #expect((dayWindow?.diffuse.contents as? NSColor) != (nightWindow?.diffuse.contents as? NSColor))
+        let dayWindow = try #require(dayGarden.rootNode.childNode(withName: "exteriorWindow:0:0", recursively: true)?.geometry?.firstMaterial?.diffuse.contents as? NSColor)
+        let nightWindow = try #require(nightGarden.rootNode.childNode(withName: "exteriorWindow:0:0", recursively: true)?.geometry?.firstMaterial?.diffuse.contents as? NSColor)
+        #expect(dayWindow != nightWindow)
     }
 
     @Test func unknownRoomsRemainVisibleAndExtraBedsFollowCapacity() {
@@ -195,8 +195,13 @@ struct BuildingInteriorTests {
         #expect(ground.build().rootNode.childNode(withName: "occupant:\(snapshot.workers[0].id):idle", recursively: true) != nil)
         for capacity in 4...6 {
             snapshot.houses[0].capacity = capacity
-            let scene = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: false, floor: 2, style: .lowPoly).build()
-            #expect(scene.rootNode.childNodes.filter { $0.name == "singleBed" || $0.name == "cribMattress" }.count == capacity - 3)
+            let bedrooms = (1...2).reduce(0) { count, floor in
+                let scene = BuildingInteriorBuilder(snapshot: snapshot, id: id, isSchool: false, floor: floor, style: .lowPoly).build()
+                return count + scene.rootNode.childNodes.filter {
+                    $0.name == "doubleBed" || $0.name == "singleBed" || $0.name == "cribMattress"
+                }.count
+            }
+            #expect(bedrooms == capacity)
         }
     }
 }

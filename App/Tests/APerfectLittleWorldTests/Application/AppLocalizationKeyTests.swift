@@ -21,7 +21,8 @@ struct AppLocalizationKeyTests {
             let entries = try #require(propertyList as? [String: String])
             let keys = Set(entries.keys)
 
-            #expect(keys.allSatisfy { AppLocalization.resourceKey(for: $0) == $0 })
+            let nonCanonicalKeys = keys.filter { AppLocalization.resourceKey(for: $0) != $0 }
+            #expect(nonCanonicalKeys.isEmpty)
             #expect(keys.allSatisfy { $0.count <= 25 })
             #expect(keys.allSatisfy {
                 $0.range(of: "^(?:[a-z0-9_]+|[a-z][a-zA-Z0-9]*(?:\\.[a-z][a-zA-Z0-9]*)+)$",

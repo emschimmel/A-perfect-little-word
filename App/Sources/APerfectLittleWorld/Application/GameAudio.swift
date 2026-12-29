@@ -75,6 +75,36 @@ final class GameAudio {
         }
     }
 
+    /// Autonomous ambient cues (no assets/setup). Inspired by OpenSC2K moving/ambient.rs
+    /// condition+chance pattern, but purely presentational.
+    func updateAmbient(snapshot: WorldSnapshot, isVisible: Bool) {
+        guard isEnabled, isVisible, !snapshot.isPaused else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastAmbientPlayed >= 18 else { return }
+
+        if snapshot.feast?.decorationsAndMusicActive == true {
+            playAmbientSystemSound("Glass", volume: 0.12, now: now)
+            return
+        }
+        if snapshot.fair?.isOpen == true {
+            playAmbientSystemSound("Pop", volume: 0.10, now: now)
+            return
+        }
+        if snapshot.season.weather == .sunny || snapshot.season.weather == .heatwave {
+            playAmbientSystemSound("Purr", volume: 0.08, now: now)
+        }
+    }
+
+    private var lastAmbientPlayed: TimeInterval = -.infinity
+
+    private func playAmbientSystemSound(_ name: String, volume: Float, now: TimeInterval) {
+        guard let sound = NSSound(named: NSSound.Name(name)) else { return }
+        sound.volume = volume
+        if sound.play() {
+            lastAmbientPlayed = now
+        }
+    }
+
     private func startFeastMusic() {
         guard isEnabled, feastMusic == nil else { return }
         guard let sound = NSSound(data: Self.feastMusicData) else {

@@ -178,7 +178,8 @@ extension GameEngine {
         }
     }
 
-    func busOccupiedCells() -> Set<GridPoint> {
+    /// Persistent or placed obstacles shared by bus placement and fair-site checks.
+    func busFixedOccupiedCells() -> Set<GridPoint> {
         var occupied = StarterLayout.waterCells
         occupied.formUnion([world.main.position] + world.houses.map(\.position) +
                            world.buildings.map(\.position) + world.gatherables.map(\.position))
@@ -190,6 +191,16 @@ extension GameEngine {
         if world.squareFootpaths != nil {
             occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
         }
+        if let hunt = world.scavengerHuntState {
+            occupied.formUnion(hunt.searchItems.compactMap { $0.buildingID == nil ? $0.position : nil })
+        }
+        if let project = world.firstMarketProject { occupied.insert(project.building.position) }
+        for project in world.allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
+        return occupied
+    }
+
+    func busOccupiedCells() -> Set<GridPoint> {
+        var occupied = busFixedOccupiedCells()
         occupied.formUnion(world.people.compactMap(\.position))
         for journey in world.people.compactMap(\.journey) { occupied.formUnion(journey.points) }
         occupied.formUnion(world.cats.map(\.position))
@@ -207,11 +218,6 @@ extension GameEngine {
         if let journey = world.queenVisitTrip?.returnJourney { occupied.formUnion(journey.points) }
         if let position = world.queenMarketTrip?.position { occupied.insert(position) }
         if let position = world.queenVisitTrip?.position { occupied.insert(position) }
-        if let hunt = world.scavengerHuntState {
-            occupied.formUnion(hunt.searchItems.compactMap { $0.buildingID == nil ? $0.position : nil })
-        }
-        if let project = world.firstMarketProject { occupied.insert(project.building.position) }
-        for project in world.allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
         return occupied
     }
 

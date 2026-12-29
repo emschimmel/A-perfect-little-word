@@ -77,10 +77,11 @@ extension World {
 }
 
 extension GameEngine {
-    /// Includes existing roads, entities, pending projects and actor journeys.
-    /// A margin protects the footprint of objects represented by a centre cell.
-    private func fairSiteObstacles() -> Set<GridPoint> {
-        var anchors = busOccupiedCells()
+    /// Selection also avoids actors and journeys. Once reserved, only actual
+    /// placed objects and infrastructure can obstruct the site (D-865/D-893).
+    /// The existing margin protects objects represented by a centre cell.
+    private func fairSiteObstacles(includeActors: Bool) -> Set<GridPoint> {
+        var anchors = includeActors ? busOccupiedCells() : busFixedOccupiedCells()
         anchors.formUnion(world.roads)
         if let service = world.busService { anchors.formUnion(service.stationFootprint) }
         var blocked = anchors
@@ -103,7 +104,7 @@ extension GameEngine {
         guard let plan = world.fairState?.sitePlan,
               plan.editionStartDay == edition, let site = world.fairSiteReservation,
               let cells = site.cells else { return .unavailable }
-        return cells.isDisjoint(with: fairSiteObstacles()) ? .reserved(site) : .obstructed
+        return cells.isDisjoint(with: fairSiteObstacles(includeActors: false)) ? .reserved(site) : .obstructed
     }
 
     /// Runs once per reached edition, after old-save world migrations.
@@ -122,7 +123,7 @@ extension GameEngine {
         let (castleClearY, castleOverflow) = world.main.position.y.addingReportingOverflow(16)
         guard !stationOverflow, !castleOverflow else { return nil }
         let startY = max(firstY, castleClearY)
-        let blocked = fairSiteObstacles()
+        let blocked = fairSiteObstacles(includeActors: true)
         // Finite deterministic search; no suitable plot is an explicit result.
         for south in 0...64 {
             let (y, oy) = startY.addingReportingOverflow(south)

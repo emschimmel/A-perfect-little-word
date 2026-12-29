@@ -19,7 +19,8 @@ struct RoadSquareDepthTests {
         snapshot.roads = try [
             square, point(square.x - 1, square.y), point(square.x + 1, square.y),
             point(square.x, square.y - 1), point(square.x, square.y + 1),
-            point(castle.x, castle.y + 1), point(castle.x, castle.y + 2)
+            point(castle.x, castle.y + 1), point(castle.x, castle.y + 2),
+            point(castle.x, castle.y + 3)
         ]
 
         for style in [VisualStyle.lowPoly, .realistic, .cartoon] {
@@ -48,11 +49,11 @@ struct RoadSquareDepthTests {
                 let moatTile = try #require(root.childNodes.first {
                     $0.name == "road" && $0.geometry == nil &&
                         abs($0.position.x - CGFloat(castle.x)) < 0.001 &&
-                        abs($0.position.z - CGFloat(castle.y + 1)) < 0.001
+                        abs($0.position.z - CGFloat(castle.y + 2)) < 0.001
                 })
                 let approach = try #require(roads.first {
                     abs($0.position.x - CGFloat(castle.x)) < 0.001 &&
-                        abs($0.position.z - CGFloat(castle.y + 2)) < 0.001
+                        abs($0.position.z - CGFloat(castle.y + 3)) < 0.001
                 })
                 let strip = try #require(moatTile.childNodes.first)
                 let stripBox = try #require(strip.geometry as? SCNBox)

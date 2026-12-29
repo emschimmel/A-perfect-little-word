@@ -17,6 +17,14 @@
   Successful remote receipts survive GameCore encoding; reject a reused ID
   with different player/day and an unprocessed request from an earlier day.
   Access, durable LAN save-before-reply and reconnect handling are not connected.
+- During the fair week inspect the station bunting and miniature carousel in
+  map, Walk and bus views; verify that they disappear outside the fair week and
+  refresh on a day change. This is station decoration, not a usable fair site.
+- For D-905, once crossing access and train reservations are connected, check
+  host registration, participant acknowledgements, multiple trains,
+  pedestrians already on the tracks, disconnect/reconnect and incompatible
+  peers. The current registration messages grant no entry or train departure
+  permission and do not yet protect a physical crossing.
 - For D-886–D-891, open the fair tab in each language, change the three
   souvenir prices independently including 0 and 1,000, reject values outside
   that range, then save and reload. Confirm the wallet remains unchanged and

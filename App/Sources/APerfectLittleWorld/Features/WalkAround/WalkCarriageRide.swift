@@ -356,6 +356,10 @@ final class WalkCarriageRideSceneView: SCNView {
         var hash = Hasher()
         hash.combine(style.rawValue)
         hash.combine(language.rawValue)
+        // The train also uses this key for outdoor village scenes even when
+        // the carriage itself happens to be parked in its courtyard.
+        FairSiteScenery.hash(snapshot, into: &hash)
+        hash.combine(snapshot.fair?.isFairWeek == true)
         if WalkCarriageRideState.isParked(snapshot.castle) {
             hash.combine(WalkSceneFingerprint.castle(snapshot: snapshot, place: "courtyard",
                                                     title: language.rawValue, style: style))

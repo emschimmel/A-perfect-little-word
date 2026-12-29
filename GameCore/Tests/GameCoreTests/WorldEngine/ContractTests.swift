@@ -5,8 +5,10 @@ import Testing
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
         let snapshot = MockWorldSnapshot.make()
-        #expect(snapshot.schemaVersion == 84)
+        #expect(snapshot.schemaVersion == 85)
         #expect(snapshot.busService?.secondBus != nil)
+        #expect(snapshot.fair?.siteAvailability?.status == .outsideFairWeek)
+        #expect(snapshot.fair?.siteAvailability?.site == nil)
     }
 
     @Test func workplaceSearchLocationAndEarlierHouseLocationRoundTrip() throws {
@@ -130,6 +132,58 @@ import Testing
         let snapshot = MockWorldSnapshot.make()
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: data)
+        #expect(decoded.fair?.siteAvailability == snapshot.fair?.siteAvailability)
+        var oldFairSnapshot = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var oldFair = try #require(oldFairSnapshot["fair"] as? [String: Any])
+        oldFair.removeValue(forKey: "siteAvailability")
+        oldFairSnapshot["fair"] = oldFair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self,
+                from: JSONSerialization.data(withJSONObject: oldFairSnapshot))
+        }
+        oldFairSnapshot["schemaVersion"] = 84
+        let legacyFair = try JSONDecoder().decode(WorldSnapshot.self,
+            from: JSONSerialization.data(withJSONObject: oldFairSnapshot))
+        #expect(legacyFair.fair?.siteAvailability == nil)
+
+        var reserved = snapshot
+        reserved.fair?.isFairWeek = true
+        let site = FairSite(origin: GridPoint(x: 0, y: 30))
+        reserved.fair?.siteAvailability = FairSiteAvailability.reserved(site).view
+        let reservedData = try JSONEncoder().encode(reserved)
+        let restoredReserved = try JSONDecoder().decode(WorldSnapshot.self, from: reservedData)
+        #expect(restoredReserved.fair?.siteAvailability == reserved.fair?.siteAvailability)
+        var invalid = try #require(JSONSerialization.jsonObject(with: reservedData) as? [String: Any])
+        var invalidFair = try #require(invalid["fair"] as? [String: Any])
+        var invalidAvailability = try #require(invalidFair["siteAvailability"] as? [String: Any])
+        invalidAvailability["status"] = "obstructed"
+        invalidFair["siteAvailability"] = invalidAvailability
+        invalid["fair"] = invalidFair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: invalid))
+        }
+        var fairWorld = World(seed: 42)
+        fairWorld.day = 3 * Balance.daysPerSeason + 1
+        let engine = GameEngine(world: fairWorld)
+        let projected = try #require(engine.snapshot.fair?.siteAvailability)
+        #expect(projected.status == .reserved)
+        let projectedSite = try #require(projected.site)
+        let savedWorld = try JSONEncoder().encode(engine.world)
+        let reloaded = GameEngine(world: try JSONDecoder().decode(World.self, from: savedWorld))
+        #expect(reloaded.snapshot.fair?.siteAvailability == projected)
+        var oldWorldJSON = try #require(JSONSerialization.jsonObject(with: savedWorld) as? [String: Any])
+        var oldFairState = try #require(oldWorldJSON["fairState"] as? [String: Any])
+        oldFairState.removeValue(forKey: "sitePlan")
+        oldWorldJSON["fairState"] = oldFairState
+        let oldWorld = try JSONDecoder().decode(World.self,
+            from: JSONSerialization.data(withJSONObject: oldWorldJSON))
+        #expect(GameEngine(world: oldWorld).snapshot.fair?.siteAvailability == projected)
+        engine.world.roads.append(projectedSite.origin)
+        #expect(engine.snapshot.fair?.siteAvailability?.status == .obstructed)
+        #expect(engine.snapshot.fair?.siteAvailability?.site == nil)
+        engine.world.fairState?.sitePlan = nil
+        #expect(engine.snapshot.fair?.siteAvailability?.status == .unavailable)
+        #expect(engine.snapshot.fair?.siteAvailability?.site == nil)
         #expect(decoded.workers == snapshot.workers)
         #expect(decoded.queen.mood == snapshot.queen.mood)
         #expect(decoded.houses[0].visitorHouseStock?.craftedAmounts ==
@@ -274,7 +328,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 84)
+        #expect(snapshot.schemaVersion == 85)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

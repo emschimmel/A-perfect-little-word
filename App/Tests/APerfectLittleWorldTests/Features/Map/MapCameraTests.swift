@@ -54,14 +54,14 @@ struct MapCameraTests {
         view.applyCamera(zoom: 9, rotation: .pi / 2, lowAngle: true, resetVersion: 0)
         view.follow(id: snapshot.workers[0].id, snapshot: snapshot)
         view.renderer(view, updateAtTime: 100)
-        view.renderer(view, updateAtTime: 100.5)
+        view.renderer(view, updateAtTime: 100.625)
         let camera = try #require(view.pointOfView)
         #expect(abs(camera.position.x - (25 + 2.0 / 3.0)) < 0.001)
         #expect(abs(camera.position.z + 18) < 0.001)
         snapshot.dayProgress += 1.0 / 1440
         view.update(snapshot: snapshot, style: .lowPoly)
         view.renderer(view, updateAtTime: 200)
-        view.renderer(view, updateAtTime: 200.5)
+        view.renderer(view, updateAtTime: 200.625)
         #expect(abs(try #require(view.pointOfView).position.x - (25 + 2.0 / 3.0)) < 0.001)
         view.follow(id: nil, snapshot: snapshot)
         let stopped = try #require(view.pointOfView).position

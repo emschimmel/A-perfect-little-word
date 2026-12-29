@@ -148,6 +148,8 @@ final class WalkWindowVillage {
         hash.combine(style.rawValue)
         hash.combine(language.rawValue)
         hash.combine(snapshot.season)
+        FairSiteScenery.hash(snapshot, into: &hash)
+        hash.combine(snapshot.fair?.isFairWeek == true)
         hash.combine(snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24)
         hash.combine(snapshot.roads)
         hash.combine(snapshot.squareCells)

@@ -1,6 +1,16 @@
 "nav.fair" = "Kirmes";
 "table.title.fair" = "Kirmes";
-"fair.tab.pending" = "Die Kirmes selbst ist noch nicht spielbar.";
+"fair.tab.pending" = "Fahrgeschäfte und Essensstände funktionieren noch nicht.";
+"fair.entry.title" = "Kirmeseingang";
+"fair.entry.prompt" = "Der Eintritt kostet %@ Münzen pro Tag. Erneuter Eintritt am selben Tag ist kostenlos.";
+"fair.entry.action" = "Eintreten";
+"fair.entry.paid" = "Eintritt gespeichert. Das Tor ist offen.";
+"fair.entry.again" = "Heute bereits bezahlt. Das Tor ist offen.";
+"fair.entry.closed" = "Die Kirmes ist derzeit geschlossen.";
+"fair.entry.unavailable" = "Ein sicherer Zugang ist derzeit nicht verfügbar.";
+"fair.entry.saveFailed" = "Speichern fehlgeschlagen. Du wurdest nicht eingelassen und die Zahlung wurde nicht bestätigt.";
+"fair.entry.exit" = "Der Zugang ist beendet. Du stehst außerhalb der Kirmes.";
+"fair.entry.exitFailed" = "Kein sicherer Ausgang gefunden. Der Gehmodus wird geschlossen.";
 "fair.tab.wallet" = "Kirmeskasse";
 "fair.tab.prices" = "Souvenirpreise (Münzen)";
 "fair.tab.stats" = "Statistik";
@@ -27,7 +37,7 @@
 "news.story.birth" = "Die Zeitung macht gern Platz für einen sehr kleinen neuen Leser.";
 "news.adverts" = "Anzeigen";
 "news.feastAd" = "Dorffest an Tag %@! Feiern Sie mit.";
-"news.fairAd" = "Kirmeswoche! Die Kirmes ist noch nicht spielbar.";
+"news.fairAd" = "Kirmeswoche! Fahrgeschäfte und Essensstände funktionieren noch nicht.";
 "news.restaurantAd" = "Restaurant %@: Kommen Sie vorbei!";
 "news.adsPending" = "Geschenke gibt es nur in begrenzten Fällen bei dringendem Bedarf.";
 "news.adsEmpty" = "Es wurden keine Lebensmittelanzeigen aufgegeben.";
