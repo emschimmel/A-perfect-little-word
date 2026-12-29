@@ -21,8 +21,8 @@ export function renderWorkers(snapshot, opts = {}) {
     if (w.workplaceName) return w.workplaceName;
     const id = w.workplaceID ?? w.workBuildingID;
     if (id == null) return '';
-    if (s.castle?.id === id) return s.castle?.name || 'Kasteel';
-    if (houses.has(id)) return houses.get(id).name || `Huis ${id}`;
+    if (s.castle?.id === id) return s.castle?.name || t('building.type.castle', 'Castle');
+    if (houses.has(id)) return houses.get(id).name || `${t('building.type.house', 'House')} ${id}`;
     const b = buildings.get(id);
     return b?.name || b?.type || String(id);
   };
@@ -47,14 +47,14 @@ export function renderWorkers(snapshot, opts = {}) {
     const age = (w.age === null || w.age === undefined) ? (w.highestSkillLevel ?? '') : w.age;
     const home = w.homeName || w.houseName || '';
     let task = w.activityText || w.activity || '';
-    if (w.isPregnant) task = `${task} (zwanger)`;
-    if (w.isDead) task = `Overleden${w.deathTime ? ` dag ${w.deathTime.day}` : ''}`;
+    if (w.isPregnant) task = `${task} (${t('web.pregnant', 'Pregnant').toLowerCase()})`;
+    if (w.isDead) task = `${t('web.deceased', 'Deceased')}${w.deathTime ? ` ${t('web.day', 'Day').toLowerCase()} ${w.deathTime.day}` : ''}`;
     const skills = (w.skills || []).map((sk) => `${sk.skill}:${sk.level}`).join(', ');
     const wp = workplaceName(w);
     const sex = w.sex || '';
     return `<tr data-kind="worker" data-id="${esc(w.id)}"><td>${esc(w.name || w.id)}</td><td>${esc(sex)}</td><td>${esc(age)}</td><td>${esc(task)}</td><td>${esc(home)}</td><td>${esc(wp)}</td><td>${esc(skills)}</td></tr>`;
   });
-  el.peopleBody.innerHTML = row(rows, 7, 'Geen werkers.');
+  el.peopleBody.innerHTML = row(rows, 7, t('web.noWorkers', 'No workers.'));
 }
 
 export function renderHouses(snapshot) {
@@ -64,10 +64,10 @@ export function renderHouses(snapshot) {
     const cats = (h.catNames || []).join(', ');
     const stock = invText(h.inventory);
     const collected = prodText(h.collectedToday);
-    const extra = `verzameld:${collected || '-'} bezet:${h.occupiedDays ?? '-'}d`;
-    return `<tr data-kind="house" data-id="${esc(h.id)}"><td>${esc(h.name || h.id)}</td><td>${esc(h.level ?? '')}</td><td>${esc(residents)}</td><td>${esc(cats || '-')}</td><td>${esc(h.householdBudget ?? '')}</td><td>${esc((h.effectiveRisk ?? h.riskLevel ?? '-') + (h.riskLevel != null ? ` (inst:${h.riskLevel})` : ''))}</td><td>${esc((stock || '-') + ' | ' + extra)}</td></tr>`;
+    const extra = `${t('web.today', 'Today').toLowerCase()}:${collected || '-'} ${t('web.daysOccupied', 'Days occupied').toLowerCase()}:${h.occupiedDays ?? '-'}d`;
+    return `<tr data-kind="house" data-id="${esc(h.id)}"><td>${esc(h.name || h.id)}</td><td>${esc(h.level ?? '')}</td><td>${esc(residents)}</td><td>${esc(cats || '-')}</td><td>${esc(h.householdBudget ?? '')}</td><td>${esc((h.effectiveRisk ?? h.riskLevel ?? '-') + (h.riskLevel != null ? ` (${t('web.risk', 'Risk').toLowerCase()}:${h.riskLevel})` : ''))}</td><td>${esc((stock || '-') + ' | ' + extra)}</td></tr>`;
   });
-  el.housesBody.innerHTML = row(rows, 7, 'Geen huizen.');
+  el.housesBody.innerHTML = row(rows, 7, t('web.noHouses', 'No houses.'));
 }
 
 export function renderBuildings(snapshot) {
@@ -81,9 +81,9 @@ export function renderBuildings(snapshot) {
   });
   // include hotel row if present (Swift shows hotel)
   if (snapshot?.hotel) {
-    rows.push(`<tr data-kind="hotel" data-id="hotel"><td>Hotel</td><td>hotel</td><td>-</td><td>-</td><td>-</td><td>-</td><td>${esc(posText(snapshot.hotel))}</td></tr>`);
+    rows.push(`<tr data-kind="hotel" data-id="hotel"><td>${esc(t('web.hotel', 'Hotel'))}</td><td>hotel</td><td>-</td><td>-</td><td>-</td><td>-</td><td>${esc(posText(snapshot.hotel))}</td></tr>`);
   }
-  el.buildingsBody.innerHTML = row(rows, 7, 'Geen gebouwen.');
+  el.buildingsBody.innerHTML = row(rows, 7, t('web.noBuildings', 'No buildings.'));
 }
 
 export function renderFarms(snapshot) {
@@ -95,10 +95,10 @@ export function renderFarms(snapshot) {
     const typeLabel = b.farmType || b.type || '';
     return `<tr data-kind="building" data-id="${esc(b.id)}"><td>${esc(b.name || b.id)}</td><td>${esc(typeLabel)}</td><td>${esc(b.level ?? '')}</td><td>${esc(b.status || '')}</td><td>${esc(prod || '-')}</td><td>${esc(stock)}</td></tr>`;
   });
-  el.farmsBody.innerHTML = row(rows, 6, 'Geen boerderijen.');
+  el.farmsBody.innerHTML = row(rows, 6, t('web.noFarms', 'No farms.'));
   if (el.meadowsBody) {
     const mrows = (snapshot?.meadows || []).map((m) => `<tr data-kind="meadow" data-id="${esc(m.id)}"><td>${esc(m.name || m.id)}</td><td>${esc((m.horseNames||[]).length)}</td><td>${esc((m.horseNames||[]).join(', ') || '-')}</td><td>${esc(posText(m))}</td></tr>`);
-    el.meadowsBody.innerHTML = row(mrows, 4, 'Geen weilanden.');
+    el.meadowsBody.innerHTML = row(mrows, 4, t('web.noMeadows', 'No meadows.'));
   }
 }
 
@@ -113,7 +113,7 @@ export function renderCoops(snapshot) {
     const names = animals.map((a)=>a.name).filter(Boolean).join(', ');
     return `<tr data-kind="coop" data-id="${esc(c.buildingID ?? c.id)}"><td>${esc(c.name || c.buildingID || c.id)}</td><td>${esc(`${t('animal.kind.rooster','rooster')}:${roosters} ${t('animal.kind.hen','hen')}:${hens} ${t('animal.kind.chick','chick')}:${chicks}`)}<div class="subtle">${esc(names)}</div></td><td>${esc(eggs)}</td><td>${esc(c.foodStock ?? '-')}</td><td><button class="secondary small-btn" data-action="remove-coop" data-coop-id="${esc(c.buildingID ?? c.id)}">${esc(t('action.remove','Remove'))}</button></td></tr>`;
   });
-  el.coopsBody.innerHTML = row(rows, 5, 'Geen kippenhokken.');
+  el.coopsBody.innerHTML = row(rows, 5, t('web.noCoops', 'No chicken coops.'));
 }
 
 export function renderMarkets(snapshot) {

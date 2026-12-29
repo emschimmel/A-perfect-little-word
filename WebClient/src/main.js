@@ -229,8 +229,8 @@ function clearActiveState() {
   saveSession();
   setActiveControls(false);
   el.active.textContent = t('status.noActiveGame', 'No game open.');
-  el.title.textContent = 'Dorpsoverzicht';
-  el.meta.textContent = 'Open een spel om een snapshot te laden.';
+  el.title.textContent = t('web.villageOverview', 'Village overview');
+  el.meta.textContent = t('web.openToLoadSnapshot', 'Open a game to load a snapshot.');
   map3d.clear();
   renderAll({}, state.workerFilter);
   renderDetails(null, null);

@@ -167,7 +167,7 @@ export function renderDetails(snapshot, selection) {
     if (!m) return void (box.innerHTML = `<div class="subtle">${esc(t("web.unknown","Unknown"))}</div>`);
     box.innerHTML = `<div class="detail-head"><h3>${esc(m.name || m.id)}</h3><span class="subtle">${esc(t('web.meadow','Meadow').toLowerCase())}</span></div>
       <div class="overview-grid">${kv('ID',m.id)}${kv(t('web.horses','Horses'),(m.horseNames||[]).length)}${kv(t('web.position','Position'),posText(m))}</div>
-      <div class="subtle" style="margin-top:8px;">Paarden: ${esc((m.horseNames||[]).join(', ')||'-')}</div>`;
+      <div class="subtle" style="margin-top:8px;">${esc(t('web.horses','Horses'))}: ${esc((m.horseNames||[]).join(', ')||'-')}</div>`;
     return;
   }
   if (kind === 'hotel') {
