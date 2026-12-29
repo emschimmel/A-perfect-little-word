@@ -262,7 +262,7 @@ function startTickLoop() {
         applySnapshot(response);
       }
     } catch (err) {
-      setStatus(`Live tick mislukt: ${err.message}`);
+      setStatus(`${t('web.status.simFailed','Simulatie mislukt')}: ${err.message}`);
       state.isPaused = true;
       el.togglePause.textContent = 'Hervat';
     } finally {
@@ -296,9 +296,9 @@ async function refreshSnapshot() {
   try {
     const response = await api.snapshot(state.activeGameID, state.sessionID);
     applySnapshot(response);
-    setStatus('Snapshot ververst.');
+    setStatus(t('web.status.snapshotRefreshed','Snapshot ververst.'));
   } catch (err) {
-    setStatus(`Snapshot mislukt: ${err.message}`);
+    setStatus(`${t('web.status.refreshFailed','Verversen mislukt')}: ${err.message}`);
   }
 }
 
@@ -317,10 +317,10 @@ async function closeGame() {
 async function advance(minutes) {
   if (!state.activeGameID || !state.sessionID) return;
   try {
-    if (wsSend({ type: 'advance', minutes })) { setStatus(`Simulatie +${minutes} min (WS).`); return; }
+    if (wsSend({ type: 'advance', minutes })) { setStatus(`${t('label.simulation','Simulatie')} +${minutes} min (WS).`); return; }
     const response = await api.advance(state.activeGameID, state.sessionID, minutes);
     applySnapshot(response);
-    setStatus(`Simulatie +${minutes} min.`);
+    setStatus(`${t('label.simulation','Simulatie')} +${minutes} min.`);
   } catch (err) {
     setStatus(`${t('status.actionFailed','Action failed')}: ${err.message}`);
   }
@@ -333,14 +333,14 @@ async function pushSettings() {
     const response = await api.settings(state.activeGameID, state.sessionID, { isPaused: state.isPaused, speed: state.speed });
     applySnapshot(response);
   } catch (err) {
-    setStatus(`Instellingen mislukt: ${err.message}`);
+    setStatus(`${t('web.status.settingsFailed','Instellingen mislukt')}: ${err.message}`);
   }
 }
 
 async function refreshEvents() {
   if (!state.activeGameID || !state.sessionID) {
     renderEvents([]);
-    const msg = '<li class="subtle">Open een spel om events te zien.</li>';
+    const msg = `<li class="subtle">${t('label.noEventsOpen','Open een spel om events te zien.')}</li>`;
     if (el.events) el.events.innerHTML = msg;
     if (el.eventsMain) el.eventsMain.innerHTML = msg;
     return;
@@ -351,7 +351,7 @@ async function refreshEvents() {
     state.events = page.events || [];
     renderEvents(state.events, { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
   } catch (err) {
-    const msg = `<li class="subtle">Events laden mislukt: ${err.message}</li>`;
+    const msg = `<li class="subtle">${t('web.status.eventsFailed','Events laden mislukt.')} ${err.message}</li>`;
     if (el.events) el.events.innerHTML = msg;
     if (el.eventsMain) el.eventsMain.innerHTML = msg;
   }
@@ -498,13 +498,13 @@ function wireControls() {
       const input = document.querySelector(`input.cat-name-input[data-cat-id="${CSS.escape(String(catID))}"]`);
       const name = input?.value?.trim();
       if (!Number.isFinite(catID) || !name) return;
-      await runCommand({ type: 'renameCat', catID, name }, 'Katnaam bijgewerkt.');
+      await runCommand({ type: 'renameCat', catID, name }, t('status.catRenamed','Katnaam bijgewerkt.'));
     }
     if (action === 'remove-cat') {
       const catID = Number(btn.dataset.catId);
       if (!Number.isFinite(catID)) return;
-      if (!confirm('Kat verwijderen?')) return;
-      await runCommand({ type: 'removeCat', catID }, 'Kat verwijderd.');
+      if (!confirm(t('confirm.deleteCat','Kat verwijderen?'))) return;
+      await runCommand({ type: 'removeCat', catID }, t('status.catRemoved','Kat verwijderd.'));
     }
     if (action === 'rename-coop-animal') {
       const coopID = Number(btn.dataset.coopId);
@@ -512,14 +512,14 @@ function wireControls() {
       const input = document.querySelector(`input.coop-animal-name-input[data-coop-animal-id="${CSS.escape(String(animalID))}"]`);
       const name = input?.value?.trim();
       if (!Number.isFinite(coopID) || !Number.isFinite(animalID) || !name) return;
-      await runCommand({ type: 'renameCoopAnimal', coopID, animalID, name }, 'Diernaam bijgewerkt.');
+      await runCommand({ type: 'renameCoopAnimal', coopID, animalID, name }, t('status.animalRenamed','Diernaam bijgewerkt.'));
     }
     if (action === 'remove-coop-animal') {
       const coopID = Number(btn.dataset.coopId);
       const animalID = Number(btn.dataset.animalId);
       if (!Number.isFinite(coopID) || !Number.isFinite(animalID)) return;
       if (!confirm(t('confirm.deleteGame','Delete?'))) return;
-      await runCommand({ type: 'removeCoopAnimal', coopID, animalID }, t('status.deleted','Deleted.'));
+      await runCommand({ type: 'removeCoopAnimal', coopID, animalID }, t('status.animalRemoved','Dier verwijderd.'));
     }
   });
 }
@@ -599,10 +599,10 @@ function setupNewGameForm() {
 function setupLocalSettings() {
   const sound = document.getElementById('sound-select');
   const stored = localStorage.getItem('aplw.sound') || 'on';
-  if (sound) { sound.value = stored; sound.onchange = () => { localStorage.setItem('aplw.sound', sound.value); setStatus('Geluidinstelling opgeslagen (browser).', { sound: sound.value }); }; }
+  if (sound) { sound.value = stored; sound.onchange = () => { localStorage.setItem('aplw.sound', sound.value); setStatus(t('web.status.soundSaved','Geluidinstelling opgeslagen (browser).'), { sound: sound.value }); }; }
   const strict = document.getElementById('strictness-select');
   if (strict) strict.onchange = async () => {
-    if (!state.activeGameID || !state.sessionID) { setStatus('Open eerst een spel om strengheid te wijzigen.'); return; }
+    if (!state.activeGameID || !state.sessionID) { setStatus(t('web.status.openFirstStrictness','Open eerst een spel om strengheid te wijzigen.')); return; }
     try {
       if (!wsSend({ type: 'strictness', level: strict.value })) {
         const res = await fetch(`/api/games/${state.activeGameID}/strictness`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionID: state.sessionID, level: strict.value }) });
@@ -610,9 +610,9 @@ function setupLocalSettings() {
         if (!res.ok) throw new Error(msg.error || 'strictness failed');
         if (msg.snapshot) applySnapshot(msg);
       }
-      setStatus('Strengheid bijgewerkt.', { level: strict.value });
+      setStatus(t('status.strictnessUpdated','Strengheid bijgewerkt.'), { level: strict.value });
     } catch (err) {
-      setStatus(`Strengheid mislukt: ${err.message}`);
+      setStatus(`${t('web.status.strictnessFailed','Strengheid mislukt')}: ${err.message}`);
     }
   };
 }
@@ -630,7 +630,7 @@ async function tryRestoreSession() {
     startTickLoop();
     connectSocket();
     await refreshEvents();
-    setStatus('Sessie hersteld.', { gameID: state.activeGameID });
+    setStatus(t('web.status.sessionRestored','Sessie hersteld.'), { gameID: state.activeGameID });
   } catch {
     clearActiveState();
   }
@@ -646,7 +646,7 @@ async function boot() {
   wireControls();
   document.documentElement.lang = state.language;
   const health = await api.health().catch(() => null);
-  setStatus('Web basis geladen.', { language: state.language, availableLanguages: i18n.languages, configDefaultDifficulty: gameConfig?.global?.app?.default_difficulty ?? null, health });
+  setStatus(t('web.status.loaded','Web basis geladen.'), { language: state.language, availableLanguages: i18n.languages, configDefaultDifficulty: gameConfig?.global?.app?.default_difficulty ?? null, health });
   await loadGames();
   await tryRestoreSession();
 }
