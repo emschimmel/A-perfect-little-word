@@ -83,7 +83,9 @@ approval prompts blocking execution), and keep the server role scoped to web
 frontend changes only. On the Linux server, install a server-only OpenCode
 config (for example copy `scripts/opencode-server-config.example.jsonc` to
 `~/.config/opencode/opencode.jsonc`) so tool permissions do not block/reject
-automated runs. If your OpenCode CLI needs explicit run flags, use
+automated runs. For OpenCode V1 use `"permission": "allow"` (or run with
+`OPENCODE_RUN_ARGS="--auto"`); for V2 use the `permissions` array format shown
+in the example file comments. If your OpenCode CLI needs explicit run flags, use
 `OPENCODE_RUN_ARGS` or `OPENCODE_RUN_CMD` (see script `--help`).
 
 ## Requirements

@@ -5,7 +5,9 @@
   //
   // Purpose: allow the daily web-sync script to run without permission prompts.
   // Scope: this machine is dedicated to web frontend sync/hosting; it must still never touch App/.
-  "permissions": [
-    { "action": "*", "resource": "*", "effect": "allow" }
-  ]
+  //
+  // NOTE: This example is for OpenCode V1 (singular "permission").
+  // If your server runs OpenCode V2, use "permissions" (plural) array instead:
+  // "permissions": [{ "action": "*", "resource": "*", "effect": "allow" }]
+  "permission": "allow"
 }
