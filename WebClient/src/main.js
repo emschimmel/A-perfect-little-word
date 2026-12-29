@@ -76,7 +76,9 @@ function renderGames() {
     name.textContent = game.name;
     const meta = document.createElement('div');
     meta.className = 'game-meta';
-    meta.textContent = `${t('label.day', 'Day')} ${game.day} · ${game.population} ${t('tab.workers','workers').toLowerCase()} · ${game.difficulty}${game.locked ? ' · locked' : ''}`;
+    const locked = game.locked ? ` · ${t('web.locked','locked')}` : '';
+    const over = game.isGameOver ? ` · ${t('event.kind.gameOver','Game over')}` : '';
+    meta.textContent = `${t('label.day', 'Day')} ${game.day} · ${game.population} ${t('tab.workers','workers').toLowerCase()} · ${game.difficulty}${locked}${over}`;
     const actions = document.createElement('div');
     actions.className = 'game-actions';
 

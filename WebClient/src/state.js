@@ -1,5 +1,12 @@
 import gameConfig from './config/game-config.json';
 
+function loadJSON(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v ?? fallback; } catch { return fallback; }
+}
+
+const defaultEventDisabled = [];
+const defaultEventSeverity = {};
+
 export const state = {
   games: [],
   sessionID: localStorage.getItem('aplw.sessionID') || '',
@@ -17,7 +24,11 @@ export const state = {
   wsReconnectTimer: null,
   selection: null,
   workerFilter: { hideDead: false, sort: '' },
-  events: []
+  events: [],
+  eventPrefs: {
+    disabled: new Set(loadJSON('aplw.eventDisabled', defaultEventDisabled)),
+    severity: loadJSON('aplw.eventSeverity', defaultEventSeverity)
+  }
 };
 
 export { gameConfig };

@@ -361,6 +361,6 @@ if git diff --cached --name-only -- App/ | grep -q .; then
   die "Refusing to commit: App/ is staged, which violates the server/web-sync rule."
 fi
 
-git commit -m "$COMMIT_MESSAGE"
+git commit --amend -m "$COMMIT_MESSAGE"
 info "Committed web frontend changes: $COMMIT_MESSAGE"
 git status --short -- WebClient WebServer || true
