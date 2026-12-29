@@ -486,6 +486,13 @@ function wireControls() {
       if (!kind || !Number.isFinite(price)) return;
       await runCommand({ type: 'setFairSouvenirPrice', kind, price }, 'Souvenirprijs opgeslagen.');
     }
+    if (action === 'save-fair-attraction') {
+      const attraction = btn.dataset.fairAttraction;
+      const input = document.querySelector(`input[data-fair-attraction="${CSS.escape(attraction)}"]`);
+      const name = input?.value?.trim();
+      if (!attraction || !name) return;
+      await runCommand({ type: 'renameFairAttraction', attraction, name }, 'Attractienaam opgeslagen.');
+    }
     if (action === 'rename-cat') {
       const catID = Number(btn.dataset.catId);
       const input = document.querySelector(`input.cat-name-input[data-cat-id="${CSS.escape(String(catID))}"]`);

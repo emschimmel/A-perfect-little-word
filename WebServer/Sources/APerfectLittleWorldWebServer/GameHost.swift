@@ -65,6 +65,7 @@ enum WebCommand: Codable, Sendable {
     case setImmigrationEnabled(enabled: Bool)
     case setScavengerHuntEnabled(enabled: Bool)
     case setFairSouvenirPrice(kind: String, price: Int)
+    case renameFairAttraction(attraction: String, name: String)
     case openCastleBridge
     case setFarmType(buildingID: Int64, farmType: String)
     case addCat(houseID: Int64)
@@ -77,7 +78,7 @@ enum WebCommand: Codable, Sendable {
     private enum Kind: String, Codable {
         case setGeneralRisk, setHouseRisk, renameVillage, renameQueen, renameWorker, renameBuilding,
              renameMeadowHorse, renameCoopAnimal, addCoop, removeCoop, addCoopAnimal, removeCoopAnimal,
-             setImmigrationEnabled, setScavengerHuntEnabled, setFairSouvenirPrice, openCastleBridge,
+             setImmigrationEnabled, setScavengerHuntEnabled, setFairSouvenirPrice, renameFairAttraction, openCastleBridge,
              setFarmType, addCat, removeCat, renameCat
     }
 
@@ -99,6 +100,7 @@ enum WebCommand: Codable, Sendable {
         case .setImmigrationEnabled: self = .setImmigrationEnabled(enabled: try c.decode(Bool.self, forKey: .enabled))
         case .setScavengerHuntEnabled: self = .setScavengerHuntEnabled(enabled: try c.decode(Bool.self, forKey: .enabled))
         case .setFairSouvenirPrice: self = .setFairSouvenirPrice(kind: try c.decode(String.self, forKey: .kind), price: try c.decode(Int.self, forKey: .price))
+        case .renameFairAttraction: self = .renameFairAttraction(attraction: try c.decode(String.self, forKey: .kind), name: try c.decode(String.self, forKey: .name))
         case .openCastleBridge: self = .openCastleBridge
         case .setFarmType: self = .setFarmType(buildingID: try c.decode(Int64.self, forKey: .id), farmType: try c.decode(String.self, forKey: .farmType))
         case .addCat: self = .addCat(houseID: try c.decode(Int64.self, forKey: .houseID))
@@ -125,6 +127,7 @@ enum WebCommand: Codable, Sendable {
         case .setImmigrationEnabled(let enabled): try c.encode(Kind.setImmigrationEnabled, forKey: .type); try c.encode(enabled, forKey: .enabled)
         case .setScavengerHuntEnabled(let enabled): try c.encode(Kind.setScavengerHuntEnabled, forKey: .type); try c.encode(enabled, forKey: .enabled)
         case .setFairSouvenirPrice(let kind, let price): try c.encode(Kind.setFairSouvenirPrice, forKey: .type); try c.encode(kind, forKey: .kind); try c.encode(price, forKey: .price)
+        case .renameFairAttraction(let attraction, let name): try c.encode(Kind.renameFairAttraction, forKey: .type); try c.encode(attraction, forKey: .kind); try c.encode(name, forKey: .name)
         case .openCastleBridge: try c.encode(Kind.openCastleBridge, forKey: .type)
         case .setFarmType(let buildingID, let farmType): try c.encode(Kind.setFarmType, forKey: .type); try c.encode(buildingID, forKey: .id); try c.encode(farmType, forKey: .farmType)
         case .addCat(let houseID): try c.encode(Kind.addCat, forKey: .type); try c.encode(houseID, forKey: .houseID)
@@ -383,6 +386,11 @@ final class GameHost: @unchecked Sendable {
         case .setFairSouvenirPrice(let kind, let price):
             guard let souvenir = FairSouvenirKind(rawValue: kind) else { throw HostError.badRequest("invalid souvenir kind") }
             if case .failure(let err) = session.engine.setFairSouvenirPrice(price, for: souvenir) {
+                throw HostError.badRequest(String(describing: err))
+            }
+        case .renameFairAttraction(let attraction, let name):
+            guard let attraction = FairWalkAttraction(rawValue: attraction) else { throw HostError.badRequest("invalid fair attraction") }
+            if case .failure(let err) = session.engine.setFairAttractionName(name, for: attraction) {
                 throw HostError.badRequest(String(describing: err))
             }
         case .openCastleBridge:

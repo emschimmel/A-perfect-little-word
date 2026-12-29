@@ -157,15 +157,28 @@ export function renderFair(snapshot) {
   const priceRows = entries.map(([kind, price]) => `
     <div class="row" style="margin-top:8px;">
       <label class="subtle" style="min-width:120px;">${esc(kind)}</label>
-      <input type="number" min="1" max="999" value="${esc(price)}" data-fair-kind="${esc(kind)}" class="fair-price-input" style="width:100px;" />
+      <input type="number" min="0" max="1000" value="${esc(price)}" data-fair-kind="${esc(kind)}" class="fair-price-input" style="width:100px;" />
       <button class="secondary small-btn" data-action="save-fair-price" data-fair-kind="${esc(kind)}">Opslaan</button>
     </div>`).join('');
+  const defaultAttractionName = (kind) => kind === 'rollerCoaster' ? 'Achtbaan' : kind === 'carousel' ? 'Draaimolen' : kind;
+  const attractionNames = fair.attractionNames || {};
+  const attractionRows = ['rollerCoaster', 'carousel'].map((kind) => {
+    const name = attractionNames[kind] || defaultAttractionName(kind);
+    return `
+      <div class="row" style="margin-top:8px;">
+        <label class="subtle" style="min-width:120px;">${esc(defaultAttractionName(kind))}</label>
+        <input type="text" maxlength="40" value="${esc(name)}" data-fair-attraction="${esc(kind)}" class="fair-attraction-input" style="width:min(260px,100%);" />
+        <button class="secondary small-btn" data-action="save-fair-attraction" data-fair-attraction="${esc(kind)}">Opslaan</button>
+      </div>`;
+  }).join('');
   el.fairPanel.innerHTML = `
     <div class="overview-grid">
       <div class="stat"><div class="label">Open</div><div class="value small">${esc(fair.isOpen ? 'ja':'nee')}</div></div>
       <div class="stat"><div class="label">Kermisweek</div><div class="value small">${esc(fair.isFairWeek ? 'ja':'nee')}</div></div>
       <div class="stat"><div class="label">Portemonnee</div><div class="value small">${esc(fair.wallet ?? '-')}</div></div>
     </div>
+    <h3 style="margin-top:12px;">Attracties</h3>
+    ${attractionRows}
     <h3 style="margin-top:12px;">Souvenirprijzen</h3>
     ${priceRows || '<div class="subtle">Geen prijzen.</div>'}
   `;
