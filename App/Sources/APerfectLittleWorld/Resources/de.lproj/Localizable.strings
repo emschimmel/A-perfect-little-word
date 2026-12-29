@@ -1,6 +1,5 @@
 "nav.fair" = "Kirmes";
 "table.title.fair" = "Kirmes";
-"fair.tab.pending" = "Die Essensstände funktionieren noch nicht.";
 "fair.entry.title" = "Kirmeseingang";
 "fair.entry.prompt" = "Der Eintritt kostet %@ Münzen pro Tag. Erneuter Eintritt am selben Tag ist kostenlos.";
 "fair.entry.action" = "Eintreten";
@@ -16,8 +15,17 @@
 "fair.tab.wallet" = "Kirmeskasse";
 "fair.tab.prices" = "Souvenirpreise (Münzen)";
 "fair.tab.stats" = "Statistik";
-"fair.tab.statsPending" = "Besuchs- und Verkaufszahlen sind noch nicht verfügbar.";
 "fair.tab.unavailable" = "Kirmesdaten sind nicht verfügbar.";
+"fair.stats.editions" = "Je Ausgabe";
+"fair.stats.edition" = "Kirmesausgabe ab Tag %d";
+"fair.stats.total" = "Alle Ausgaben";
+"fair.stats.visits" = "Besuche der Attraktionen";
+"fair.stats.food" = "Verkäufe an Essensständen";
+"fair.stats.stall" = "Essensstand (ID %lld)";
+"fair.stats.foodMissing" = "Verkaufszahlen der Essensstände sind nicht verfügbar.";
+"fair.stats.countUnknown" = "Nicht verfügbar";
+"fair.ride.coaster" = "Achterbahn";
+"fair.ride.carousel" = "Karussell";
 "fair.item.balloon" = "Luftballon";
 "fair.item.toy" = "Kuscheltier";
 "fair.item.hat" = "Partyhut";

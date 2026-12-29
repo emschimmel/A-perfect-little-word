@@ -107,6 +107,13 @@ Confirmation owner:
   untransformable samples as unknown; even a fresh sample is not an occupancy
   certificate, and residents and other movement are not covered. A changed
   observation invalidates any existing queue-only crossing registration.
+  Until pedestrian and resident movement is covered, the service neither
+  emits nor accepts crossing-clear confirmations. When a fair display is
+  revoked or appears around the Walk visitor, a multiplayer reposition is
+  refused unless both endpoints are provably on the same side of the known
+  railway corridor. This is only an exclusion for that reposition, not
+  pedestrian registration, an escape guarantee, or a crossing permit. If the
+  topology is unknown or no candidate is available, Walk is stopped.
 
   Before activation, a new capability-negotiated protocol must hold and
   acknowledge every train and every relevant pedestrian movement at safe
@@ -243,8 +250,8 @@ implementation details (not additional gameplay decisions): IPv4 multicast
 `239.255.81.42:45444`, JSON advertisements every 1.5 seconds, discovery expiry
 after 5 seconds without an announcement, a dynamically assigned TCP port, a
 10-second metadata-handshake timeout, a 1 KiB discovery-announcement limit and
-an 8 MiB limit per newline-delimited TCP frame. Protocol version `37` uses
-snapshot schema `79` and sends the
+an 8 MiB limit per newline-delimited TCP frame. Protocol version `41` uses
+snapshot schema `86` and sends the
 village name, stable participant ID, station grid position, map bounds and
 session size in the TCP handshake. The host distributes an ordered roster
 including reserved station positions in host coordinates and their layouts. The host

@@ -266,7 +266,10 @@ import Testing
         let chosen = Int.random(in: houses.indices, using: &stream)
         let radius = Balance.chickenForageRadius
         func blockRegion(_ center: GridPoint) {
-            let template = e.world.buildings[0]
+            // D-725/D-783/D-787: a school/market/farm needs a bus stop; use
+            // plain workshops as obstacles so blocking does not add stops.
+            var template = e.world.buildings[0]
+            template.type = .woodWorker
             for x in -radius...radius {
                 for y in -radius...radius {
                     var building = template
@@ -320,6 +323,7 @@ import Testing
         for offset in offsets + [GridPoint(x: -1, y: -1), GridPoint(x: -1, y: 1),
                                   GridPoint(x: 1, y: -1), GridPoint(x: 1, y: 1)] {
             var building = e.world.buildings[0]
+            building.type = .woodWorker
             building.id = e.world.nextID
             e.world.nextID += 1
             building.position = GridPoint(x: coopPosition.x + offset.x, y: coopPosition.y + offset.y)

@@ -1,6 +1,5 @@
 "nav.fair" = "Fair";
 "table.title.fair" = "Fair";
-"fair.tab.pending" = "The food stalls are not available yet.";
 "fair.entry.title" = "Fair entrance";
 "fair.entry.prompt" = "Admission costs %@ coins per day. Re-entry on the same day is free.";
 "fair.entry.action" = "Enter";
@@ -16,8 +15,17 @@
 "fair.tab.wallet" = "Fair wallet";
 "fair.tab.prices" = "Souvenir prices (coins)";
 "fair.tab.stats" = "Statistics";
-"fair.tab.statsPending" = "Visit and sales figures are not available yet.";
 "fair.tab.unavailable" = "Fair information is unavailable.";
+"fair.stats.editions" = "Per edition";
+"fair.stats.edition" = "Fair edition starting Day %d";
+"fair.stats.total" = "All editions";
+"fair.stats.visits" = "Attraction visits";
+"fair.stats.food" = "Food-stall sales";
+"fair.stats.stall" = "Food stall (ID %lld)";
+"fair.stats.foodMissing" = "Food-stall sales are unavailable.";
+"fair.stats.countUnknown" = "Unavailable";
+"fair.ride.coaster" = "Roller coaster";
+"fair.ride.carousel" = "Carousel";
 "fair.item.balloon" = "Balloon";
 "fair.item.toy" = "Cuddly toy";
 "fair.item.hat" = "Party hat";

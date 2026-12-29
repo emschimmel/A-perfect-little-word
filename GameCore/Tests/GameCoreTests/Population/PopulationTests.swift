@@ -11,6 +11,14 @@ import Testing
             world.houses[0].level = 3
             let engine = GameEngine(world: world)
             engine.checkBirths()
+            // D-522: the daily check starts a pregnancy; birth follows on
+            // its saved due day rather than during that same check.
+            if let due = engine.world.people.first(where: {
+                $0.homeID == world.houses[0].id && $0.pregnancyDueDay != nil
+            })?.pregnancyDueDay {
+                engine.world.day = due
+                engine.checkBirths()
+            }
             if engine.world.people.count > 4 { first = engine; break }
         }
         let engine = try #require(first)

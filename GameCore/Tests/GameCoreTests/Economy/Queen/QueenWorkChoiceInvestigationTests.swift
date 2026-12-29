@@ -28,14 +28,24 @@ import Testing
         #expect(world.buildings.filter { $0.type == .market }.count == 1)
         #expect(world.people.allSatisfy { $0.kind == .adult })
         #expect(engine.world.people[0].job?.kind == .teacher)
-        #expect(engine.world.people[0].job?.pupils == [world.people[2].id])
-        #expect(engine.world.people[2].job?.kind == .student)
-        #expect(engine.world.people[2].job?.studySkill == .farming)
+        // D-791: no single-learner limit; both adults of the household
+        // without food skills may study farming.
+        #expect(engine.world.people[0].job?.pupils == [world.people[2].id, world.people[3].id])
+        for i in [2, 3] {
+            #expect(engine.world.people[i].job?.kind == .student)
+            #expect(engine.world.people[i].job?.studySkill == .farming)
+        }
     }
 
     @Test func foodSkillInSecondHouseRemovesAdultLearningTrigger() {
         var world = fixture()
         world.people[2].skills.append(.init(skill: .farming, level: 1))
+        // D-795: Cooking is a separate study option when a household can
+        // afford a restaurant meal; isolate the food-skill trigger.
+        for h in world.houses.indices {
+            let members = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.count
+            world.houses[h].budget = members * Balance.restaurantMealPricePerPerson - 1
+        }
         let engine = GameEngine(world: world)
         engine.assignJobs()
         #expect(world.buildings.contains { $0.type == .market })

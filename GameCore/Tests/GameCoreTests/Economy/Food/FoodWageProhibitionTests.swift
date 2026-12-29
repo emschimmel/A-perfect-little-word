@@ -437,6 +437,9 @@ import Testing
         world.people[3].skills = []
         world.houses[0].food = 100
         world.houses[1].food = 0
+        // D-405/D-431: a hungry second household would reserve the teacher as
+        // food seller before school; keep this fixture about the teacher ban.
+        world.people[2].isDead = true; world.people[3].isDead = true
         let unbanned = GameEngine(world: world)
         unbanned.assignJobs(preChoiceChecked: true)
         #expect(unbanned.world.people[0].job?.kind == .teacher)
@@ -480,6 +483,9 @@ import Testing
         world.strictness = .extremelyStrict
         world.houses[0].food = 100
         world.houses[1].food = Balance.foodWage
+        // D-795: without a restaurant-meal budget Cooking is no study option,
+        // so the proposal remains about the builder wage.
+        world.houses[0].budget = 0
         world.people[0].skills = [.init(skill: .teaching, level: 40)]
         world.people[0].missedMeals = 3
         world.people[1].skills = [.init(skill: .buildingEfficiency, level: 10)]

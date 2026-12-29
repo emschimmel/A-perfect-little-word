@@ -538,6 +538,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var lastWalkInputFocusVersion: Int?
     private var walkCommandVersion = 0
     private var walkPosition = SCNVector3Zero
+    private var walkRailConnection: LANRailConnection?
     private var fairVisit: (site: FairSiteView, day: Int)?
     private var fairRide: WalkFairRide?
     private var fairRideTimer: Timer?
@@ -592,6 +593,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 railConnection: LANRailConnection? = nil,
                 telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
                 telephoneResidentID: ID? = nil) {
+        walkRailConnection = railConnection
         let revokedFairVisit: FairSiteView?
         if let visit = fairVisit,
            !fairSoloAllowed || walkState?.multiplayerSessionActive == true || snapshot.fair?.isOpen != true ||
@@ -870,11 +872,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 FairSiteScenery.contains(walkPosition, site: site, margin: 0)) {
                 heldKeys.stop()
                 cancelWalkJump()
+                let canEvacuate: (CGFloat, CGFloat) -> Bool = { x, z in
+                    collision.allows(x: x, z: z) &&
+                        self.fairEvacuationAvoidsTracks(snapshot: snapshot, x: x, z: z)
+                }
                 let gate = FairSiteScenery.entrance(site)?.outside
                 let destination = gate.flatMap {
-                    collision.allows(x: $0.x, z: $0.z) ? $0 : nil
+                    canEvacuate($0.x, $0.z) ? $0 : nil
                 } ?? FairSiteScenery.nearestOutside(walkPosition, site: site,
-                                                    allows: { collision.allows(x: $0, z: $1) })
+                                                    allows: canEvacuate)
                 if let destination {
                     walkPosition = destination
                     onFairEviction?(true)
@@ -1979,6 +1985,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             DispatchQueue.main.async { [weak self] in self?.walkState?.isActive = false }
             return
         }
+        // A rebuild can place new static geometry at the original boarding
+        // point. Never animate a dismount into a newly blocked position.
+        guard walkCollision?.allows(x: walkPosition.x, z: walkPosition.z) == true else {
+            stopFairRide()
+            DispatchQueue.main.async { [weak self] in self?.walkState?.isActive = false }
+            return
+        }
         guard !isHidden, !snapshot.isPaused else { return }
         ride.advance(elapsed)
         if ride.finished {
@@ -2340,13 +2353,28 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
               FairSiteScenery.contains(walkPosition, site: site, margin: 0.7),
               !collision.allows(x: walkPosition.x, z: walkPosition.z) else { return true }
         guard let safe = FairSiteScenery.nearestOutside(walkPosition, site: site,
-                                                       allows: { collision.allows(x: $0, z: $1) }) else {
+                                                       allows: {
+                                                           collision.allows(x: $0, z: $1) &&
+                                                               self.fairEvacuationAvoidsTracks(snapshot: snapshot,
+                                                                                               x: $0, z: $1)
+                                                       }) else {
             return false
         }
         cancelWalkJump()
         parkSeat = nil
         walkPosition = safe
         return true
+    }
+
+    private func fairEvacuationAvoidsTracks(snapshot: WorldSnapshot, x: CGFloat, z: CGFloat) -> Bool {
+        guard let connection = walkRailConnection else {
+            return walkState?.multiplayerSessionActive != true
+        }
+        return RailCrossingGeometry.fairEvacuationAvoidsTracks(
+            snapshot: snapshot, connection: connection,
+            from: .init(x: Double(walkPosition.x), y: Double(walkPosition.z)),
+            to: .init(x: Double(x), y: Double(z))
+        )
     }
 
     func preserveTransientMeadowHorses(from oldRoot: SCNNode, to newRoot: SCNNode) {

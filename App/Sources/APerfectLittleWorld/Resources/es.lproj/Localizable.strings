@@ -1,6 +1,5 @@
 "nav.fair" = "Feria";
 "table.title.fair" = "Feria";
-"fair.tab.pending" = "Los puestos de comida aún no funcionan.";
 "fair.entry.title" = "Entrada a la feria";
 "fair.entry.prompt" = "La entrada cuesta %@ monedas al día. Volver a entrar el mismo día es gratis.";
 "fair.entry.action" = "Entrar";
@@ -16,8 +15,17 @@
 "fair.tab.wallet" = "Caja de la feria";
 "fair.tab.prices" = "Precios de recuerdos (monedas)";
 "fair.tab.stats" = "Estadísticas";
-"fair.tab.statsPending" = "Las cifras de visitas y ventas aún no están disponibles.";
 "fair.tab.unavailable" = "La información de la feria no está disponible.";
+"fair.stats.editions" = "Por edición";
+"fair.stats.edition" = "Edición de la feria desde el día %d";
+"fair.stats.total" = "Total de ediciones";
+"fair.stats.visits" = "Visitas a las atracciones";
+"fair.stats.food" = "Ventas de puestos de comida";
+"fair.stats.stall" = "Puesto de comida (ID %lld)";
+"fair.stats.foodMissing" = "Las cifras de ventas de los puestos de comida no están disponibles.";
+"fair.stats.countUnknown" = "No disponible";
+"fair.ride.coaster" = "Montaña rusa";
+"fair.ride.carousel" = "Carrusel";
 "fair.item.balloon" = "Globo";
 "fair.item.toy" = "Peluche";
 "fair.item.hat" = "Sombrero de fiesta";

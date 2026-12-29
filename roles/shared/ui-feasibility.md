@@ -9,6 +9,15 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v86 (fair statistics, partial)
+
+The year-round fair tab displays actual ride starts for each recorded edition
+and across editions. Unknown historical attraction attribution remains
+unavailable. Food-stall portions appear only when actual sale records exist; no
+records means unavailable, not zero. Older snapshots have no statistics
+projection. Food-stall sales are not yet connected in the runtime. Interactive
+validation remains open.
+
 ## Contract v85 (fair site projection, partial)
 
 The snapshot supplies the actual site status and, only for a currently reserved
@@ -28,9 +37,10 @@ LAN peers require v84.
 ## Contract v83 (fair souvenir prices, partial)
 
 The year-round fair tab displays the wallet and edits the three independently
-adjustable souvenir prices; visit and sales statistics remain unavailable until
-their simulation exists. Interactive validation and LAN command integration
-remain open. Older snapshots may have no prices. The LAN guard now requires v84.
+adjustable souvenir prices. The v86 statistics projection now displays actual
+ride counts; food-stall sales remain unavailable until their sale recorder is
+connected. Interactive validation and LAN command integration remain open.
+Older snapshots may have no prices. The LAN guard now requires v84.
 
 ## Contract v82 (fair calendar and wallet, partial)
 

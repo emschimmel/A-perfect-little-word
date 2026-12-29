@@ -1,8 +1,20 @@
 # Engine ↔ UI Data Contract
 
-**Version 85 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 86 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v86 change (D-868/D-876/D-877/D-879/D-896):** `fair.statistics` projects
+actual ride starts by attraction for each recorded edition and cumulatively.
+Counts include repeat starts and rides that are not completed. Historical ride
+counts that cannot be assigned to a current attraction are `nil`, not
+reassigned. Recorded food-stall portions are projected per stall and edition
+and cumulatively. `foodSalesAvailable == false` means no food-sale data is
+available, not zero sales. Older snapshots decode with `fair.statistics ==
+nil`; v86 requires statistics aligned with the recorded edition start days.
+The current runtime records rides; fair food service has not connected its
+sale recorder, so sales remain unavailable. This projection does not add
+activities, stall definitions, or rules.
 
 **v85 change (D-865/D-893/D-905, partial):** `fair.siteAvailability`
 projects the current actual reservation check as `outsideFairWeek`,
@@ -34,7 +46,7 @@ Older saved worlds retain their wallet and receive the configured initial
 prices when these are absent. LAN peers must use the same snapshot version;
 the App LAN version guard now requires v84.
 
-**v82 change (D-865/D-873–D-875, D-872/D-899, partial):**
+**v82 change (D-865/D-873–D-875, D-872/D-899, partial; statistics superseded by v86):**
 `WorkerView.knownFamilyHomeID` identifies the recorded birth or original
 immigrant family home, or nil if unknown. This lets the house presentation
 recognize a grown child there even without a parent present. `fair` projects the persistent
@@ -42,8 +54,8 @@ non-negative wallet, recorded edition start days in ascending order, whether
 the current day is in fair week and whether the fair is open at the current
 minute. It is present in v82 snapshots and nil in older snapshots. Older world
 saves start with an empty wallet and no invented past editions; when loaded
-during fair week the current edition is recorded. Attendance, money transfers,
-attractions, staffing and statistics are not implemented. LAN peers must use
+during fair week the current edition is recorded. At v82, attendance, money
+transfers, attractions, staffing and statistics were not implemented. LAN peers must use
 the same snapshot version; the App LAN guard now requires v84.
 
 **v81 change (D-899–D-902):** `WorkerView.knownParentIDs` contains known
@@ -1193,7 +1205,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 85 for newly produced snapshots
+    public var schemaVersion: Int       // == 86 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x

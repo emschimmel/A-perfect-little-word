@@ -178,6 +178,9 @@ extension GameEngine {
         house.stone = Balance.immigrantHouseMaterial
         house.iron = Balance.immigrantHouseMaterial
         house.occupiedSince = now
+        // Same composition as load normalization (migrateFoodInventories), so
+        // a saved and reloaded immigrant house continues identically.
+        house.foodInventory = .distributed(house.food, offset: Int(truncatingIfNeeded: houseID))
 
         var roads = Set(world.roads)
         var occupied = StarterLayout.waterCells.union(
@@ -239,6 +242,7 @@ extension GameEngine {
             if type == .farmPlants {
                 building.farmType = .grain
                 building.farmStock = 0
+                building.farmFoodInventory = FoodInventory()
             }
             house.budget -= workplaceCoins
             house.wood -= workplaceCost.0

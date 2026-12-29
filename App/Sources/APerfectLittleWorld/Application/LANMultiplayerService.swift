@@ -627,8 +627,8 @@ enum LANMultiplayerIssue {
 @MainActor
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
-        static let protocolVersion = 40
-        static let snapshotSchemaVersion = 85
+        static let protocolVersion = 41
+        static let snapshotSchemaVersion = 86
         static let railCrossingRegistrationVersion = 2
         static let railTrainStopVersion = 1
         static let railTrainStopHeartbeatNanoseconds: UInt64 = 1_000_000_000
@@ -944,7 +944,8 @@ final class LANMultiplayerService: ObservableObject {
     /// a crossing safe, clear pedestrians, or permit train movement.
     @discardableResult
     func requestRailTrainStop() -> UUID? {
-        guard isHosting, hasPlayablePeers, !railTrainMovementHeld,
+        guard isHosting, hasPlayablePeers, !isClockSynchronizing, hostClockStarted,
+              !railTrainMovementHeld,
               railTrainStopContext == nil, railTrainStopRound == nil,
               let localParticipantID, localParticipantID == sessionParticipantID,
               localGameGeneration == sessionGameGeneration,
@@ -1134,26 +1135,11 @@ final class LANMultiplayerService: ObservableObject {
         return railCrossingRegistration?.epoch == interlock.epoch
     }
 
-    /// Call only after locally clearing all earlier claims and arranging
-    /// enforcement of this epoch at every entry point. This grants no entry.
+    /// Full pedestrian and resident enforcement is not available yet.
+    /// Do not issue clear evidence from partial or presentation-only state.
     @discardableResult
     func confirmRailCrossingClear(epoch: UUID) -> Bool {
-        guard railCrossingRegistration?.epoch == epoch, let localParticipantID else { return false }
-        if isHosting {
-            guard var interlock = railCrossingInterlock else { return false }
-            do {
-                try interlock.confirmClear(participantID: localParticipantID, epoch: epoch)
-                railCrossingInterlock = interlock
-                return true
-            } catch {
-                return false
-            }
-        }
-        guard let id = clientPeerID, let peer = peers[id], peer.villageName != nil, peer.connectionReady,
-              peer.supportsRailCrossingRegistration else { return false }
-        let clear = RailCrossingMessage(action: .clear, epoch: epoch)
-        send(PeerMessage(kind: .railCrossingRegistration, railCrossingRegistration: clear), to: id)
-        return true
+        false
     }
 
     /// Diagnostic registration state only, not a safety or departure decision.
@@ -3215,15 +3201,9 @@ final class LANMultiplayerService: ObservableObject {
             railCrossingRegistration = LANRailCrossingRegistration(epoch: message.epoch,
                                                                     crossings: Set(crossings))
         case .clear:
-            guard isHosting, peer.role == .incomingClient, message.crossings == nil, message.claimID == nil,
-                  let participantID = peer.participantID, var interlock = railCrossingInterlock,
-                  interlock.epoch == message.epoch else { return }
-            do {
-                try interlock.confirmClear(participantID: participantID, epoch: message.epoch)
-                railCrossingInterlock = interlock
-            } catch {
-                return
-            }
+            // Existing peers cannot certify the still-unimplemented
+            // pedestrian/resident movement boundaries.
+            return
         case .invalidate:
             guard message.crossings == nil, message.claimID == nil,
                   railCrossingRegistration?.epoch == message.epoch,

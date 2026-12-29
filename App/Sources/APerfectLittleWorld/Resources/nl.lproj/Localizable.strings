@@ -1,6 +1,5 @@
 "nav.fair" = "Kermis";
 "table.title.fair" = "Kermis";
-"fair.tab.pending" = "De eetkramen werken nog niet.";
 "fair.entry.title" = "Kermisingang";
 "fair.entry.prompt" = "Entree kost %@ munten per dag. Opnieuw binnenkomen op dezelfde dag is gratis.";
 "fair.entry.action" = "Naar binnen";
@@ -16,8 +15,17 @@
 "fair.tab.wallet" = "Kermiskas";
 "fair.tab.prices" = "Souvenirprijzen (munten)";
 "fair.tab.stats" = "Statistieken";
-"fair.tab.statsPending" = "Bezoek- en verkoopcijfers zijn nog niet beschikbaar.";
 "fair.tab.unavailable" = "Kermisgegevens zijn niet beschikbaar.";
+"fair.stats.editions" = "Per editie";
+"fair.stats.edition" = "Kermiseditie vanaf dag %d";
+"fair.stats.total" = "Alle edities";
+"fair.stats.visits" = "Bezoeken aan attracties";
+"fair.stats.food" = "Verkoop bij eetkramen";
+"fair.stats.stall" = "Eetkraam (ID %lld)";
+"fair.stats.foodMissing" = "Verkoopcijfers van eetkramen zijn niet beschikbaar.";
+"fair.stats.countUnknown" = "Niet beschikbaar";
+"fair.ride.coaster" = "Achtbaan";
+"fair.ride.carousel" = "Carrousel";
 "fair.item.balloon" = "Ballon";
 "fair.item.toy" = "Knuffel";
 "fair.item.hat" = "Feesthoed";

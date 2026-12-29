@@ -8,6 +8,11 @@ import Testing
         world.roads = StarterLayout.sorted(StarterLayout.roadCells)
         world.squareCells = StarterLayout.sorted(StarterLayout.squareCells)
         world.squareFootpaths = nil
+        // This fixture represents a save from before the station and bus
+        // migrations. Their modern placements cannot be retained after the
+        // fixture replaces the roads with the old layout.
+        world.trainStation = nil
+        world.busService = nil
         for i in world.houses.indices {
             world.houses[i].position = [GridPoint(x: 2, y: 2), GridPoint(x: 7, y: 2)][i]
         }

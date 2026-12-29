@@ -35,6 +35,26 @@ struct RailCrossingGeometry {
         case unknown
     }
 
+    /// Only excludes a repositioning across the track corridor. This is not
+    /// evidence of an unobstructed escape or of clearance from moving actors.
+    static func fairEvacuationAvoidsTracks(snapshot: WorldSnapshot, connection: LANRailConnection,
+                                           from: Point, to: Point) -> Bool {
+        guard from.isValid, to.isValid, let station = snapshot.trainStation,
+              connection.villages.allSatisfy({
+                  $0.isConnected && !$0.isRecoveryOnly && $0.layout != nil
+              }),
+              let placements = connection.placements(), placements.count >= 2,
+              let local = placements.first(where: { $0.participantID == connection.localParticipantID }),
+              local.station == station.position,
+              placements.allSatisfy({ $0.station.y == station.position.y }) else { return false }
+        let trackY = Double(station.position.y)
+        // Wider than the rendered rails and crossing arms; do not infer a
+        // crossing permit or a complete train/person footprint from this.
+        let margin = 2.0
+        return (from.y < trackY - margin && to.y < trackY - margin) ||
+            (from.y > trackY + margin && to.y > trackY + margin)
+    }
+
     let trackSections: [TrackSection]
     private let minX: Double
     private let maxX: Double

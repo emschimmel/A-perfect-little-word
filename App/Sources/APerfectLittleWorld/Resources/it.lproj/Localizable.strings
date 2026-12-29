@@ -1,6 +1,5 @@
 "nav.fair" = "Luna park";
 "table.title.fair" = "Luna park";
-"fair.tab.pending" = "I chioschi di cibo non funzionano ancora.";
 "fair.entry.title" = "Ingresso al luna park";
 "fair.entry.prompt" = "L'ingresso costa %@ monete al giorno. Rientrare lo stesso giorno è gratuito.";
 "fair.entry.action" = "Entra";
@@ -16,8 +15,17 @@
 "fair.tab.wallet" = "Cassa del luna park";
 "fair.tab.prices" = "Prezzi dei souvenir (monete)";
 "fair.tab.stats" = "Statistiche";
-"fair.tab.statsPending" = "I dati sulle visite e sulle vendite non sono ancora disponibili.";
 "fair.tab.unavailable" = "Le informazioni sul luna park non sono disponibili.";
+"fair.stats.editions" = "Per edizione";
+"fair.stats.edition" = "Edizione della fiera dal giorno %d";
+"fair.stats.total" = "Tutte le edizioni";
+"fair.stats.visits" = "Visite alle attrazioni";
+"fair.stats.food" = "Vendite dei chioschi di cibo";
+"fair.stats.stall" = "Chiosco di cibo (ID %lld)";
+"fair.stats.foodMissing" = "I dati sulle vendite dei chioschi non sono disponibili.";
+"fair.stats.countUnknown" = "Non disponibile";
+"fair.ride.coaster" = "Montagne russe";
+"fair.ride.carousel" = "Giostra";
 "fair.item.balloon" = "Palloncino";
 "fair.item.toy" = "Peluche";
 "fair.item.hat" = "Cappellino da festa";

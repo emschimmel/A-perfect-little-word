@@ -215,7 +215,8 @@ import Testing
         #expect(e.productStocks().first(where: { $0.product == .furniture })?.quantity == 10)
         e.world.houses[0].tools = []
         e.world.houses[0].goods = 3
-        e.world.houses[0].identifiedGoods = [.init(product: .woodDecoration, quantity: 3)]
+        e.world.houses[0].identifiedGoods = [.init(product: .woodDecoration, quantity: 3,
+                                                  subtype: CraftedProductSubtype.defaultSubtype(for: .woodDecoration))]
         e.prepareMarketDay()
         #expect(e.world.marketDay?.offers.first?.product == .woodDecoration)
         #expect(e.world.houses[0].goods == 0)
@@ -276,6 +277,7 @@ import Testing
         }
         w.people[0].skills = [.init(skill: .ironWorking, level: 16)]
         w.people[1].skills = []
+        w.people[1].isDead = true
         let e = GameEngine(world: w)
         e.assignJobs()
         #expect(e.world.people[0].job?.productTool == .pickaxe)

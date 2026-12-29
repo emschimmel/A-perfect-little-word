@@ -1,5 +1,5 @@
 /// Stable semantic identities for the two current Walk attractions.
-public enum FairWalkAttraction: String, Codable, Sendable {
+public enum FairWalkAttraction: String, Codable, CaseIterable, Hashable, Sendable {
     case rollerCoaster, carousel
 }
 

@@ -17,6 +17,9 @@ import Testing
         let chick = try engine.addCoopAnimal(coopID: coop, animal: .chick(motherID: mother.id))
         engine.world.day += Balance.chickMaturityDays
         engine.world.minute = 299
+        // D-802/D-805: jumping the day skips the regular publication; restore
+        // the issue a played game (or a reload) has, so only coop state differs.
+        engine.restoreNewspaperForLegacySave()
         engine.world.coops[0].collections = []
         engine.advanceCoops()
         #expect(engine.world.coops[0].animals.first { $0.id == chick }?.kind == .chick)

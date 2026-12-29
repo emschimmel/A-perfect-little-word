@@ -310,14 +310,17 @@ import Testing
         let start = house.position
         let next = GridPoint(x: start.x + 1, y: start.y)
         world.people[0].position = start
-        world.people[0].journey = .init(purpose: .workplace, points: [start, next], remainingOnEdge: 0.5)
+        var oldJourney = World.Journey(purpose: .workplace, points: [start, next])
+        oldJourney.remainingOnEdge = world.journeyStepMinutes(oldJourney, at: 0) / 2
+        let remaining = oldJourney.remainingOnEdge
+        world.people[0].journey = oldJourney
         world.people[0].job = .init(kind: .craftIron, buildingID: nil, skill: 1, reservedCraftInput: 10)
         let engine = GameEngine(world: world)
         let duration = try #require(engine.world.routeTimes(engine.world.people[0].journey).steps.first)
         _ = try engine.visitorGatheringWork(residentID: world.people[0].id, task: .wood).get()
         let journey = try #require(engine.world.people[0].journey)
         #expect(Array(journey.points.prefix(2)) == [next, start])
-        #expect(abs(journey.remainingOnEdge - (duration - 0.5)) < 0.00001)
+        #expect(abs(journey.remainingOnEdge - (duration - remaining)) < 0.00001)
         #expect(engine.world.houses.first { $0.id == house.id }?.iron == house.iron + 10)
         let restored = GameEngine(world: try roundTrippedWorld(engine.world))
         engine.advance(minutes: 50)
@@ -339,8 +342,10 @@ import Testing
         let next = GridPoint(x: start.x + 1, y: start.y)
         world.people[0].position = start
         world.people[0].job = .init(kind: .iron, buildingID: ironOffice.id, skill: 10)
-        world.people[0].journey = .init(purpose: purpose, points: [start, next],
-                                        remainingOnEdge: 0.5, targetID: oldTarget.id)
+        var oldJourney = World.Journey(purpose: purpose, points: [start, next], targetID: oldTarget.id)
+        oldJourney.remainingOnEdge = world.journeyStepMinutes(oldJourney, at: 0) / 2
+        let remaining = oldJourney.remainingOnEdge
+        world.people[0].journey = oldJourney
         let engine = GameEngine(world: world)
         let before = try encoded(engine.world)
         let duration = try #require(engine.world.routeTimes(engine.world.people[0].journey).steps.first)
@@ -351,7 +356,7 @@ import Testing
         #expect(journey.purpose == .workplace)
         #expect(journey.targetID == nil)
         #expect(Array(journey.points.prefix(2)) == [next, start])
-        #expect(abs(journey.remainingOnEdge - (duration - 0.5)) < 0.00001)
+        #expect(abs(journey.remainingOnEdge - (duration - remaining)) < 0.00001)
         #expect(engine.world.people[0].job?.kind == .wood)
         #expect(engine.world.gatherables.contains { $0.id == oldTarget.id })
 

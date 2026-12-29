@@ -1,6 +1,5 @@
 "nav.fair" = "Fête foraine";
 "table.title.fair" = "Fête foraine";
-"fair.tab.pending" = "Les stands de nourriture ne fonctionnent pas encore.";
 "fair.entry.title" = "Entrée de la fête";
 "fair.entry.prompt" = "L'entrée coûte %@ pièces par jour. Revenir le même jour est gratuit.";
 "fair.entry.action" = "Entrer";
@@ -16,8 +15,17 @@
 "fair.tab.wallet" = "Caisse de la fête";
 "fair.tab.prices" = "Prix des souvenirs (pièces)";
 "fair.tab.stats" = "Statistiques";
-"fair.tab.statsPending" = "Les chiffres des visites et des ventes ne sont pas encore disponibles.";
 "fair.tab.unavailable" = "Les informations sur la fête ne sont pas disponibles.";
+"fair.stats.editions" = "Par édition";
+"fair.stats.edition" = "Édition de la fête à partir du jour %d";
+"fair.stats.total" = "Toutes les éditions";
+"fair.stats.visits" = "Visites des attractions";
+"fair.stats.food" = "Ventes des stands de nourriture";
+"fair.stats.stall" = "Stand de nourriture (ID %lld)";
+"fair.stats.foodMissing" = "Les chiffres de vente des stands ne sont pas disponibles.";
+"fair.stats.countUnknown" = "Indisponible";
+"fair.ride.coaster" = "Montagnes russes";
+"fair.ride.carousel" = "Carrousel";
 "fair.item.balloon" = "Ballon";
 "fair.item.toy" = "Peluche";
 "fair.item.hat" = "Chapeau de fête";

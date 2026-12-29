@@ -1359,7 +1359,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 85, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 86, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
@@ -1458,12 +1458,72 @@ public struct World: Codable, Sendable {
         result.restaurantDinners = restaurantDinnerViews
         result.hotel = hotel
         result.feast = feastView
+        let fairStatistics: FairStatisticsView = {
+            let recordedEditions = fairState?.editionStatistics ?? []
+            let attractionIDs = fairState?.attractionIDs
+            let hasUnassignedRideCounts = recordedEditions.contains { edition in
+                edition.attractionVisits.contains { count in
+                    guard let attractionIDs else { return true }
+                    return count.id != attractionIDs.rollerCoaster &&
+                        count.id != attractionIDs.carousel
+                }
+            }
+            let editions = recordedEditions.map { edition in
+                let hasUnassignedCounts = edition.attractionVisits.contains { count in
+                    guard let attractionIDs else { return true }
+                    return count.id != attractionIDs.rollerCoaster &&
+                        count.id != attractionIDs.carousel
+                }
+                let attractions = FairWalkAttraction.allCases.map { attraction in
+                    let id = attractionIDs?.id(for: attraction)
+                    let count = id.flatMap { id in
+                        edition.attractionVisits.first { $0.id == id }?.value
+                    } ?? 0
+                    return FairAttractionCountView(
+                        attraction: attraction,
+                        attractionID: id,
+                        visits: hasUnassignedCounts ? nil : count
+                    )
+                }
+                let foodStalls = edition.foodStallSales.map {
+                    FairFoodStallCountView(stallID: $0.id, sales: $0.value)
+                }
+                return FairEditionStatisticsView(
+                    startDay: edition.startDay,
+                    attractions: attractions,
+                    foodStalls: foodStalls
+                )
+            }
+            let attractions = FairWalkAttraction.allCases.map { attraction in
+                let id = attractionIDs?.id(for: attraction)
+                let total = id.map { fairState?.totalAttractionVisits(id: $0) ?? 0 } ?? 0
+                return FairAttractionStatisticsView(
+                    attraction: attraction,
+                    attractionID: id,
+                    totalVisits: hasUnassignedRideCounts ? nil : total
+                )
+            }
+            let stallIDs = Set(recordedEditions.flatMap(\.foodStallSales).map(\.id)).sorted()
+            let foodStalls = stallIDs.map { id in
+                FairFoodStallStatisticsView(
+                    stallID: id,
+                    totalSales: fairState?.totalFoodStallSales(id: id) ?? 0
+                )
+            }
+            return FairStatisticsView(
+                editions: editions,
+                attractions: attractions,
+                foodStalls: foodStalls,
+                foodSalesAvailable: !foodStalls.isEmpty
+            )
+        }()
         result.fair = FairView(wallet: fairState?.wallet ?? 0,
             editionStartDays: fairState?.editionStartDays ?? [],
             isFairWeek: WorldCalendar.fairEditionStartDay(day: day) != nil,
             isOpen: WorldCalendar.isFairOpen(day: day, minute: minute),
             souvenirPrices: fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice),
-            siteAvailability: GameEngine(projecting: self).fairSiteAvailability().view)
+            siteAvailability: GameEngine(projecting: self).fairSiteAvailability().view,
+            statistics: fairStatistics)
         if let issue = newspaperIssue {
             let suitable: Set<EventKind> = [.catCatchesMouse, .gatheringChest, .marketOpened,
                 .buildingCompleted, .buildingUpgradeCompleted, .skillLevelUp, .feastStarted, .birth]

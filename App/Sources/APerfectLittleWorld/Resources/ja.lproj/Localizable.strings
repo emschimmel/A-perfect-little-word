@@ -1,6 +1,5 @@
 "nav.fair" = "移動遊園地";
 "table.title.fair" = "移動遊園地";
-"fair.tab.pending" = "飲食屋台はまだ利用できません。";
 "fair.entry.title" = "遊園地の入口";
 "fair.entry.prompt" = "入場料は1日%@コインです。同じ日の再入場は無料です。";
 "fair.entry.action" = "入場する";
@@ -16,8 +15,17 @@
 "fair.tab.wallet" = "遊園地の資金";
 "fair.tab.prices" = "お土産の価格（コイン）";
 "fair.tab.stats" = "統計";
-"fair.tab.statsPending" = "来場数と売上数はまだ利用できません。";
 "fair.tab.unavailable" = "遊園地の情報を利用できません。";
+"fair.stats.editions" = "開催ごと";
+"fair.stats.edition" = "第%d日からの遊園地";
+"fair.stats.total" = "全開催の合計";
+"fair.stats.visits" = "アトラクションの利用回数";
+"fair.stats.food" = "飲食屋台の販売";
+"fair.stats.stall" = "飲食屋台（ID %lld）";
+"fair.stats.foodMissing" = "飲食屋台の販売数は利用できません。";
+"fair.stats.countUnknown" = "利用不可";
+"fair.ride.coaster" = "ジェットコースター";
+"fair.ride.carousel" = "メリーゴーラウンド";
 "fair.item.balloon" = "風船";
 "fair.item.toy" = "ぬいぐるみ";
 "fair.item.hat" = "パーティー帽子";

@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-// Engine <-> UI data contract, schemaVersion 85 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 86 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -737,7 +737,106 @@ public struct FairSiteAvailabilityView: Codable, Equatable, Sendable {
     }
 }
 
-/// Calendar, saved cash and site status; attendance and rides are not yet modeled.
+public struct FairAttractionCountView: Codable, Equatable, Sendable {
+    public let attraction: FairWalkAttraction
+    /// Nil when historical ride counts cannot be assigned to this attraction.
+    public let attractionID: ID?
+    /// Nil when this count is unknown; zero means no recorded starts.
+    public let visits: Int?
+}
+
+public struct FairFoodStallCountView: Codable, Equatable, Sendable {
+    public let stallID: ID
+    public let sales: Int
+}
+
+public struct FairEditionStatisticsView: Codable, Equatable, Sendable {
+    public let startDay: Int
+    public let attractions: [FairAttractionCountView]
+    /// Only stalls with actual recorded portions are included.
+    public let foodStalls: [FairFoodStallCountView]
+}
+
+public struct FairAttractionStatisticsView: Codable, Equatable, Sendable {
+    public let attraction: FairWalkAttraction
+    /// Nil when historical ride counts cannot be assigned to this attraction.
+    public let attractionID: ID?
+    /// Nil if any historical count cannot be assigned to this attraction.
+    public let totalVisits: Int?
+}
+
+public struct FairFoodStallStatisticsView: Codable, Equatable, Sendable {
+    public let stallID: ID
+    public let totalSales: Int
+}
+
+public struct FairStatisticsView: Codable, Equatable, Sendable {
+    public let editions: [FairEditionStatisticsView]
+    public let attractions: [FairAttractionStatisticsView]
+    /// Includes only stalls with actual recorded sales.
+    public let foodStalls: [FairFoodStallStatisticsView]
+    /// False means no food-stall sales are available, not that sales were zero.
+    public let foodSalesAvailable: Bool
+
+    fileprivate func isValid(editionStartDays: [Int]) -> Bool {
+        guard editions.map(\.startDay) == editionStartDays,
+              foodSalesAvailable == !foodStalls.isEmpty,
+              attractions.map(\.attraction) == FairWalkAttraction.allCases,
+              attractions.allSatisfy({
+                  ($0.attractionID.map { $0 > 0 } ?? true) &&
+                      ($0.totalVisits.map { $0 >= 0 } ?? true)
+              }),
+              editions.allSatisfy({ edition in
+                  edition.attractions.map(\.attraction) == FairWalkAttraction.allCases &&
+                      edition.attractions.allSatisfy({
+                          ($0.attractionID.map { $0 > 0 } ?? true) &&
+                              ($0.visits.map { $0 >= 0 } ?? true)
+                      }) &&
+                      edition.foodStalls.allSatisfy { $0.stallID > 0 && $0.sales > 0 } &&
+                      zip(edition.foodStalls, edition.foodStalls.dropFirst())
+                          .allSatisfy { $0.stallID < $1.stallID }
+              }),
+              foodStalls.allSatisfy({ $0.stallID > 0 && $0.totalSales > 0 }),
+              zip(foodStalls, foodStalls.dropFirst()).allSatisfy({ $0.stallID < $1.stallID })
+        else { return false }
+
+        func total(_ values: [Int]) -> Int? {
+            var result = 0
+            for value in values {
+                let (next, overflow) = result.addingReportingOverflow(value)
+                guard !overflow else { return nil }
+                result = next
+            }
+            return result
+        }
+
+        for attraction in FairWalkAttraction.allCases {
+            let attractionTotal = attractions.first { $0.attraction == attraction }
+            guard editions.allSatisfy({
+                $0.attractions.first { $0.attraction == attraction }?.attractionID ==
+                    attractionTotal?.attractionID
+            }) else { return false }
+            let editionCounts = editions.compactMap {
+                $0.attractions.first { $0.attraction == attraction }?.visits
+            }
+            if editionCounts.count == editions.count {
+                guard let totalVisits = attractionTotal?.totalVisits,
+                      total(editionCounts.compactMap { $0 }) == totalVisits else { return false }
+            } else if attractionTotal?.totalVisits != nil {
+                return false
+            }
+        }
+
+        let allEditionStallIDs = Set(editions.flatMap(\.foodStalls).map(\.stallID))
+        guard allEditionStallIDs == Set(foodStalls.map(\.stallID)) else { return false }
+        return foodStalls.allSatisfy { stall in
+            let sales = editions.flatMap(\.foodStalls).filter { $0.stallID == stall.stallID }.map(\.sales)
+            return total(sales) == stall.totalSales
+        }
+    }
+}
+
+/// Calendar, saved cash, actual counts and site status.
 public struct FairView: Codable, Sendable {
     public var wallet: Int
     public var editionStartDays: [Int]
@@ -747,6 +846,8 @@ public struct FairView: Codable, Sendable {
     public var souvenirPrices: FairSouvenirPrices? = nil
     /// Nil for snapshots predating v85; unknown is not a usable site.
     public var siteAvailability: FairSiteAvailabilityView? = nil
+    /// Nil for snapshots predating v86.
+    public var statistics: FairStatisticsView? = nil
 }
 
 public struct WorldSnapshot: Codable, Sendable {
@@ -759,7 +860,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 85
+    public var schemaVersion: Int       // == 86
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -996,6 +1097,13 @@ extension WorldSnapshot {
         } else if schemaVersion >= 85 {
             throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                 debugDescription: "v85 fair requires site availability.")
+        }
+        if schemaVersion >= 86 {
+            guard let fair, let statistics = fair.statistics,
+                  statistics.isValid(editionStartDays: fair.editionStartDays) else {
+                throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                    debugDescription: "v86 fair requires valid per-edition and cumulative statistics.")
+            }
         }
         if schemaVersion >= 70 && !container.contains(.newspaper) {
             throw DecodingError.keyNotFound(CodingKeys.newspaper,

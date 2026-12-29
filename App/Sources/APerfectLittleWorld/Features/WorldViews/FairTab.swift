@@ -8,7 +8,6 @@ struct FairTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(preferences.text("fair.tab.pending")).foregroundStyle(.secondary)
             if let fair {
                 HStack {
                     Text(preferences.text("fair.tab.wallet")).font(.headline)
@@ -26,9 +25,90 @@ struct FairTab: View {
                 Text(preferences.text("fair.tab.unavailable")).foregroundStyle(.secondary)
             }
             Text(preferences.text("fair.tab.stats")).font(.headline)
-            Text(preferences.text("fair.tab.statsPending")).foregroundStyle(.secondary)
+            if let statistics = fair?.statistics {
+                FairStatisticsPanel(statistics: statistics)
+            } else {
+                Text(preferences.text("fair.tab.unavailable")).foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct FairStatisticsPanel: View {
+    let statistics: FairStatisticsView
+    @EnvironmentObject private var preferences: Preferences
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(preferences.text("fair.stats.editions")).font(.subheadline)
+            ForEach(statistics.editions, id: \.startDay) { edition in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(AppLocalization.format("fair.stats.edition", language: preferences.language,
+                                                edition.startDay))
+                        .font(.subheadline)
+                    Text(preferences.text("fair.stats.visits")).font(.caption)
+                    ForEach(edition.attractions, id: \.attraction) { count in
+                        statisticRow(preferences.text(attractionKey(count.attraction)), value: count.visits)
+                    }
+                    Text(preferences.text("fair.stats.food")).font(.caption)
+                    foodStallRows(in: edition.foodStalls)
+                }
+                .padding(.leading, 8)
+            }
+
+            Text(preferences.text("fair.stats.total")).font(.subheadline)
+            Text(preferences.text("fair.stats.visits")).font(.caption)
+            ForEach(statistics.attractions, id: \.attraction) { count in
+                statisticRow(preferences.text(attractionKey(count.attraction)), value: count.totalVisits)
+            }
+            Text(preferences.text("fair.stats.food")).font(.caption)
+            if statistics.foodSalesAvailable {
+                ForEach(statistics.foodStalls, id: \.stallID) { stall in
+                    statisticRow(stallName(stall.stallID), value: stall.totalSales)
+                }
+            } else {
+                Text(preferences.text("fair.stats.foodMissing"))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func foodStallRows(in editionStalls: [FairFoodStallCountView]) -> some View {
+        if statistics.foodSalesAvailable {
+            ForEach(statistics.foodStalls, id: \.stallID) { stall in
+                let sales = editionStalls.first { $0.stallID == stall.stallID }?.sales
+                statisticRow(stallName(stall.stallID), value: sales)
+            }
+        } else {
+            Text(preferences.text("fair.stats.foodMissing"))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func statisticRow(_ label: String, value: Int?) -> some View {
+        HStack {
+            Text(label)
+            Spacer(minLength: 8)
+            if let value {
+                Text("\(value)").monospacedDigit()
+            } else {
+                Text(preferences.text("fair.stats.countUnknown"))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func attractionKey(_ attraction: FairWalkAttraction) -> String {
+        switch attraction {
+        case .rollerCoaster: "fair.ride.coaster"
+        case .carousel: "fair.ride.carousel"
+        }
+    }
+
+    private func stallName(_ id: ID) -> String {
+        AppLocalization.format("fair.stats.stall", language: preferences.language, id)
     }
 }
 
