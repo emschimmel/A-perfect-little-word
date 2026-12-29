@@ -199,7 +199,9 @@ LAN server may update the **web** frontend to follow Mac-frontend changes.
 - **Daily automation:** use `scripts/server-sync-web-frontend-daily.sh` from
   cron/systemd on the Linux host. Configure OpenCode on that host with
   non-interactive permissions/autonomous execution so the run does not block on
-  approval prompts.
+  approval prompts. Use a server-only global OpenCode config on that Linux host
+  (example: `scripts/opencode-server-config.example.jsonc` copied to
+  `~/.config/opencode/opencode.jsonc`), not on this Mac.
 
 ## Architecture
 

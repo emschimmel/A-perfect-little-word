@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // SERVER-ONLY example config for autonomous web-frontend sync on the Linux LAN host.
+  // Install this as ~/.config/opencode/opencode.jsonc on the SERVER (not on the Mac laptop).
+  //
+  // Purpose: allow the daily web-sync script to run without permission prompts.
+  // Scope: this machine is dedicated to web frontend sync/hosting; it must still never touch App/.
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" }
+  ]
+}

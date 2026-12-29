@@ -576,7 +576,7 @@ extension GameEngine {
               (world.remoteVisitorBusActions ?? []).isEmpty else { return }
         if case .bus = world.visitorAction { return }
 
-        let occupied = busOccupiedCells().union(service.stationFootprint)
+        let occupied = busOccupiedCells().union(service.stationFootprint).union(world.fairSiteClearance)
         var candidates: [Set<GridPoint>] = []
         if rows.allSatisfy({ roads.contains(GridPoint(x: column, y: $0)) }) {
             for offset in [-1, 1] {

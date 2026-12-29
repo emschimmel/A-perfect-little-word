@@ -80,7 +80,10 @@ Daily cron example (server local time, 23:30):
 
 For unattended runs, configure OpenCode on the server to run autonomously (no
 approval prompts blocking execution), and keep the server role scoped to web
-frontend changes only. If your OpenCode CLI needs explicit run flags, use
+frontend changes only. On the Linux server, install a server-only OpenCode
+config (for example copy `scripts/opencode-server-config.example.jsonc` to
+`~/.config/opencode/opencode.jsonc`) so tool permissions do not block/reject
+automated runs. If your OpenCode CLI needs explicit run flags, use
 `OPENCODE_RUN_ARGS` or `OPENCODE_RUN_CMD` (see script `--help`).
 
 ## Requirements

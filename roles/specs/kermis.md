@@ -9,16 +9,23 @@ error; its diagnostic is logged. The year-round tab displays the wallet, allows
 inline editing of attraction names and the three saved souvenir prices, and
 clearly marks unavailable statistics.
 Interactive validation remains open. The terrain, attendance and rides remain
-open. GameCore has a not-yet-connected operation for external visitor
-admission, with persisted receipts for successful remote requests; until access
-is connected, the wallet has no income or expenses.
-remaining implementation choices and dependencies are listed separately.
+incomplete. A solo Walk visitor can request admission to a reserved site and
+start either ride; payment and ride starts are saved before confirmation.
+Resident visits and food service are not connected. Remote admission receipts
+exist in GameCore, but multiplayer access remains closed until the railway and
+recovery protocol are safe. Remaining implementation choices and dependencies
+are listed separately.
 GameCore initializes and saves per-edition attraction and food-stall count
-storage when its calendar reaches an edition. Existing saves acquire empty
-counts because rides and fair food service have not yet been implemented.
+storage when its calendar reaches an edition. Older saves acquire empty counts
+without inventing historical visits or sales.
 Per-edition and cumulative ride-start counts are projected in the snapshot and
-shown in the year-round tab; no visits are recorded until ride actions are
-connected. Food-stall sales remain unavailable until food service is connected.
+shown in the year-round tab; solo Walk ride starts are counted. Food-stall sales
+remain unavailable until food service is connected.
+During a fair week, new construction, immigrant roads and buildings, replenished
+resources, and newly placed meadows, bus stations and hotels avoid the reserved
+site and its existing obstacle margin. This reservation expires outside the fair
+week; existing obstructions still make the site unavailable rather than being
+moved.
 
 ## Goal
 

@@ -11,7 +11,9 @@ enum RoadWideningMigration {
         if let expandedRoads {
             guard Set(original.roads).isSubset(of: expandedRoads),
                   expandedRoads.isDisjoint(with: water.union([original.main.position])),
-                  expandedRoads.isDisjoint(with: reserved) else { return nil }
+                  expandedRoads.isDisjoint(with: reserved),
+                  expandedRoads.subtracting(original.roads).isDisjoint(with: original.fairSiteClearance)
+            else { return nil }
             if let paths = original.squareFootpaths {
                 guard expandedRoads.isDisjoint(with: Set(original.squareCells).union(paths)) else { return nil }
             }
@@ -23,6 +25,7 @@ enum RoadWideningMigration {
         }
         result.roads = StarterLayout.sorted(roads)
         var occupied = water.union(roads).union([original.main.position]).union(reserved)
+        occupied.formUnion(original.fairSiteClearance)
         occupied.formUnion(original.squareCells)
         occupied.formUnion(original.squareFootpaths ?? [])
         if original.squareFootpaths != nil {
