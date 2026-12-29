@@ -2,12 +2,18 @@ import AppKit
 import GameCore
 import SceneKit
 
-/// Decorative, unstaffed stall only. A caller must supply a validated site;
-/// this does not establish an entrance, railway crossing, or Walk access.
+/// A caller must supply a validated site; scenery does not establish access.
 enum FairFoodStallScenery {
     enum Appearance {
         case red
         case teal
+
+        fileprivate var side: FairFoodStallSide {
+            switch self {
+            case .red: .west
+            case .teal: .east
+            }
+        }
 
         fileprivate var canopy: String {
             switch self {
@@ -21,12 +27,11 @@ enum FairFoodStallScenery {
     static let width: CGFloat = 1.52
     static let depth: CGFloat = 0.88
 
-    /// Older snapshots and days outside fair week must not show the temporary
-    /// stall. It does not represent an employee, serving, sales or admission.
+    /// Older snapshots and days outside fair week do not show temporary stalls.
     static func make(snapshot: WorldSnapshot, appearance: Appearance) -> SCNNode? {
         guard snapshot.fair?.isFairWeek == true else { return nil }
         let group = SCNNode()
-        group.name = "fairFoodStall"
+        group.name = "fairFoodStall:\(appearance.side.rawValue)"
         box(group, "stallBody", 1.35, 0.55, 0.7, 0, 0.29, 0, "#b98253")
         box(group, "stallCounter", 1.46, 0.08, 0.82, 0, 0.60, 0, "#f0d7ae")
         for px: Float in [-0.62, 0.62] {
@@ -52,6 +57,20 @@ enum FairFoodStallScenery {
             bread.scale = SCNVector3(1.3, 0.65, 0.8)
             bread.position = SCNVector3(0.18 + Float(index) * 0.26, 0.70, 0)
             group.addChildNode(bread)
+        }
+        if let staff = snapshot.fair?.foodStalls?.first(where: {
+            $0.side == appearance.side && $0.isStaffed && $0.staffing?.residentID == nil
+        }) {
+            let attendant = SCNNode()
+            attendant.name = "fairStallAttendant:\(staff.staffID)"
+            group.addChildNode(attendant)
+            box(attendant, "fairAttendantBody", 0.30, 0.50, 0.24, 0, 0.54, 0.10, "#e5d6ba")
+            let head = SCNNode(geometry: SCNSphere(radius: 0.16))
+            head.name = "fairAttendantHead"
+            head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#edc19a")
+            head.position = SCNVector3(0, 0.93, 0.10)
+            attendant.addChildNode(head)
+            box(attendant, "fairAttendantHat", 0.30, 0.10, 0.28, 0, 1.10, 0.10, appearance.canopy)
         }
         return group
     }

@@ -73,7 +73,16 @@ extension GameEngine {
                 continue
             }
             let earned = numerator / Balance.residentWorkdayMinutes
-            let delta = max(0, earned - order.creditedUnits)
+            let baseDelta = max(0, earned - order.creditedUnits)
+            guard let bonus = fairBonusForWorkMinute(
+                rate: rate, duration: Balance.residentWorkdayMinutes,
+                person: world.people[i], remainder: order.fairBonusRemainder
+            ) else { continue }
+            let (delta, deltaOverflow) = baseDelta.addingReportingOverflow(bonus.units)
+            guard !deltaOverflow else {
+                world.simulationError = "Divine construction bonus overflow for resident \(world.people[i].id)."
+                continue
+            }
             let (units, unitsOverflow) = (project?.workUnits ?? firstMarket!.workUnits).addingReportingOverflow(delta)
             guard !unitsOverflow else {
                 world.simulationError = "Divine construction progress overflow for project \(building.id)."
@@ -81,6 +90,7 @@ extension GameEngine {
             }
             order.workedMinutes = minutes
             order.creditedUnits = earned
+            order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
             order.lastWorkDay = world.day
             if var current = project {
                 current.workUnits = units

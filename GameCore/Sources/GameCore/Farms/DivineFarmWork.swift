@@ -281,7 +281,16 @@ extension GameEngine {
             let duration = Balance.residentWorkdayMinutes
             let earned = job.output * (minutes % duration) / duration +
                 (minutes / duration) * job.output
-            let delta = max(0, earned - order.creditedOutput)
+            let baseDelta = max(0, earned - order.creditedOutput)
+            guard let bonus = fairBonusForWorkMinute(
+                rate: job.output, duration: duration, person: world.people[i],
+                remainder: order.fairBonusRemainder
+            ) else { continue }
+            let (delta, deltaOverflow) = baseDelta.addingReportingOverflow(bonus.units)
+            guard !deltaOverflow else {
+                world.simulationError = "Divine farm bonus overflow for resident \(world.people[i].id)."
+                continue
+            }
             if delta > 0 {
                 let produced = world.buildings[buildingIndex].farmProductionDay == world.day
                     ? (world.buildings[buildingIndex].farmProductionAmount ?? 0) : 0
@@ -299,6 +308,7 @@ extension GameEngine {
                 order.creditedOutput = earned
                 recordDailyProduction(for: i, resource: .food, amount: delta)
             }
+            order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
             awardResidentXP(i, skill: .farming,
                 amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes))
             world.people[i].workedToday = true

@@ -449,6 +449,8 @@ extension GameEngine {
         guard let objectIndex = world.gatherables.firstIndex(where: { $0.id == id }),
               let job = world.people[i].job, let kind = job.kind.objectKind,
               world.gatherables[objectIndex].kind == kind else { return }
+        let baseYield = kind.fullDayYield / Balance.objectsPerWorkday
+        guard let yield = residentWorkOutput(baseYield, person: world.people[i]) else { return }
         guard carryFruit(from: kind == .tree ? world.gatherables[objectIndex].fruitTree : nil, by: i) else {
             world.simulationError = "Cannot record gathered fruit for resident \(world.people[i].id)."
             return
@@ -460,8 +462,6 @@ extension GameEngine {
         recordFarmSettlementWork(i, job: job, qualifies: true)
         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
         world.people[i].carriedResource = kind.resource
-        let baseYield = kind.fullDayYield / Balance.objectsPerWorkday
-        let yield = max(0, Int((Double(baseYield) * world.moodProductionMultiplier(for: world.people[i].id)).rounded())) // D-823
         let relevantSkill = world.people[i].skills.first(where: { $0.skill == job.kind.skill })?.level ?? job.skill
         world.refreshOverstockMood(personID: world.people[i].id, homeID: world.people[i].homeID, resource: kind.resource, relevantSkillLevel: relevantSkill)
         if kind.resource == .food {

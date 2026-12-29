@@ -3856,6 +3856,43 @@ struct SceneBuilder {
             smile.position = SCNVector3(x, x == 0 ? 0.69 : 0.70, 0.18)
             group.addChildNode(smile)
         }
+        switch worker.fairSouvenir {
+        case .balloon:
+            cylinder(group, 0.008, 0.68, 0.35, 0.53, 0.04, Palette.color("#ece5dd"))
+            let balloon = SCNNode(geometry: SCNSphere(radius: 0.16))
+            balloon.name = "fairSouvenirBalloon"
+            balloon.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e85b83")
+            balloon.scale = SCNVector3(0.85, 1.15, 0.85)
+            balloon.position = SCNVector3(0.35, 0.94, 0.04)
+            group.addChildNode(balloon)
+        case .cuddlyToy:
+            let toy = SCNNode()
+            toy.name = "fairSouvenirToy"
+            toy.position = SCNVector3(0.34, 0.22, 0.12)
+            group.addChildNode(toy)
+            let body = SCNNode(geometry: SCNSphere(radius: 0.12))
+            body.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b78762")
+            body.scale = SCNVector3(0.85, 1.2, 0.75)
+            toy.addChildNode(body)
+            let head = SCNNode(geometry: SCNSphere(radius: 0.095))
+            head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b78762")
+            head.position.y = 0.15
+            toy.addChildNode(head)
+            for side: Float in [-1, 1] {
+                let ear = SCNNode(geometry: SCNSphere(radius: 0.04))
+                ear.geometry?.firstMaterial?.diffuse.contents = Palette.color("#b78762")
+                ear.position = SCNVector3(side * 0.07, 0.22, 0)
+                toy.addChildNode(ear)
+            }
+        case .partyHat:
+            let hat = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.16, height: 0.3))
+            hat.name = "fairSouvenirHat"
+            hat.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e9ad45")
+            hat.position = SCNVector3(0, 1.08, 0)
+            group.addChildNode(hat)
+        case nil:
+            break
+        }
         if worker.hasUmbrella {
             cylinder(group, 0.03, 0.65, 0.2, 0.85, 0, Palette.color("#735c54"))
             roof(group, radius: 0.5, height: 0.25, x: 0.2, y: 1.22, z: 0, color: Palette.color("#d87783"), segments: 12)

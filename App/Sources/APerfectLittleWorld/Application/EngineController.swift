@@ -115,6 +115,8 @@ final class EngineController: ObservableObject {
     private var knownEventIDs: Set<ID> = []
     private var queuedNotifications: [GameEventView] = []
     private var engine: GameEngine?
+    var fairResidentSoloAvailable: () -> Bool = { false }
+    var fairResidentRidesAvailable: () -> Bool = { false }
     private let clockNow: () -> UInt64
     private struct GatheringClock {
         let token: UUID
@@ -421,6 +423,40 @@ final class EngineController: ObservableObject {
     /// Persist the counted start before the scene is allowed to board a rider.
     func startLocalFairRide(_ attraction: FairWalkAttraction, site: FairSiteView,
                             day: Int, expectedGeneration: Int) -> FairRideStartOutcome {
+        switch commitLocalFairAction(site: site, day: day, expectedGeneration: expectedGeneration,
+                                     isClosed: { $0 == .fairClosed },
+                                     action: { $0.recordLocalFairRideStart(attraction) }) {
+        case .committed: .started
+        case .closed: .closed
+        case .unavailable: .unavailable
+        case .saveFailed: .saveFailed
+        }
+    }
+
+    enum FairFoodOutcome {
+        case served, closed, unavailable, saveFailed
+    }
+
+    func serveLocalFairFood(_ side: FairFoodStallSide, site: FairSiteView,
+                            day: Int, expectedGeneration: Int) -> FairFoodOutcome {
+        switch commitLocalFairAction(site: site, day: day, expectedGeneration: expectedGeneration,
+                                     isClosed: { $0 == .fairClosed },
+                                     action: { $0.recordLocalFairFoodPortion(side) }) {
+        case .committed: .served
+        case .closed: .closed
+        case .unavailable: .unavailable
+        case .saveFailed: .saveFailed
+        }
+    }
+
+    private enum FairCommitOutcome {
+        case committed, closed, unavailable, saveFailed
+    }
+
+    private func commitLocalFairAction<Failure: Error>(
+        site: FairSiteView, day: Int, expectedGeneration: Int,
+        isClosed: (Failure) -> Bool, action: (GameEngine) -> Result<Void, Failure>
+    ) -> FairCommitOutcome {
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
               multiplayerClockSettings == nil, saveRoot != nil, activeGameID != nil,
               store != nil, snapshot.visitorAction == nil, !snapshot.isPaused else { return .unavailable }
@@ -438,10 +474,9 @@ final class EngineController: ObservableObject {
             let before = try encoder.encode(engine.world)
             let staged = GameEngine(world: engine.world)
             guard try encoder.encode(staged.world) == before else { return .unavailable }
-            switch staged.recordLocalFairRideStart(attraction) {
+            switch action(staged) {
             case .success: break
-            case .failure(.fairClosed): return .closed
-            case .failure: return .unavailable
+            case .failure(let error): return isClosed(error) ? .closed : .unavailable
             }
             let data = try encoder.encode(staged.world)
             let metadata = try JSONDecoder().decode(WorldMetadata.self, from: data)
@@ -453,7 +488,7 @@ final class EngineController: ObservableObject {
                                   pendingMinutes: pendingMinutes)
             try store.save(saved, summary: summary(for: stagedSnapshot, name: metadata.villageName),
                            visitorProfile: preferences.visitorProfile)
-            let liveResult = engine.recordLocalFairRideStart(attraction)
+            let liveResult = action(engine)
             let liveData = try? encoder.encode(engine.world)
             if case .failure = liveResult {
                 self.engine = staged
@@ -463,7 +498,7 @@ final class EngineController: ObservableObject {
             snapshot = (self.engine ?? staged).snapshot
             publishState()
             preferences.visitorProfileSaveDidSucceed()
-            return .started
+            return .committed
         } catch {
             persistenceIssue = localizedError("storage.saveError", error)
             return .saveFailed
@@ -2422,8 +2457,19 @@ final class EngineController: ObservableObject {
         publishState()
     }
 
+    func prepareFairSafeNetworkSession() -> Bool {
+        tick()
+        guard let engine else { return false }
+        return engine.setFairResidentSoloEnabled(false)
+    }
+
     private func advanceSimulation(minutes: Int) -> Int {
         guard let engine else { return minutes }
+        guard engine.setFairResidentSoloEnabled(fairResidentSoloAvailable()) else {
+            failure = "Cannot enable a network session while fair residents are travelling."
+            return minutes
+        }
+        engine.setFairResidentRidesEnabled(fairResidentRidesAvailable())
         var remaining = minutes
         while remaining > 0 {
             let currentMinute = min(1439, Int((snapshot.dayProgress * 1440).rounded()))
@@ -2435,6 +2481,7 @@ final class EngineController: ObservableObject {
                     installHuntProjection(on: engine)
                     chunk = 1
                 }
+
             }
             let oldDay = snapshot.day
             let previousSnapshot = snapshot

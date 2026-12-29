@@ -13,7 +13,10 @@ tracked in `../shared/v1-build-plan.md`.
 - Clicking the carriage while it is parked in the courtyard seats the visitor
   inside. The queen joins them for her ride and the visitor travels with the
   carriage. A centred popup offers an exit only at the starting point or
-  destination, not when a journey is paused (D-623).
+  destination, not when a journey is paused (D-623). The backpack button remains
+  available in the carriage without covering the exit popup. The carriage view
+  updates both buses from the current snapshot; safe vehicle separation on the
+  road remains subject to D-739.
 
 - Walk mode controls a separate visitor, not a resident (D-524).
 - The visitor's name, sex and appearance are stored per saved game. A new game

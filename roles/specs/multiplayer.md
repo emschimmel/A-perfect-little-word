@@ -114,6 +114,9 @@ Confirmation owner:
   railway corridor. This is only an exclusion for that reposition, not
   pedestrian registration, an escape guarantee, or a crossing permit. If the
   topology is unknown or no candidate is available, Walk is stopped.
+  After a solo Walk visitor has entered the fair, hosting or joining is
+  refused until Walk mode ends. This conservative guard prevents rails from
+  appearing around that visitor before their position can be safely handled.
 
   Before activation, a new capability-negotiated protocol must hold and
   acknowledge every train and every relevant pedestrian movement at safe

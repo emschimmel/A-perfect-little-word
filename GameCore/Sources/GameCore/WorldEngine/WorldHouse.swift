@@ -25,6 +25,7 @@ extension World {
         var appearance: BuildingAppearance? = nil
         var riskLevel: Int? = nil // D-417; nil in older saves means zero.
         var dinner: HouseholdDinner? = nil // Missing in older saves: do not reconstruct.
+        var fairConsideredDay: Int? = nil
         var immigrantLanguage: String? = nil
         var immigrationDay: Int? = nil
         // D-785: nil means no complete recorded day, not zero production.

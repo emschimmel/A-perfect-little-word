@@ -28,20 +28,57 @@
 - For D-886–D-891, open the fair tab in each language, change the three
   souvenir prices independently including 0 and 1,000, reject values outside
   that range, then save and reload. Confirm the wallet remains unchanged and
-  unavailable attraction and stall statistics are not presented as zero. Enter
+  unknown historical statistics are not presented as zero, while supported stalls
+  with no portions show zero. Enter
   commits an edited price; Escape, the cross and clicking outside discard it.
 - For D-914, click each attraction name, rename the rides independently, and
   verify the new names in the statistics before and after reload. Confirm
   duplicate names are accepted and older saves show localized defaults.
-- For D-915, once resident visits and purchases are connected, check a fair
+- For D-917/D-919, check solo adult and escorted-child visits before and after
+  dinner, the north gate, return before closing, household affordability, and save/reload during
+  each journey phase. Check a household that becomes free after dinner can
+  still choose to visit, and cannot depart too late to return before closing.
+  Try starting or joining LAN while a group is away, then
+  again after it returns; no train connection may start while the group is away.
+- After entering the fair in solo Walk mode, check that hosting and joining
+  are refused until Walk ends, including after the visitor leaves the terrain.
+- For D-920, follow solo adults and escorted children from the food stall to
+  their attraction, check that each actual rider is counted once, and inspect
+  the riders on the moving model. Save/reload while travelling, waiting and
+  riding; test pause, speed changes, multiple groups, closing and Walk overlap.
+- For D-922, watch a resident ride while Walk is active. Check residents wait
+  for a visitor's ride, the visitor cannot board during a resident ride, and
+  closing, leaving Walk, a failed start and scene teardown release the visitor's
+  reservation without releasing a newer one.
+- For D-921, check an available former restaurant worker travels after dinner,
+  enters free, replaces the attendant only at the stall, and receives each
+  portion wage in their household. Verify restaurant reservations and stock
+  carriers remain untouched, children retain an adult, replacements resume
+  when the worker leaves, and save/reload works during each stage.
+- For D-915, check a fair
   visitor's positive mood lasts until 22:00 the following day, or until 22:00
   the second day after the visit if they bought a souvenir. Check both expiry
   boundaries and save/reload.
-- For D-876/D-879/D-896, once rides and food service are connected, check
+- For D-894, check the following-day work bonus on ordinary work and divine
+  gathering, farming, construction and crafting. Continue a divine order over
+  midnight and save/reload mid-order; verify earlier work is not recredited,
+  interruption keeps earned output, and extra wooden products consume nails.
+- For D-888/D-916, inspect each souvenir
+  on its actual carrier, including a child receiving one from an escort. Check
+  village and fair views, the seven-day expiry boundary, multiple purchases,
+  weather changes and save/reload.
+- For D-895/D-896, check that each actual free resident portion pays its
+  attendant from the fair wallet, with the queen covering any shortfall.
+  At and before 18:00 it satisfies dinner exactly once, including after reload;
+  attendance without a served portion does not. After dinner it is a snack.
+  Check staff visibility, zero sales, both stalls and wage overflow. In solo
+  Walk, request portions from both counters after admission; a failed save must
+  not serve or count a portion, and an unadmitted visitor cannot request one.
+- For D-876/D-879/D-896, check
   counts per attraction and stall for the current edition and all editions,
   including repeated rides and free portions. Save and reload, and check a new
-  edition starts separate counts while preserving the previous totals. Only
-  the saved counting foundation exists so far.
+  edition starts separate counts while preserving the previous totals. Resident
+  rides remain unconnected.
 - For D-899–D-904, check known biological siblings with a shared mother,
   shared father or recorded immigrant sibling link cannot start a pregnancy
   together; another eligible man can still be selected. Check deterministic selection,
@@ -285,6 +322,9 @@ bugs that another role can fix without guessing.
 - For D-671/D-739, check road widths and junctions in new and existing villages.
   Follow bus and carriage through straight roads, turns and stops: they must fit
   alongside one another and stay completely off sidewalks and their fixtures.
+  At a destination with equally short road approaches, check that the carriage
+  chooses a road cell without a bus stop when one is available. Also check the
+  unresolved single-approach and passing-vehicle cases.
 - For D-740/D-741, confirm the bus avoids the square and that a missing detour
   gains a connected road without losing a saved journey or its passengers.
 - For D-742/D-743, check a growing feast square, buildings around it, pedestrian

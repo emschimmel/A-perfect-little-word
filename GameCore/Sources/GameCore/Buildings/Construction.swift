@@ -47,7 +47,8 @@ extension GameEngine {
         let priorRemainder = remainder ?? 0
         guard priorRemainder.isFinite, priorRemainder >= 0, priorRemainder < 1 else { return nil }
         let work = workers.reduce(priorRemainder) { total, person in
-            total + Double(builderWorkUnits(person)) * min(1, max(0, person.job?.newspaperWorkFraction ?? 1))
+            total + Double(builderWorkUnits(person)) *
+                min(1, max(0, person.job?.newspaperWorkFraction ?? 1)) * world.fairWorkMultiplier(for: person)
         }
         guard work.isFinite, work >= 0, work < Double(Int.max) else { return nil }
         let units = Int(work.rounded(.down))

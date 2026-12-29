@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 87; illustrative village data.
+// Mock snapshot for contract schemaVersion 91; illustrative village data.
 //
 
 import Foundation
@@ -25,7 +25,8 @@ public enum MockWorldSnapshot {
                            SkillProgressView(skill: $0.skill, level: $0.level,
                                              currentXP: $0.nextLevelXP == nil ? 0 : 2.5,
                                              nextLevelXP: $0.nextLevelXP)
-                       }, mood: mood, knownParentIDs: parents, knownFamilyHomeID: familyHome, knownAdoptiveHomeID: adoptiveHome)
+                       }, mood: mood, knownParentIDs: parents, knownFamilyHomeID: familyHome,
+                       knownAdoptiveHomeID: adoptiveHome, fairSouvenir: id == 4 ? .balloon : nil)
         }
 
         let workers = [
@@ -115,7 +116,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 87, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 91, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -199,7 +200,8 @@ public enum MockWorldSnapshot {
                 attractions: FairWalkAttraction.allCases.map {
                     FairAttractionStatisticsView(attraction: $0, attractionID: nil, totalVisits: 0)
                 }, foodStalls: [], foodSalesAvailable: false),
-            attractionNames: FairAttractionNames())
+            attractionNames: FairAttractionNames(), foodStalls: [],
+            residentRides: FairResidentRidesView(active: nil))
         snapshot.castleClearance = StarterLayout.sorted(
             StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
         return snapshot

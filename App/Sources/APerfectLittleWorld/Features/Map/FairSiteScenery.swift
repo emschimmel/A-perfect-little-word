@@ -65,6 +65,12 @@ enum FairSiteScenery {
         hasher.combine(true)
         hasher.combine(site.origin); hasher.combine(site.width); hasher.combine(site.depth)
         hasher.combine(site.coasterCenter); hasher.combine(site.carouselCenter)
+        for stall in snapshot.fair?.foodStalls ?? [] {
+            hasher.combine(stall.side)
+            hasher.combine(stall.staffID)
+            hasher.combine(stall.isStaffed)
+            hasher.combine(stall.staffing?.residentID)
+        }
     }
 
     static func make(snapshot: WorldSnapshot, site: FairSiteView) -> SCNNode {

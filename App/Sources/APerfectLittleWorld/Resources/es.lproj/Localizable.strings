@@ -7,11 +7,16 @@
 "fair.entry.again" = "Ya has pagado hoy. La puerta está abierta.";
 "fair.entry.closed" = "La feria está cerrada ahora.";
 "fair.entry.unavailable" = "El acceso seguro no está disponible ahora.";
+"settings.multi.fairWait" = "Espera a que los visitantes de la feria vuelvan a casa antes de conectarte.";
+"settings.multi.fairWalk" = "Sal del modo paseo después de visitar la feria antes de conectarte.";
 "fair.entry.saveFailed" = "No se pudo guardar. No has entrado y el pago no se ha confirmado.";
 "fair.entry.exit" = "El acceso ha terminado. Estás fuera de la feria.";
 "fair.entry.exitFailed" = "No se encontró una salida segura. Se cerrará el modo paseo.";
 "fair.ride.started" = "Arrastra para mirar alrededor. Pulsa Esc para bajar en la estación.";
 "fair.ride.saveFailed" = "No se pudo guardar el viaje y no ha comenzado.";
+"fair.food.served" = "Recibes una ración de comida gratis.";
+"fair.food.unavailable" = "El puesto de comida no está disponible ahora.";
+"fair.food.saveFailed" = "No se pudo guardar la ración y no se sirvió.";
 "fair.tab.wallet" = "Caja de la feria";
 "fair.tab.rides" = "Atracciones";
 "fair.tab.prices" = "Precios de recuerdos (monedas)";

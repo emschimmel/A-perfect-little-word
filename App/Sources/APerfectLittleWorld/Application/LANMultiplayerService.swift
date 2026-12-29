@@ -611,6 +611,8 @@ enum LANMultiplayerIssue {
     case incompatibleVersion
     case walkUnavailable
     case clockUnavailable
+    case fairResidentsTravelling
+    case fairWalkAdmission
 
     var localizationKey: String {
         switch self {
@@ -620,6 +622,8 @@ enum LANMultiplayerIssue {
         case .incompatibleVersion: "settings.multi.version"
         case .walkUnavailable: "settings.multi.walkError"
         case .clockUnavailable: "settings.multi.clockError"
+        case .fairResidentsTravelling: "settings.multi.fairWait"
+        case .fairWalkAdmission: "settings.multi.fairWalk"
         }
     }
 }
@@ -628,7 +632,7 @@ enum LANMultiplayerIssue {
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
         static let protocolVersion = 41
-        static let snapshotSchemaVersion = 87
+        static let snapshotSchemaVersion = 91
         static let railCrossingRegistrationVersion = 2
         static let railTrainStopVersion = 1
         static let railTrainStopHeartbeatNanoseconds: UInt64 = 1_000_000_000
@@ -834,6 +838,8 @@ final class LANMultiplayerService: ObservableObject {
     var onHotelSleepAfterLastPlayerDisconnect: (() -> Result<Void, LANHotelSleepFailureReason>)?
     var onHostClockReading: (() -> LANClockReading?)?
     var onClockAlignment: ((LANClockAlignmentTarget) async -> Result<Void, MultiplayerClockAlignmentFailure>)?
+    var onPrepareFairSafeSession: (() -> Bool)?
+    var hasFairWalkAdmission: (() -> Bool)?
 
     var openToLAN: Bool { isStartingHost || isHosting }
     var hasConnectedPeers: Bool { connectedHost != nil || !connectedClients.isEmpty }
@@ -1306,6 +1312,22 @@ final class LANMultiplayerService: ObservableObject {
         }
     }
 
+    private func prepareFairSafeSession(unavailable: LANMultiplayerIssue) -> Bool {
+        guard let onPrepareFairSafeSession, let hasFairWalkAdmission else {
+            issue = unavailable
+            return false
+        }
+        guard !hasFairWalkAdmission() else {
+            issue = .fairWalkAdmission
+            return false
+        }
+        guard onPrepareFairSafeSession() else {
+            issue = .fairResidentsTravelling
+            return false
+        }
+        return true
+    }
+
     func startHosting(villageName: String, layout: LANVillageLayout?) {
         guard !openToLAN, connectedHost == nil, isConnectingTo == nil else { return }
         let name = villageName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1314,10 +1336,12 @@ final class LANMultiplayerService: ObservableObject {
             issue = .hosting
             return
         }
+        retryOperation = .hosting(name)
+        localLayout = layout
+        guard prepareFairSafeSession(unavailable: .hosting) else { return }
 
         issue = nil
         latestHotelActionResponse = nil
-        retryOperation = .hosting(name)
         hostVillageName = name
         sessionParticipantID = localParticipantID
         sessionGameGeneration = localGameGeneration
@@ -1397,13 +1421,14 @@ final class LANMultiplayerService: ObservableObject {
             issue = .connection
             return
         }
+        retryOperation = .connecting(village, name, layout)
+        guard prepareFairSafeSession(unavailable: .connection) else { return }
 
         issue = nil
         latestHotelActionResponse = nil
         isConnectingTo = village.name
         currentClientVillageName = name
         localLayout = layout
-        retryOperation = .connecting(village, name, layout)
         sessionParticipantID = localParticipantID
         sessionGameGeneration = localGameGeneration
         let connection = NWConnection(to: village.endpoint, using: .tcp)

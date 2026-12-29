@@ -122,12 +122,34 @@ Fair souvenir pricing (D-885–D-891) is saved alongside the fair wallet.
 `setFairSouvenirPrice(_:for:)` validates and changes one immediately. The
 initial price loads from `game-config.yml`; old saves without prices receive
 that initial value without resetting the wallet. Snapshot v83 projects the
-prices; the UI is connected, but LAN commands and souvenir purchases are not.
+prices; the UI is connected, but LAN commands are not.
 The fair calendar also creates persistent per-edition attraction and food-stall
-count storage. Existing saves migrate to empty counts, and internal operations
-can record actual ride starts and served portions with checked totals. These
-operations are not yet connected to rides or food service, and statistics are
-not yet projected in the snapshot.
+count storage. Snapshot v86 projects counts and local Walk ride starts are
+connected. Internal resident-arrival and souvenir-purchase
+settlement records household payments, mood expiry, child escort and next-day
+bonus eligibility. Solo household visits travel through the north gate before
+or after dinner, settle admission and independently select souvenirs; LAN startup
+waits until active groups return. Two replacement attendants serve free portions,
+earn per-portion wages, and receive the queen's shortfall; actual portions before
+or at dinner satisfy that obligation once. Snapshot v89 projects their stalls,
+staffing and counts, including known zero sales. A solo Walk visitor can request
+a portion at a counter; the transaction is persisted before confirmation.
+Under D-920 solo resident groups can approach, wait for and start a timed ride;
+starts are counted per rider and saved with the group journey. Snapshot v90
+projects the active ride for the map. A resident ride cannot start during Walk,
+and Walk cannot start a ride occupied by residents.
+Under D-921 an available resident with restaurant experience can work a solo
+fair stall after dinner without interrupting restaurant plans or child safety.
+The resident travels, enters free and receives wages through their household;
+the replacement works before arrival and after departure. Snapshot v91
+distinguishes the resident from the separately paid replacement.
+Restaurant-worker assignment and resident rides remain open. Snapshot v88 projects the
+latest eligible carried souvenir; child
+school learning and ordinary gathering, crafting, farming, construction and
+teaching use the recorded next-day bonuses. Divine gathering, farming,
+construction and crafting accumulate the work bonus per worked minute and
+preserve fractional credit across saves and day boundaries. Extra wooden
+products consume available nails; the bonus cannot produce them without nails.
 
 ```
 GameCore (Swift package)

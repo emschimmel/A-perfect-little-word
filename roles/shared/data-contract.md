@@ -1,8 +1,35 @@
 # Engine ↔ UI Data Contract
 
-**Version 87 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 91 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v91 change (D-921):** Every known fair food stall has a `staffing` wrapper.
+Its `residentID` identifies the resident currently working there, or is nil
+when the replacement is serving. `staffID` and `staffWages` remain the stable
+replacement's identity and accumulated wages; resident wages go to their
+household. Earlier snapshots may omit the wrapper. LAN peers require v91.
+
+**v90 change (D-920):** `fair.residentRides` is required and contains `active`,
+which is nil or the active solo resident ride's attraction, ordered rider IDs,
+start minute and end minute. Earlier snapshots may omit the wrapper. The engine
+owns admission, occupancy, timing and ride counts; the map presents the
+projected riders and motion. LAN peers require v90; this is not railway
+crossing permission.
+
+**v89 change (D-896/D-918):** `fair.foodStalls` contains the two current
+stalls' stable IDs, sides, replacement-attendant IDs, accumulated wages and
+whether each attendant is present. It is empty before the first supported
+edition and may be absent from older snapshots. A known stall's statistics
+include zero sales in supported editions; older unknown counts are not
+fabricated. Sales count portions actually served, including free food.
+LAN peers require v89. Restaurant-worker assignment remains unimplemented.
+
+**v88 change (D-888/D-916):** `WorkerView.fairSouvenir` is the kind of the
+most recently purchased eligible souvenir carried by that living resident, or
+nil when none is eligible. Eligibility lasts seven complete in-game days from
+purchase and is calculated by GameCore. A child may carry an item bought by an
+adult escort. Earlier snapshots may omit the field. LAN peers require v89.
 
 **v87 change (D-914):** `fair.attractionNames` carries optional saved custom
 names for the roller coaster and carousel. An unset name means the UI displays
@@ -19,9 +46,8 @@ reassigned. Recorded food-stall portions are projected per stall and edition
 and cumulatively. `foodSalesAvailable == false` means no food-sale data is
 available, not zero sales. Older snapshots decode with `fair.statistics ==
 nil`; v86 requires statistics aligned with the recorded edition start days.
-The current runtime records rides; fair food service has not connected its
-sale recorder, so sales remain unavailable. This projection does not add
-activities, stall definitions, or rules.
+The initial v86 projection did not add activities or stall definitions; v89
+connects solo resident portions and adds known stalls with zero counts.
 
 **v85 change (D-865/D-893/D-905, partial):** `fair.siteAvailability`
 projects the current actual reservation check as `outsideFairWeek`,
@@ -1212,7 +1238,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 87 for newly produced snapshots
+    public var schemaVersion: Int       // == 91 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x

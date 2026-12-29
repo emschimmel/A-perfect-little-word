@@ -29,6 +29,10 @@ public final class GameEngine {
     var scavengerPlacementProof: ScavengerPlacementProof?
     var scavengerBoundaryLastAttempt: (worldState: Data, day: ScavengerHuntDayState)?
     var visitorActionRunning = false
+    // A caller must explicitly enable solo trips; network transitions disable
+    // them synchronously and cannot proceed while a trip is still active.
+    var fairResidentSoloEnabled = false
+    var fairResidentRidesEnabled = false
     var stagingFarmInterruption = false
     var stagingDivineCraftInterruption = false
     var stagingGatheringInterruption = false
@@ -180,6 +184,17 @@ public final class GameEngine {
 
     public var snapshot: WorldSnapshot { world.snapshot() }
 
+    @discardableResult
+    public func setFairResidentSoloEnabled(_ enabled: Bool) -> Bool {
+        if !enabled && !(world.fairResidentTrips ?? []).isEmpty { return false }
+        fairResidentSoloEnabled = enabled
+        return true
+    }
+
+    public func setFairResidentRidesEnabled(_ enabled: Bool) {
+        fairResidentRidesEnabled = enabled
+    }
+
     public func setQueenStrictness(_ level: QueenStrictness) {
         guard !world.gameOver, world.failure == nil else { return }
         world.strictness = level
@@ -304,6 +319,8 @@ public final class GameEngine {
                 advanceWorkMinute(returnsOnly: true)
                 if world.failure != nil || world.gameOver { break }
             }
+            advanceFairResidentTrips()
+            if world.failure != nil || world.gameOver { break }
             if world.minute == Balance.minutesPerDay {
                 if !finishDayAndStartNext() { break }
             } else if world.minute == Balance.earliestHouseholdBreakfastMinute,
@@ -441,6 +458,10 @@ public final class GameEngine {
             updateChildSafety(resolveAdoption: false)
             if world.failure != nil { return false }
             updateVacantHouses()
+            startFairRestaurantEmployees()
+            if world.failure != nil { return false }
+            startFairResidentTrips()
+            if world.failure != nil { return false }
         }
         if !pendingMarketPickups.isEmpty || !pendingZeroFractionArrivals.isEmpty {
             world.simulationError = "Home arrivals were not settled before the end of the minute."
@@ -647,6 +668,9 @@ public final class GameEngine {
             .filter { $0.day == world.day }.flatMap(\.bookings)
         let restaurantEaten = Set(restaurantBookings.filter { $0.phase == .eaten }.flatMap(\.personIDs))
         let restaurantDining = Set(restaurantBookings.filter { $0.phase == .dining }.flatMap(\.personIDs))
+        let fairEaten = isBreakfast ? Set<ID>() : Set(world.people.filter {
+            $0.fairMealDay == world.day && !$0.isDead
+        }.map(\.id))
         // D-828: eating out gives the dining household a full-day positive mood boost.
         if !isBreakfast {
             for booking in restaurantBookings where booking.phase == .eaten {
@@ -656,6 +680,7 @@ public final class GameEngine {
             }
         }
         var served = restaurantEaten
+        served.formUnion(fairEaten)
         if let feast = world.feastDayState, feast.day == world.day {
             let feastMeal: FeastDayState.Meal = isBreakfast ? .breakfast : .dinner
             served.formUnion(feast.mealPurchases.filter { $0.meal == feastMeal }.map(\.buyerID))
@@ -685,7 +710,8 @@ public final class GameEngine {
             guard includesHousehold(world.houses[houseIndex].id) else { continue }
             let residents = residentsPresentAtHome(houseIndex).filter {
                 isBreakfast || (world.people[$0].visitorDeferredDinnerDay != world.day &&
-                    !restaurantEaten.contains(world.people[$0].id))
+                    !restaurantEaten.contains(world.people[$0].id) &&
+                    !fairEaten.contains(world.people[$0].id))
             }
             if isBreakfast, world.newspaperIssue?.publicationDay == world.day {
                 for resident in residents {
