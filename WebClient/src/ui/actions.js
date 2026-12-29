@@ -11,7 +11,7 @@ export function wsSend(payload) {
 }
 
 export async function sendCommand(command) {
-  if (!state.activeGameID || !state.sessionID) throw new Error(t('status.noActiveGame','No game open.'));
+  if (!state.activeGameID || !state.sessionID) throw new Error(t('status.noActiveGame'));
   if (wsSend({ type: 'command', command })) {
     return { via: 'ws' };
   }

@@ -33,7 +33,7 @@ export function renderEvents(events, opts = {}) {
   const render = (tEl, asTable) => {
     tEl.innerHTML = '';
     if (!list.length) {
-      tEl.innerHTML = asTable ? `<tr><td colspan="4" class="subtle">${esc(t('web.noEvents','No events.'))}</td></tr>` : `<li class="subtle">${esc(t('web.noEvents','No events.'))}</li>`;
+      tEl.innerHTML = asTable ? `<tr><td colspan="4" class="subtle">${esc(t('web.noEvents'))}</td></tr>` : `<li class="subtle">${esc(t('web.noEvents'))}</li>`;
       return;
     }
     for (const ev of list) {
@@ -42,15 +42,15 @@ export function renderEvents(events, opts = {}) {
       const sev = effectiveSeverity(ev);
         if (asTable) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(sev)}</td><td><div class="subtle">${esc(icon)} ${esc(ev.type ?? '')}</div><div>${esc(ev.text || t('web.noEvents','No events.'))}</div></td>`;
+        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(sev)}</td><td><div class="subtle">${esc(icon)} ${esc(ev.type ?? '')}</div><div>${esc(ev.text || t('web.noEvents'))}</div></td>`;
         tEl.append(tr);
       } else {
         const li = document.createElement('li');
         const meta = document.createElement('div');
         meta.className = 'meta';
-        meta.textContent = `${t('web.day','Day')} ${ev.day ?? '-'} ${time} · ${sev} · ${icon} ${ev.type ?? ''}`;
+        meta.textContent = `${t('web.day')} ${ev.day ?? '-'} ${time} · ${sev} · ${icon} ${ev.type ?? ''}`;
         const text = document.createElement('div');
-        text.textContent = ev.text || t('web.noEvents','No events.');
+        text.textContent = ev.text || t('web.noEvents');
         li.append(meta, text);
         tEl.append(li);
       }
