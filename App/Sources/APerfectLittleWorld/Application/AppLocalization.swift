@@ -1277,7 +1277,7 @@ enum AppLocalization {
 
     private static let migratedCanonicalKeys = Set(migratedKeys.values)
     private static let contextualKeys: Set<String> = [
-        "nav.fair", "table.title.fair", "fair.tab.wallet",
+        "nav.fair", "table.title.fair", "fair.tab.wallet", "fair.tab.rides",
         "fair.tab.prices", "fair.tab.stats", "fair.tab.unavailable",
         "fair.stats.editions", "fair.stats.edition", "fair.stats.total",
         "fair.stats.visits", "fair.stats.food", "fair.stats.stall",

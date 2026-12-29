@@ -29,6 +29,9 @@
   souvenir prices independently including 0 and 1,000, reject values outside
   that range, then save and reload. Confirm the wallet remains unchanged and
   unavailable attraction and stall statistics are not presented as zero.
+- For D-914, click each attraction name, rename the rides independently, and
+  verify the new names in the statistics before and after reload. Confirm
+  duplicate names are accepted and older saves show localized defaults.
 - For D-876/D-879/D-896, once rides and food service are connected, check
   counts per attraction and stall for the current edition and all editions,
   including repeated rides and free portions. Save and reload, and check a new

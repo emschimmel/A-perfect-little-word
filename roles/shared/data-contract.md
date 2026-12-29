@@ -1,8 +1,15 @@
 # Engine ↔ UI Data Contract
 
-**Version 86 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 87 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v87 change (D-914):** `fair.attractionNames` carries optional saved custom
+names for the roller coaster and carousel. An unset name means the UI displays
+its localized default; custom names are player-entered text and may duplicate
+other names. Old world saves decode with both custom names unset, and snapshots
+before v87 may omit the field. Version 87 requires the names object and valid
+non-empty names within the existing name limit. LAN peers require v87.
 
 **v86 change (D-868/D-876/D-877/D-879/D-896):** `fair.statistics` projects
 actual ride starts by attraction for each recorded edition and cumulatively.
@@ -1205,7 +1212,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 86 for newly produced snapshots
+    public var schemaVersion: Int       // == 87 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x

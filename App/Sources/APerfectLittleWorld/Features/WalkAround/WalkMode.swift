@@ -400,6 +400,7 @@ struct WalkCollision {
     private let bridgeOpen: Bool
     private let bridgeEscapeAllowed: Bool
     private let radius: CGFloat
+    private var movingBuses: [SCNNode] = []
     private var movementMap: OutdoorWalkMap?
     private var bridgeEscapeMap: OutdoorWalkMap?
     private var placementOnlyObstacles: [Rect] = []
@@ -422,6 +423,7 @@ struct WalkCollision {
         var collectedCastleObstacles: [Rect] = []
         var collectedCastleDoorPassage: Rect?
         var collectedPlacementOnly: [Rect] = []
+        var collectedMovingBuses: [SCNNode] = []
         var blockers: Set<String> = [
             "Outdoor movement and projection have not been compared against validated Walk behavior",
             "Terrain edges and pond ground opening are not represented in Walk movement",
@@ -584,8 +586,9 @@ struct WalkCollision {
                 // Reeds were omitted by the legacy collision collector.
                 visit(node)
             } else if name == "bus" {
-                visit(node)
-                blockers.insert("Moving bus is not represented over time")
+                collectedMovingBuses.append(node)
+            } else if name == "bus:1" {
+                collectedMovingBuses.append(node)
             } else if name.hasPrefix("workerID:") || name.hasPrefix("animalID:") ||
                         name == "queen" || name == "carriage" {
                 blockers.insert("Moving residents, animals, queen and carriage are not represented over time")
@@ -625,6 +628,7 @@ struct WalkCollision {
         self.castleObstacles = collectedCastleObstacles
         self.castleDoorPassage = collectedCastleDoorPassage
         self.placementOnlyObstacles = collectedPlacementOnly
+        self.movingBuses = collectedMovingBuses
         self.sceneBlockers = blockers
         self.invalidGeometry = badGeometry
         self.movementMap = makeMovementMap(bridgePassable: bridgeOpen)
@@ -638,8 +642,38 @@ struct WalkCollision {
         let escaping = bridgeEscapeAllowed && !bridgeOpen &&
             bridgePassage?.contains(x: startX, z: startZ, margin: 0) == true
         let map = escaping ? bridgeEscapeMap : movementMap
-        return map?.allowsSegment(fromX: Double(startX), fromY: Double(startZ),
-                                  toX: Double(x), toY: Double(z)) == true
+        guard map?.allowsSegment(fromX: Double(startX), fromY: Double(startZ),
+                                 toX: Double(x), toY: Double(z)) == true else { return false }
+        return clearsMovingBuses(fromX: startX, fromZ: startZ, toX: x, toZ: z)
+    }
+
+    private func clearsMovingBuses(fromX: CGFloat, fromZ: CGFloat,
+                                   toX: CGFloat, toZ: CGFloat) -> Bool {
+        let dx = toX - fromX, dz = toZ - fromZ
+        let segmentLengthSquared = dx * dx + dz * dz
+        let clearance = CGFloat(0.68) + radius
+        let clearanceSquared = clearance * clearance
+
+        for bus in movingBuses {
+            let position = bus.presentation.worldPosition
+            let centerX = CGFloat(position.x), centerZ = CGFloat(position.z)
+            let startDX = fromX - centerX, startDZ = fromZ - centerZ
+            let endDX = toX - centerX, endDZ = toZ - centerZ
+            let startDistanceSquared = startDX * startDX + startDZ * startDZ
+            let endDistanceSquared = endDX * endDX + endDZ * endDZ
+            if startDistanceSquared < clearanceSquared {
+                if endDistanceSquared <= startDistanceSquared { return false }
+                continue
+            }
+
+            let projection = segmentLengthSquared == 0 ? 0 :
+                min(1, max(0, ((centerX - fromX) * dx + (centerZ - fromZ) * dz) /
+                           segmentLengthSquared))
+            let nearestX = fromX + projection * dx - centerX
+            let nearestZ = fromZ + projection * dz - centerZ
+            if nearestX * nearestX + nearestZ * nearestZ < clearanceSquared { return false }
+        }
+        return true
     }
 
     func route(from start: SCNVector3, to destination: SCNVector3) -> [SCNVector3]? {

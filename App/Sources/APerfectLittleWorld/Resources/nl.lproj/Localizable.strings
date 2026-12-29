@@ -13,6 +13,7 @@
 "fair.ride.started" = "Sleep om rond te kijken. Druk op Esc om bij het station uit te stappen.";
 "fair.ride.saveFailed" = "De rit kon niet worden opgeslagen en is niet gestart.";
 "fair.tab.wallet" = "Kermiskas";
+"fair.tab.rides" = "Attracties";
 "fair.tab.prices" = "Souvenirprijzen (munten)";
 "fair.tab.stats" = "Statistieken";
 "fair.tab.unavailable" = "Kermisgegevens zijn niet beschikbaar.";

@@ -753,11 +753,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let busMotion: [(String, RouteMotion)] = snapshot.busService.map { bus in
             var result = [("bus", RouteMotion(position: bus.position, route: bus.route,
                 progress: bus.routeProgress, stepMinutes: bus.routeStepMinutes,
-                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused))]
+                isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused,
+                prefersSidewalk: false))]
             if let second = bus.secondBus {
                 result.append(("bus:1", RouteMotion(position: second.position, route: second.route,
                     progress: second.routeProgress, stepMinutes: second.routeStepMinutes,
-                    isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused)))
+                    isDelayed: false, baselineTime: nil, speed: snapshot.speed, isPaused: snapshot.isPaused,
+                    prefersSidewalk: false)))
             }
             return result
         } ?? []
@@ -2493,7 +2495,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             // Walk mode follows the visible (possibly panned) map viewport.
             let target = initialWalkPosition.map { SCNVector3(CGFloat($0.x), 0, CGFloat($0.y)) } ??
                 SCNVector3(camera.position.x - cameraOffset.x, 0, camera.position.z - cameraOffset.z)
-            let nearest = outdoorStarts.min {
+            let nearest = outdoorStarts.filter {
+                collision.allows(x: CGFloat($0.x), z: CGFloat($0.y))
+            }.min {
                 let a = hypot(CGFloat($0.x) - target.x, CGFloat($0.y) - target.z)
                 let b = hypot(CGFloat($1.x) - target.x, CGFloat($1.y) - target.z)
                 if a != b { return a < b }

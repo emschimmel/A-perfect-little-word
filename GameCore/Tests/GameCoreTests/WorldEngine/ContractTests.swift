@@ -5,13 +5,14 @@ import Testing
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
         let snapshot = MockWorldSnapshot.make()
-        #expect(snapshot.schemaVersion == 86)
+        #expect(snapshot.schemaVersion == 87)
         #expect(snapshot.busService?.secondBus != nil)
         #expect(snapshot.fair?.siteAvailability?.status == .outsideFairWeek)
         #expect(snapshot.fair?.siteAvailability?.site == nil)
         #expect(snapshot.fair?.statistics?.attractions.count == FairWalkAttraction.allCases.count)
         #expect(snapshot.fair?.statistics?.foodSalesAvailable == false)
         #expect(snapshot.fair?.statistics?.foodStalls.isEmpty == true)
+        #expect(snapshot.fair?.attractionNames != nil)
     }
 
     @Test func workplaceSearchLocationAndEarlierHouseLocationRoundTrip() throws {
@@ -139,6 +140,7 @@ import Testing
         #expect(decoded.fair?.statistics?.editions == snapshot.fair?.statistics?.editions)
         #expect(decoded.fair?.statistics?.attractions == snapshot.fair?.statistics?.attractions)
         #expect(decoded.fair?.statistics?.foodSalesAvailable == false)
+        #expect(decoded.fair?.attractionNames == snapshot.fair?.attractionNames)
         var preStatisticsSnapshot = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         var preStatisticsFair = try #require(preStatisticsSnapshot["fair"] as? [String: Any])
         preStatisticsFair.removeValue(forKey: "statistics")
@@ -157,6 +159,7 @@ import Testing
         var oldFair = try #require(oldFairSnapshot["fair"] as? [String: Any])
         oldFair.removeValue(forKey: "statistics")
         oldFair.removeValue(forKey: "siteAvailability")
+        oldFair.removeValue(forKey: "attractionNames")
         oldFairSnapshot["fair"] = oldFair
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(WorldSnapshot.self,
@@ -167,6 +170,16 @@ import Testing
             from: JSONSerialization.data(withJSONObject: oldFairSnapshot))
         #expect(legacyFair.fair?.siteAvailability == nil)
         #expect(legacyFair.fair?.statistics == nil)
+        #expect(legacyFair.fair?.attractionNames == nil)
+
+        var missingNames = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var missingNamesFair = try #require(missingNames["fair"] as? [String: Any])
+        missingNamesFair.removeValue(forKey: "attractionNames")
+        missingNames["fair"] = missingNamesFair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self,
+                from: JSONSerialization.data(withJSONObject: missingNames))
+        }
 
         var reserved = snapshot
         reserved.fair?.isFairWeek = true
@@ -350,7 +363,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 86)
+        #expect(snapshot.schemaVersion == 87)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

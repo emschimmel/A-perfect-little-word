@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 86 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 87 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -848,6 +848,8 @@ public struct FairView: Codable, Sendable {
     public var siteAvailability: FairSiteAvailabilityView? = nil
     /// Nil for snapshots predating v86.
     public var statistics: FairStatisticsView? = nil
+    /// Nil for snapshots predating v87. Missing custom names use localized defaults.
+    public var attractionNames: FairAttractionNames? = nil
 }
 
 public struct WorldSnapshot: Codable, Sendable {
@@ -860,7 +862,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 86
+    public var schemaVersion: Int       // == 87
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -1103,6 +1105,12 @@ extension WorldSnapshot {
                   statistics.isValid(editionStartDays: fair.editionStartDays) else {
                 throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                     debugDescription: "v86 fair requires valid per-edition and cumulative statistics.")
+            }
+        }
+        if schemaVersion >= 87 {
+            guard let fair, let names = fair.attractionNames, names.isValid() else {
+                throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                    debugDescription: "v87 fair requires valid attraction names.")
             }
         }
         if schemaVersion >= 70 && !container.contains(.newspaper) {

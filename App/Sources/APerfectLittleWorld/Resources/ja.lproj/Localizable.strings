@@ -13,6 +13,7 @@
 "fair.ride.started" = "ドラッグして周りを見られます。Escキーで駅に戻って降ります。";
 "fair.ride.saveFailed" = "乗車を保存できなかったため、開始していません。";
 "fair.tab.wallet" = "遊園地の資金";
+"fair.tab.rides" = "アトラクション";
 "fair.tab.prices" = "お土産の価格（コイン）";
 "fair.tab.stats" = "統計";
 "fair.tab.unavailable" = "遊園地の情報を利用できません。";

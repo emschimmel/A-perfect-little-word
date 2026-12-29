@@ -13,6 +13,7 @@
 "fair.ride.started" = "Drag to look around. Press Esc to leave at the station.";
 "fair.ride.saveFailed" = "The ride could not be saved and did not start.";
 "fair.tab.wallet" = "Fair wallet";
+"fair.tab.rides" = "Attractions";
 "fair.tab.prices" = "Souvenir prices (coins)";
 "fair.tab.stats" = "Statistics";
 "fair.tab.unavailable" = "Fair information is unavailable.";

@@ -1116,6 +1116,8 @@ final class WalkBuildingSceneView: SCNView {
             node.removeFromParentNode()
             view.addChildNode(node)
         }
+        WalkGardenBackdrop.add(to: view, snapshot: snapshot, buildingID: buildingID,
+                               style: style, language: language)
         root.addChildNode(view)
     }
 

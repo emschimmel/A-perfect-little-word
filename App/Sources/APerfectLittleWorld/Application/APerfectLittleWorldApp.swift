@@ -2250,9 +2250,11 @@ struct ContentView: View {
                             }
                             .id("\(controller.gameGeneration)-\(visitedVillageID ?? "local")-\(newspaper.publicationDay)")
                         }
-                        WalkBackpackButton(controller: controller, restoreInputFocus: {
-                            walk.requestInputFocus()
-                        })
+                        if !walk.isRidingCarriage {
+                            WalkBackpackButton(controller: controller, restoreInputFocus: {
+                                walk.requestInputFocus()
+                            })
+                        }
                     }
                     .padding(8)
                     .frame(width: 220, alignment: .trailing)

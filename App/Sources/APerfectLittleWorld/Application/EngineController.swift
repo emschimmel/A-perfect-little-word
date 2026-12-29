@@ -2085,6 +2085,22 @@ final class EngineController: ObservableObject {
         return saveGame() ? .success : .unavailable
     }
 
+    func renameFairAttraction(_ name: String, attraction: FairWalkAttraction) -> EditResult {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
+        guard name.count <= 20 else { return .nameTooLong }
+        guard canRenameVillage, let engine else { return .unavailable }
+        tick()
+        guard canRenameVillage else { return .unavailable }
+        switch engine.setFairAttractionName(name, for: attraction) {
+        case .failure(.invalidName): return .rejected
+        case .failure: return .unavailable
+        case .success:
+            snapshot = engine.snapshot
+            publishState()
+            return saveGame() ? .success : .unavailable
+        }
+    }
+
     func renameMeadowHorse(id: ID, name: String) -> EditResult {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
         guard name.count <= 20 else { return .nameTooLong }

@@ -13,6 +13,7 @@
 "fair.ride.started" = "Arrastra para mirar alrededor. Pulsa Esc para bajar en la estación.";
 "fair.ride.saveFailed" = "No se pudo guardar el viaje y no ha comenzado.";
 "fair.tab.wallet" = "Caja de la feria";
+"fair.tab.rides" = "Atracciones";
 "fair.tab.prices" = "Precios de recuerdos (monedas)";
 "fair.tab.stats" = "Estadísticas";
 "fair.tab.unavailable" = "La información de la feria no está disponible.";

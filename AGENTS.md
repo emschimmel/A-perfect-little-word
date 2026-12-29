@@ -24,12 +24,13 @@ follow D-426. Current verification status is in `roles/shared/v1-build-plan.md`.
 ## Development machine and private repository
 
 The project is developed on two Macs and shared through a **private git remote**
-(decision D-26):
+(decision D-26). A Linux LAN host may additionally run the web frontend (D-908).
 
 | Machine | Role | Current setup |
 |---------|------|---------------|
 | Planning / designer Mac | Design and review; not involved in building or verification (D-469) | Command Line Tools only; no Xcode |
-| Front-end Mac (daughter, this Mac) | Development, building and verification | Command Line Tools only, **no Xcode (by decision)**; the app is built with SwiftPM and a build script |
+| Front-end Mac (daughter, this Mac) | Development, building and verification for the **macOS app** | Command Line Tools only, **no Xcode (by decision)**; the app is built with SwiftPM and a build script |
+| Linux LAN server (web host) | Runs/updates the **web frontend** only (D-908). Not used for macOS app development. | Git + OpenCode + Swift toolchain + Node/npm/nginx as needed; uses `scripts/server-sync-web-frontend*.sh` |
 
 The app supports macOS **14 or newer** (D-27). The runtime remains local-only,
 with opt-in local-network multiplayer as a proposed exception in
@@ -82,8 +83,13 @@ decision log; sub-agents must not invent or silently decide game rules.
    private; if it is public, stop and ask. Never commit saves, backups, secrets,
    build output, or personal Xcode state. Do not commit or push unless the user
    asks; when asked, make one focused commit and do not force-push or rewrite
-   history. The draft's original "do not commit" line is superseded by D-26 —
-   leave the draft itself unchanged.
+   history. **Exception (Linux server web-sync only):** when
+   `scripts/server-sync-web-frontend.sh` / `server-sync-web-frontend-daily.sh`
+   runs on the Linux LAN host in server mode (`APLW_FRONTEND_ROLE=server`), it
+   may create a local commit containing only the resulting `WebClient/` and/or
+   `WebServer/` sync changes. It must never push, never rewrite history, and
+   never commit `App/`, saves, secrets, or unrelated files. The draft's original
+   "do not commit" line is superseded by D-26 — leave the draft itself unchanged.
 2. **Do not edit `first-draft.md`.** It is the original request, kept as a
    historical record. Add clarifications to the role briefs and decision log
    instead.
@@ -163,6 +169,37 @@ Consequences:
    a build or verification on the second Mac (D-469).
 6. Configure git identity separately on each Mac; do not set global identity on
    someone else's account.
+
+## Server web-frontend sync (Linux host, autonomous)
+
+This is the only exception to the normal "Mac owns frontend" workflow: the Linux
+LAN server may update the **web** frontend to follow Mac-frontend changes.
+
+- **Ownership boundary:** this Mac remains the source of truth for the macOS app
+  (`App/`). The server must never modify `App/` and must never change macOS
+  behavior.
+- **Allowed server-side edit scope:** `WebClient/` and, only when strictly
+  required for the same web frontend contract/API/session behavior, `WebServer/`.
+  Do not touch `GameCore/` or `Persistence/` unless explicitly requested for a
+  concrete web-contract bug.
+- **Autonomous mode:** when running `scripts/server-sync-web-frontend.sh` or the
+  daily wrapper on the server (`APLW_FRONTEND_ROLE=server`), work end-to-end
+  without asking the user for validation. Do not pause for confirmation. Make the
+  smallest safe assumption when something is ambiguous, record it briefly in the
+  final report/output, and continue.
+- **No rule invention:** never invent game rules or balance numbers. If a change
+  depends on an undecided rule, keep web behavior neutral/compatible and report
+  the missing decision.
+- **Verification:** run the smallest relevant checks that exist (WebClient
+  build/lint/tests; WebServer build only when touched). If a check cannot run,
+  report it explicitly.
+- **Git:** the sync script may auto-commit only the resulting `WebClient/` and/or
+  `WebServer/` changes on the server. Never push, never rewrite history, never
+  commit `App/` or unrelated files.
+- **Daily automation:** use `scripts/server-sync-web-frontend-daily.sh` from
+  cron/systemd on the Linux host. Configure OpenCode on that host with
+  non-interactive permissions/autonomous execution so the run does not block on
+  approval prompts.
 
 ## Architecture
 

@@ -13,6 +13,7 @@
 "fair.ride.started" = "Faites glisser pour regarder autour de vous. Échap permet de descendre à la station.";
 "fair.ride.saveFailed" = "Le tour n’a pas pu être enregistré et n’a pas commencé.";
 "fair.tab.wallet" = "Caisse de la fête";
+"fair.tab.rides" = "Attractions";
 "fair.tab.prices" = "Prix des souvenirs (pièces)";
 "fair.tab.stats" = "Statistiques";
 "fair.tab.unavailable" = "Les informations sur la fête ne sont pas disponibles.";

@@ -9,6 +9,15 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v87 (fair attraction names, partial)
+
+The year-round fair tab presents the saved wallet in a styled treasury card,
+allows inline editing of souvenir prices and the persisted custom names of the
+roller coaster and carousel, and uses localized defaults when names are unset.
+Custom names also label the ride-statistics rows. Older snapshots have no names
+field; old saves load with default names. The LAN version guard requires v87.
+Interactive visual acceptance remains open.
+
 ## Contract v86 (fair statistics, partial)
 
 The year-round fair tab displays actual ride starts for each recorded edition

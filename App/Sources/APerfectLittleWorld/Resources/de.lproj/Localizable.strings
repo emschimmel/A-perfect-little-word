@@ -13,6 +13,7 @@
 "fair.ride.started" = "Zum Umsehen ziehen. Esc drücken, um an der Station auszusteigen.";
 "fair.ride.saveFailed" = "Die Fahrt konnte nicht gespeichert werden und wurde nicht gestartet.";
 "fair.tab.wallet" = "Kirmeskasse";
+"fair.tab.rides" = "Attraktionen";
 "fair.tab.prices" = "Souvenirpreise (Münzen)";
 "fair.tab.stats" = "Statistik";
 "fair.tab.unavailable" = "Kirmesdaten sind nicht verfügbar.";

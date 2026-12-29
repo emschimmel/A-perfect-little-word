@@ -50,6 +50,39 @@ specs and read-only review. On the Mac using OpenCode, run
 `scripts/sync-agents.sh` to generate `.opencode/agents/`. Design decisions belong
 to the designer, not sub-agents; agents must implement only decided rules.
 
+## Server web-frontend sync (Linux host)
+
+The macOS app (`App/`) is developed on the Mac. The Linux LAN server may only
+update the web frontend (`WebClient/`, and `WebServer/` only when strictly
+required for the same web contract/API/session change). It must never touch
+`App/`.
+
+Server-side scripts:
+
+- `scripts/server-sync-web-frontend.sh` — pulls (`git pull --ff-only`), asks
+  local OpenCode on the server to sync web frontend changes from pulled Mac
+  frontend commits, checks that `App/` is untouched, then auto-commits only the
+  resulting `WebClient/`/`WebServer/` changes (no push).
+- `scripts/server-sync-web-frontend-daily.sh` — cron-friendly wrapper with log
+  + lock.
+
+Manual run on the server:
+
+```sh
+APLW_FRONTEND_ROLE=server ./scripts/server-sync-web-frontend.sh
+```
+
+Daily cron example (server local time, 23:30):
+
+```cron
+30 23 * * * /pad/naar/A-perfect-little-word/scripts/server-sync-web-frontend-daily.sh
+```
+
+For unattended runs, configure OpenCode on the server to run autonomously (no
+approval prompts blocking execution), and keep the server role scoped to web
+frontend changes only. If your OpenCode CLI needs explicit run flags, use
+`OPENCODE_RUN_ARGS` or `OPENCODE_RUN_CMD` (see script `--help`).
+
 ## Requirements
 
 - **One development Mac** for building and verification (D-469); the app

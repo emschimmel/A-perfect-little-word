@@ -598,9 +598,8 @@ struct WalkCastleInteriorLayer: View {
                                       visitorAppearance: preferences.walkInteractionAppearance,
                                       visitorLook: walk.avatarLook)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .overlay(alignment: .bottomTrailing) {
+                    .overlay(alignment: .center) {
                         carriageExitPopup
-                            .padding(12)
                     }
             } else {
                 WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room,

@@ -13,6 +13,7 @@
 "fair.ride.started" = "Trascina per guardarti intorno. Premi Esc per scendere alla stazione.";
 "fair.ride.saveFailed" = "Il giro non è stato salvato e non è iniziato.";
 "fair.tab.wallet" = "Cassa del luna park";
+"fair.tab.rides" = "Attrazioni";
 "fair.tab.prices" = "Prezzi dei souvenir (monete)";
 "fair.tab.stats" = "Statistiche";
 "fair.tab.unavailable" = "Le informazioni sul luna park non sono disponibili.";

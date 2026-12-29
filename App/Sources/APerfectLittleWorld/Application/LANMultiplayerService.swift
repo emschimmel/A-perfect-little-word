@@ -628,7 +628,7 @@ enum LANMultiplayerIssue {
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
         static let protocolVersion = 41
-        static let snapshotSchemaVersion = 86
+        static let snapshotSchemaVersion = 87
         static let railCrossingRegistrationVersion = 2
         static let railTrainStopVersion = 1
         static let railTrainStopHeartbeatNanoseconds: UInt64 = 1_000_000_000

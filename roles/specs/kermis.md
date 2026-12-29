@@ -1,12 +1,13 @@
 # Kermis
 
-Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905). The spring calendar,
+Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914). The spring calendar,
 opening-state projection and persistent fair wallet are implemented. Calendar
 values load from `Shared/Sources/Shared/Resources/game-config.yml`;
 the currently bundled partial rule set applies only the fair values at startup.
 Invalid fair timing stops the simulation and reports a configuration
-error; its diagnostic is logged. The year-round tab displays the wallet and
-edits the three saved souvenir prices; it clearly marks unavailable statistics.
+error; its diagnostic is logged. The year-round tab displays the wallet, allows
+inline editing of attraction names and the three saved souvenir prices, and
+clearly marks unavailable statistics.
 Interactive validation remains open. The terrain, attendance and rides remain
 open. GameCore has a not-yet-connected operation for external visitor
 admission, with persisted receipts for successful remote requests; until access
@@ -36,7 +37,7 @@ separate general calendar rule.
 | Topic | Requirement or recommendation | Status |
 |---|---|---|
 | Timing | Hold the fair on Spring Days 1–7 (Days 61–67 of each 80-day cycle), once per spring (D-873). This avoids the Spring Day 20 feast. | Required |
-| Attractions | Include at least one roller coaster and one carousel. Both must be usable by the visitor in Walk mode (D-865/D-880). | Required |
+| Attractions | Include at least one roller coaster and one carousel. Both must be usable by the visitor in Walk mode (D-865/D-880). The player may set a saved custom name for each by clicking its name in the fair tab; otherwise show the localized default (D-914). | Required |
 | Ride site | Place the temporary fair south of the train station, far enough south to leave the train tracks clear. Its size is at least six house-sized tiles. Where the active multiplayer railway intersects the access route, use a level crossing with barriers (D-905). | Required; exact dimensions, layout and implementation remain open |
 | Walk mode | The visitor can reach and ride the coaster and carousel. Attractions are visible only during fair week. | Required; ride timing, pause and exit behavior remain open |
 | Opening and admission | Open 16:00–22:00; everyone must be outside by 22:00. Admission is 100 coins per person per day even for an hour; employees are exempt. Admission goes into the fair's wallet (D-868). The Walk visitor also pays 100 coins per day as an external payment without a visitor wallet (D-878). | Required; visit eligibility remains open |
@@ -156,3 +157,4 @@ formulas, or external runtime services are required.
 | K-35 | The last approaching train has passed and the tracks are clear | Both barriers reopen; multiple trains cannot cause premature opening |
 | K-36 | Train or participant status becomes uncertain | No unsafe crossing is granted; disconnection and reconnection do not strand a pedestrian on the tracks |
 | K-37 | A visitor walks to the fair in a solo game | The route remains accessible without multiplayer rails or a network connection |
+| K-38 | Rename each fair attraction, save, and reload | Each custom name persists independently and appears in its statistics; unset names use the localized defaults and names may duplicate |

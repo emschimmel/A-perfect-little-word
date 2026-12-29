@@ -10,6 +10,42 @@ public enum FairSouvenirPriceError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, invalidPrice
 }
 
+public enum FairAttractionNameError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, invalidName
+}
+
+public struct FairAttractionNames: Codable, Equatable, Sendable {
+    public private(set) var rollerCoaster: String?
+    public private(set) var carousel: String?
+
+    public init() {
+        rollerCoaster = nil
+        carousel = nil
+    }
+
+    public subscript(attraction: FairWalkAttraction) -> String? {
+        switch attraction {
+        case .rollerCoaster: rollerCoaster
+        case .carousel: carousel
+        }
+    }
+
+    mutating func set(_ name: String, for attraction: FairWalkAttraction) {
+        switch attraction {
+        case .rollerCoaster: rollerCoaster = name
+        case .carousel: carousel = name
+        }
+    }
+
+    func isValid() -> Bool {
+        [rollerCoaster, carousel].allSatisfy { name in
+            guard let name else { return true }
+            return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                name.count <= Balance.nameMaximumLength
+        }
+    }
+}
+
 enum FairVisitor: Equatable {
     case local
     case remote(playerID: String, requestID: UUID, day: Int)
@@ -93,6 +129,7 @@ struct FairState: Codable, Sendable {
     var sitePlan: FairSitePlan?
     /// Assigned once from the world's global ID allocator on the first ride start.
     var attractionIDs: FairAttractionIDs?
+    var attractionNames = FairAttractionNames()
     var souvenirPrices = FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
     var localVisitorAdmissionDay: Int?
     private var remoteVisitorAdmissions: [FairRemoteVisitorAdmission] = []
@@ -102,7 +139,7 @@ struct FairState: Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
-        case remoteAdmissionReceipts, editionStatistics, sitePlan, attractionIDs
+        case remoteAdmissionReceipts, editionStatistics, sitePlan, attractionIDs, attractionNames
     }
 
     init(from decoder: Decoder) throws {
@@ -152,6 +189,12 @@ struct FairState: Codable, Sendable {
         guard attractionIDs?.isValid ?? true else {
             throw DecodingError.dataCorruptedError(forKey: .attractionIDs, in: container,
                 debugDescription: "Fair attractions require two distinct positive IDs.")
+        }
+        attractionNames = try container.decodeIfPresent(FairAttractionNames.self, forKey: .attractionNames)
+            ?? FairAttractionNames()
+        guard attractionNames.isValid() else {
+            throw DecodingError.dataCorruptedError(forKey: .attractionNames, in: container,
+                debugDescription: "Fair attraction names must be non-empty and within the name limit.")
         }
         let playerIDs = remoteVisitorAdmissions.map(\.playerID)
         guard localVisitorAdmissionDay.map({ $0 > 0 }) ?? true,
@@ -297,6 +340,17 @@ extension GameEngine {
         guard FairSouvenirPriceLimits.range.contains(price) else { return .failure(.invalidPrice) }
         if world.fairState == nil { world.fairState = FairState() }
         world.fairState?.souvenirPrices.set(price, for: kind)
+        return .success(())
+    }
+
+    /// Custom names are saved with the fair state; nil names use localized defaults (D-914).
+    public func setFairAttractionName(_ name: String, for attraction: FairWalkAttraction)
+        -> Result<Void, FairAttractionNameError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard validName(name) else { return .failure(.invalidName) }
+        if world.fairState == nil { world.fairState = FairState() }
+        world.fairState?.attractionNames.set(name, for: attraction)
         return .success(())
     }
 

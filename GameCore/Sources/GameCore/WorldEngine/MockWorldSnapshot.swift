@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 86; illustrative village data.
+// Mock snapshot for contract schemaVersion 87; illustrative village data.
 //
 
 import Foundation
@@ -115,7 +115,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 86, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 87, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -198,7 +198,8 @@ public enum MockWorldSnapshot {
             statistics: FairStatisticsView(editions: [],
                 attractions: FairWalkAttraction.allCases.map {
                     FairAttractionStatisticsView(attraction: $0, attractionID: nil, totalVisits: 0)
-                }, foodStalls: [], foodSalesAvailable: false))
+                }, foodStalls: [], foodSalesAvailable: false),
+            attractionNames: FairAttractionNames())
         snapshot.castleClearance = StarterLayout.sorted(
             StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
         return snapshot
