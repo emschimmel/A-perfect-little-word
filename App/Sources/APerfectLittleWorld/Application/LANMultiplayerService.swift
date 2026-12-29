@@ -486,6 +486,10 @@ struct LANTravellerPresentation: Codable, Equatable, Sendable {
     var posture: Posture? = nil
     var interior: Interior? = nil
 
+    var isTrainTravel: Bool {
+        phase == .travellingToPeer || phase == .returningHome
+    }
+
     var isValid: Bool {
         let requiresPosition = phase == .visitingPeer || phase == .travellingToPeer || phase == .returningHome
         if let posture {
@@ -542,7 +546,8 @@ enum LANMultiplayerIssue {
 @MainActor
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
-        static let protocolVersion = 39
+        // Peers must also enforce the fail-closed train departure gate.
+        static let protocolVersion = 40
         static let snapshotSchemaVersion = 84
         static let discoveryAddress = "239.255.81.42"
         static let discoveryPort: UInt16 = 45_444
@@ -728,6 +733,15 @@ final class LANMultiplayerService: ObservableObject {
         guard let connection = railConnection else { return false }
         return connection.placements() == nil
     }
+
+    /// No grant is possible until the host can register every crossing and
+    /// pedestrian, reserve the entire train route, and handle lost peers.
+    /// This does not yet send a reservation request.
+    func requestTrainCrossingReservation(for _: TrainRoutePlan,
+                                         connection _: LANRailConnection) -> Bool {
+        false
+    }
+
     var remoteSnapshot: WorldSnapshot? {
         if isHosting, connectedClients.count == 1, connectedClients[0].sessionSize == 2 {
             return connectedClients[0].snapshot
@@ -956,7 +970,7 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     func updateLocalTraveller(_ traveller: LANTravellerPresentation?) {
-        guard traveller?.isValid != false else {
+        guard traveller?.isValid != false, traveller?.isTrainTravel != true else {
             issue = .connection
             return
         }
@@ -1923,7 +1937,8 @@ final class LANMultiplayerService: ObservableObject {
                               $0.participantID == sourceID && $0.isConnected
                           }),
                           peer.role != .incomingClient || sourceID == peer.participantID,
-                          message.traveller?.isValid != false else {
+                          message.traveller?.isValid != false,
+                          message.traveller?.isTrainTravel != true else {
                         removePeer(id, issue: peer.role == .outgoingHost ? .connection : nil)
                         return
                     }

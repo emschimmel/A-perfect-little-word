@@ -3594,7 +3594,8 @@ struct ContentView: View {
         }
         guard case .success(let currentPlan) = TrainRoute.plan(
             stations: stations, from: origin.participantID, to: destination.participantID),
-              currentPlan == plan else { return false }
+              currentPlan == plan,
+              multiplayer.requestTrainCrossingReservation(for: plan, connection: connection) else { return false }
         if let destinationID = controller.remoteVisitorCraftingDestinationID {
             suspendRemoteCrafting(in: destinationID)
         }
