@@ -242,7 +242,6 @@ extension GameEngine {
               !(person.position == nil && person.homeID != offer.houseID && !job.finished),
               person.collectedToday == 0, person.schoolAttendedToday != true,
               person.visitorDeferredDinnerDay == nil,
-              (person.carriedVisitorGifts ?? []).isEmpty,
               person.carriedCraftOutputs?.allSatisfy({ Self.validCarriedCraftOutput($0) }) != false,
               person.carriedAmount >= 0,
               (person.carriedAmount == 0 && person.carriedResource == nil) ||

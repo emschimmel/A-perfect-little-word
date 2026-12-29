@@ -1,6 +1,22 @@
 import Foundation
 
 extension GameEngine {
+    func recoverGiftedDepartingSellerFailure() {
+        guard world.failure == "Cannot preserve departing seller's market property." else { return }
+        let giftedSellers = Set(world.people.filter {
+            !$0.isDead && $0.job?.kind == .market && !($0.carriedVisitorGifts ?? []).isEmpty
+        }.map(\.id))
+        let affected = Set(world.allMarketOffers.map(\.sellerID)).intersection(giftedSellers)
+        guard !affected.isEmpty else { return }
+
+        let staged = GameEngine(projecting: world)
+        staged.world.simulationError = nil
+        staged.releaseDepartingMarketSellers()
+        guard staged.world.failure == nil,
+              !affected.isSubset(of: Set(staged.world.allMarketOffers.map(\.sellerID))) else { return }
+        world = staged.world
+    }
+
     func advanceMarketMinute() {
         guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         refreshMarketStalls(force: false)

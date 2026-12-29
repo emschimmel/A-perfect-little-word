@@ -61,6 +61,7 @@ public final class GameEngine {
 
     public init(world: World) {
         self.world = world
+        recoverGiftedDepartingSellerFailure()
         reconcileFairCalendar()
         migrateKnownFamily()
         migrateSkillProgress()

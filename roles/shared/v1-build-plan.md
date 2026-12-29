@@ -20,7 +20,7 @@
 | 🟡 Boerderijproductie | Deels | Nog te bepalen | Werk de resterende balanskalibratie van boerderijproductie uit. | Nog niet vastgesteld |
 | ⬜ Balans en reistijd: immigranten | Open | 2–6 uur | Onderzoek de werk- en schoolkeuze van immigranten in Knetterveen. | Nog niet vastgesteld |
 | 🟡 Gemelde integratieproblemen | Deels | Nog te bepalen | Onderzoek gemelde problemen rond marktkeuze, vensters en Walk-context. | Nog niet vastgesteld |
-| 🟡 Knetterveen: simulatiefout | Deels | 30–90 min + app-controle | Onbekende enginefouten tonen nu de kopieerbare technische fouttekst; de oorzaak in Knetterveen is nog niet vastgesteld. De actieve save is niet aangeraakt. | Foutdetails of veilige kopie van de save |
+| 🟡 Knetterveen: simulatiefout | Deels | 30–90 min + app-controle | De kopie toont een vastgelopen marktverkoper met bezoekercadeaus. Afhandeling en gericht herstel worden aangepast; behoud van goederen, opbrengst en de oorspronkelijke save moet worden gecontroleerd. | Verificatie op savekopie en in app |
 | 🟡 Kasteelbrug en slotgracht | Deels | 2–6 uur | Onderzoek de melding dat de kasteelbrug open blijft staan. | Nog niet vastgesteld |
 | 🟡 Lokalisatiesleutels | Deels | 2–4 uur | Bepaal de context van de resterende oude sleutels en verwijder daarna de oude slug-opzoekroute. De bestaande canonieke-sleuteltest faalt onder meer op `games.summary.difficulty` en drie `difficulty.*`-sleutels. | Nee |
 | 🟡 Bus: uiterlijk, passagiers en parkeren | Deels | 2–6 uur | Rond het rijden van de bus op de rijbaan af. | Nog niet vastgesteld |
