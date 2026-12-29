@@ -27,7 +27,9 @@ interrupt their fair visit.
 An admitted solo Walk visitor can request a free portion at a staffed counter;
 the portion and payment are saved before confirmation. Group journeys and their return routes
 survive saving and reloading. Starting or joining LAN waits until groups have
-returned; visits remain disabled while networking or train recovery is active.
+returned. A host without connected, pending or reserved peers may still use the
+solo fair; an incoming connection is refused while visitors or resident groups
+are away. Visits remain disabled while peers or train recovery are active.
 Remote admission receipts exist in GameCore, but multiplayer access remains closed
 until the railway and recovery protocol are safe.
 GameCore has internal, saved group-arrival and souvenir-purchase settlement:

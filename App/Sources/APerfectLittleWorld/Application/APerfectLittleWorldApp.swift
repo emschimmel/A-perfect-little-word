@@ -277,10 +277,7 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
         let visitedVillageBinding = $visitedVillageID
         controller.fairResidentSoloAvailable = { [weak multiplayer] in
             guard let multiplayer else { return false }
-            return !multiplayer.openToLAN && multiplayer.isConnectingTo == nil &&
-                multiplayer.connectedHost == nil && !multiplayer.hasConnectedPeers &&
-                !multiplayer.hasPlayablePeers && !multiplayer.isClockSynchronizing &&
-                multiplayer.railConnection == nil && !multiplayer.railTrainMovementHeld &&
+            return multiplayer.permitsSoloFairWithoutRailway &&
                 trainTravelBinding.wrappedValue == nil && visitedVillageBinding.wrappedValue == nil
         }
         controller.fairResidentRidesAvailable = { [weak walk] in
@@ -1148,11 +1145,8 @@ struct ContentView: View {
         return LANRailConnection(localParticipantID: visitedVillageID, villages: connection.villages)
     }
     private var fairSoloAllowed: Bool {
-        activeVillageContext.isLocal && !multiplayer.openToLAN && !multiplayer.isBrowsing &&
-            multiplayer.isConnectingTo == nil && multiplayer.connectedHost == nil &&
-            !multiplayer.hasConnectedPeers && !multiplayer.hasPlayablePeers &&
-            !multiplayer.isClockSynchronizing && !multiplayer.railTrainMovementHeld &&
-            trainTravel == nil && displayRailConnection == nil
+        activeVillageContext.isLocal && multiplayer.permitsSoloFairWithoutRailway &&
+            !multiplayer.isBrowsing && trainTravel == nil && displayRailConnection == nil
     }
     private var displayRemoteSnapshots: [String: WorldSnapshot] {
         var snapshots = multiplayer.participantSnapshots
@@ -4966,7 +4960,7 @@ struct SettingsSheet: View {
                         .foregroundStyle(.red)
                     Spacer()
                     switch issue {
-                    case .walkUnavailable, .clockUnavailable:
+                    case .walkUnavailable, .clockUnavailable, .fairIncomingResidents, .fairIncomingWalk:
                         EmptyView()
                     default:
                         Button(preferences.text("settings.multi.retry")) {

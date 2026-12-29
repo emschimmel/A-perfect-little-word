@@ -48,6 +48,10 @@
   must not avoid an absent fence; restore the site and check that they avoid it.
   Try starting or joining LAN while a group is away, then
   again after it returns; no train connection may start while the group is away.
+  With an already-listening host and no pending, connected or reserved peers,
+  check solo fair visits still work. An incoming connection must be refused
+  while a group or admitted Walk visitor is away and may be accepted only
+  after return or, for Walk, after leaving Walk mode.
 - After entering the fair in solo Walk mode, check that hosting and joining
   are refused until Walk ends, including after the visitor leaves the terrain.
 - For D-920, follow solo adults and escorted children from the food stall to

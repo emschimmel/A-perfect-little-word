@@ -29,6 +29,9 @@ export PATH="$HOME/.local/bin:$HOME/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 run_sync() {
   cd "$ROOT"
   export APLW_FRONTEND_ROLE=server
+  # Automated guardrails: enforce repo hooks and non-interactive defaults.
+  git config core.hooksPath scripts/git-hooks >/dev/null 2>&1 || true
+  export OPENCODE_RUN_ARGS="${OPENCODE_RUN_ARGS:---auto}"
   ./scripts/server-sync-web-frontend.sh >> "$LOG_FILE" 2>&1
   echo "==== $(date -Iseconds) APLW web frontend sync done ====" >> "$LOG_FILE"
 }

@@ -9,6 +9,8 @@
 "fair.entry.unavailable" = "Safe access is unavailable right now.";
 "settings.multi.fairWait" = "Wait until the fair visitors are home before connecting.";
 "settings.multi.fairWalk" = "Exit Walk mode after visiting the fair before connecting.";
+"fair.net.guestTrip" = "Connection refused: fair visitors are still away.";
+"fair.net.guestWalk" = "Connection refused: exit Walk after visiting the fair.";
 "fair.entry.saveFailed" = "Saving failed. You were not admitted and payment was not confirmed.";
 "fair.entry.exit" = "Fair access ended. You are outside the fair.";
 "fair.entry.exitFailed" = "No safe exit was found. Walk mode will close.";

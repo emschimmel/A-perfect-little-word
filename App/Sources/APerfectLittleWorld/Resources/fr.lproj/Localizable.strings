@@ -9,6 +9,8 @@
 "fair.entry.unavailable" = "Un accès sûr n'est pas disponible pour le moment.";
 "settings.multi.fairWait" = "Attendez que les visiteurs de la fête soient rentrés avant de vous connecter.";
 "settings.multi.fairWalk" = "Quittez d’abord le mode promenade après votre visite à la fête, avant de vous connecter.";
+"fair.net.guestTrip" = "Connexion refusée : des visiteurs de la fête ne sont pas encore rentrés.";
+"fair.net.guestWalk" = "Connexion refusée : quittez le mode promenade après votre visite à la fête.";
 "fair.entry.saveFailed" = "Échec de la sauvegarde. L'accès et le paiement ne sont pas confirmés.";
 "fair.entry.exit" = "L'accès est terminé. Vous êtes hors de la fête foraine.";
 "fair.entry.exitFailed" = "Aucune sortie sûre trouvée. Le mode promenade va se fermer.";

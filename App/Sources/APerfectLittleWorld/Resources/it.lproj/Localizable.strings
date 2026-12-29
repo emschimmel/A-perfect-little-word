@@ -9,6 +9,8 @@
 "fair.entry.unavailable" = "L'accesso sicuro non è disponibile al momento.";
 "settings.multi.fairWait" = "Attendi che i visitatori della fiera siano a casa prima di connetterti.";
 "settings.multi.fairWalk" = "Esci dalla modalità passeggiata dopo la visita alla fiera prima di connetterti.";
+"fair.net.guestTrip" = "Connessione rifiutata: i visitatori della fiera non sono ancora tornati.";
+"fair.net.guestWalk" = "Connessione rifiutata: esci dalla modalità passeggiata dopo la visita alla fiera.";
 "fair.entry.saveFailed" = "Salvataggio non riuscito. L'accesso e il pagamento non sono stati confermati.";
 "fair.entry.exit" = "L'accesso è terminato. Sei fuori dal luna park.";
 "fair.entry.exitFailed" = "Nessuna uscita sicura trovata. La modalità passeggiata verrà chiusa.";
