@@ -28,10 +28,15 @@
 - For D-886–D-891, open the fair tab in each language, change the three
   souvenir prices independently including 0 and 1,000, reject values outside
   that range, then save and reload. Confirm the wallet remains unchanged and
-  unavailable attraction and stall statistics are not presented as zero.
+  unavailable attraction and stall statistics are not presented as zero. Enter
+  commits an edited price; Escape, the cross and clicking outside discard it.
 - For D-914, click each attraction name, rename the rides independently, and
   verify the new names in the statistics before and after reload. Confirm
   duplicate names are accepted and older saves show localized defaults.
+- For D-915, once resident visits and purchases are connected, check a fair
+  visitor's positive mood lasts until 22:00 the following day, or until 22:00
+  the second day after the visit if they bought a souvenir. Check both expiry
+  boundaries and save/reload.
 - For D-876/D-879/D-896, once rides and food service are connected, check
   counts per attraction and stall for the current edition and all editions,
   including repeated rides and free portions. Save and reload, and check a new
