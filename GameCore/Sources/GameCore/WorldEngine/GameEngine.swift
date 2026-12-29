@@ -24,6 +24,8 @@ public final class GameEngine {
     var chickenNestUnreachable: Set<ChickenNestRouteKey> = []
     var cachedRouteBlocked: Set<GridPoint>?
     var cachedRouteRoads: Set<GridPoint>?
+    var cachedFairRouteSite: FairSite?
+    var cachedFairRouteCells: Set<GridPoint> = []
     var cachedRoutes: [WorldRouteKey: GridRoute.Route] = [:]
     var cachedUnreachableRoutes: Set<WorldRouteKey> = []
     var scavengerPlacementProof: ScavengerPlacementProof?

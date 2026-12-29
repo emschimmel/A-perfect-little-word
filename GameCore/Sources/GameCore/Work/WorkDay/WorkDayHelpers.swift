@@ -13,14 +13,27 @@ extension GameEngine {
     }
 
     func route(_ start: GridPoint, _ end: GridPoint) -> GridRoute.Route? {
-        let blocked = blockedCells
+        let baseBlocked = blockedCells
+        let site: FairSite?
+        if case let .reserved(available) = fairSiteAvailability() {
+            site = available
+        } else {
+            site = nil
+        }
+        let siteChanged = site != cachedFairRouteSite
+        if siteChanged {
+            cachedFairRouteSite = site
+            cachedFairRouteCells = site?.cells ?? []
+        }
+        let fairCells = cachedFairRouteCells
         let roads = Set(world.roads)
-        if cachedRouteBlocked != blocked || cachedRouteRoads != roads {
-            cachedRouteBlocked = blocked
+        if cachedRouteBlocked != baseBlocked || cachedRouteRoads != roads || siteChanged {
+            cachedRouteBlocked = baseBlocked
             cachedRouteRoads = roads
             cachedRoutes.removeAll()
             cachedUnreachableRoutes.removeAll()
         }
+        guard fairCells.contains(start) || !fairCells.contains(end) else { return nil }
         let key = WorldRouteKey(start: start, end: end)
         if let result = cachedRoutes[key] { return result }
         if cachedUnreachableRoutes.contains(key) { return nil }
@@ -28,7 +41,9 @@ extension GameEngine {
             cachedRoutes.removeAll()
             cachedUnreachableRoutes.removeAll()
         }
-        guard let result = GridRoute.find(from: start, to: end, blocked: blocked, roads: roads) else {
+        guard let result = GridRoute.find(from: start, to: end, blocked: baseBlocked.union(fairCells), roads: roads,
+                                          cornerBlockers: fairCells,
+                                          escapeBlocked: fairCells.subtracting(baseBlocked)) else {
             cachedUnreachableRoutes.insert(key)
             return nil
         }

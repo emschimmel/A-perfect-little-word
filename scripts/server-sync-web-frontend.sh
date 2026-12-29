@@ -206,11 +206,13 @@ Requirements:
 - Keep local-only/LAN behavior and existing save/session/lock behavior intact.
 - For WebClient UI text, keep localization consistent with existing project localization patterns.
 - If something is Mac-only (for example SwiftUI/SceneKit internals with no web equivalent), make no web code change and report why.
-- After changes, run the smallest relevant verification you can actually run (for WebClient build/lint/tests that exist). If you cannot run something, say so.
+- **First step (before other web UI changes):** find hardcoded user-facing strings in `WebClient/` and replace them with localization keys (`i18n.t(...)`). Reuse existing App/shared/WebClient keys where possible; if a key is missing, add it consistently to the WebClient i18n catalogs (and keep naming aligned with existing project localization). Do not create a separate localization list; record keys in `roles/shared/ui-parity-manifest.md` (`label / i18n key`) when relevant.
+- After that, continue with the requested web frontend sync/parity work.
 - Read `roles/shared/ui-parity-manifest.md` before changing web UI. Use it as the parity checklist for App -> WebClient/WebServer.
 - If you change web UI behavior, update affected rows in `roles/shared/ui-parity-manifest.md` (`web_status`/notes/test_id) to reflect reality; do not mark `done` without verification evidence.
 - If App UI changed but the manifest is missing the affected item, add/update the manifest row too.
-- **Localization required (no hardcoded UI strings):** in WebClient use `i18n.t(...)` / existing key-based localization. Do not add new hardcoded user-facing strings. Reuse existing keys from the shared/App localization where possible; if a new key is truly needed, add it consistently to the WebClient i18n catalogs and follow existing project localization naming.
+- **Localization required (no hardcoded UI strings):** in WebClient use `i18n.t(...)` / existing key-based localization. Do not add new hardcoded user-facing strings.
+- After changes, run the smallest relevant verification you can actually run (for WebClient build/lint/tests that exist). If you cannot run something, say so.
 - Do not create git commits yourself; the sync script handles committing after verification.
 PROMPT
 
@@ -235,7 +237,7 @@ TASK
     echo "Relevant current shared/core/contract files:"
     printf '%s\n' "$SHARED_CHANGED_FILES"
     echo
-    echo "Start by comparing current App/ frontend features/strings/flows with WebClient/WebServer and apply the minimal web changes needed."
+    echo "Start by replacing hardcoded user-facing strings in WebClient with localization keys (i18n.t + existing/new keys in WebClient catalogs). Then compare current App/ frontend features/strings/flows with WebClient/WebServer and apply the minimal web changes needed."
   else
     cat <<'TASK'
 Task:
@@ -278,7 +280,7 @@ TASK
     echo
     echo "=== End of diff ==="
     echo
-    echo "Now update only the web frontend as needed. Start by inspecting the changed App/ files and the current WebClient/WebServer implementation, then make the minimal corresponding web changes."
+    echo "Now update only the web frontend as needed. Start by replacing hardcoded user-facing strings in WebClient with localization keys (i18n.t + existing/new keys in WebClient catalogs), then inspect the changed App/ files and the current WebClient/WebServer implementation and make the minimal corresponding web changes."
   fi
 } > "$PROMPT_FILE"
 
@@ -328,8 +330,121 @@ fi
 
 info "App/ was not modified by this sync."
 
+# Regenerate manifest-driven web E2E fixture after sync.
+if [[ -f "$ROOT/scripts/generate-web-ui-parity-fixture.py" ]]; then
+  info "Regenerating web UI parity test fixture"
+  python3 "$ROOT/scripts/generate-web-ui-parity-fixture.py" || echo "Warning: failed to regenerate web UI parity fixture" >&2
+fi
+
+run_opencode_fix() {
+  local reason="$1"
+  local log_file="$2"
+  local fix_prompt_file
+  fix_prompt_file="$(mktemp "${TMPDIR:-/tmp}/aplw-web-fix-prompt.XXXXXX")"
+  {
+    cat <<'PROMPT'
+You are running on the Linux/LAN server host for A Perfect Little World.
+
+HARD RULES (must follow):
+- NEVER modify, delete, rename, or refactor files under App/.
+- Allowed edit targets: WebClient/ and, only when strictly required for the same web frontend contract/API/session behavior, WebServer/.
+- Also allowed: roles/shared/ui-parity-manifest.md only when needed to reflect web_status/test_id notes for the fix.
+- Do not touch GameCore/ or Persistence/ unless explicitly requested.
+- Do not invent game rules or balance numbers.
+- Do not commit/push/rewrite history.
+- No hardcoded user-facing UI strings in WebClient; use i18n.t(...) and existing/new keys in WebClient catalogs.
+- Work autonomously end-to-end. Do not ask questions.
+
+Task: Fix the failing web verification so code becomes green. Make minimal safe changes.
+PROMPT
+    echo
+    echo "Failure reason: $reason"
+    echo "Repository: $ROOT"
+    echo
+    echo "=== Failure output ==="
+    sed -n '1,400p' "$log_file" 2>/dev/null || true
+    echo "=== End failure output ==="
+  } > "$fix_prompt_file"
+
+  if [[ -n "${OPENCODE_RUN_CMD:-}" ]]; then
+    local fix_cmd="${OPENCODE_RUN_CMD//\{prompt_file\}/$fix_prompt_file}"
+    info "Running OpenCode fix pass ($reason)"
+    # shellcheck disable=SC2086
+    eval "$fix_cmd"
+  else
+    # shellcheck disable=SC2206
+    local extra_run_args=(${OPENCODE_RUN_ARGS:-})
+    local fix_instruction="Read and execute the server web-frontend fix instructions in this file: $fix_prompt_file. Follow every hard rule in that file. Work autonomously end-to-end: do not ask questions, do not wait for validation."
+    info "Running OpenCode fix pass ($reason)"
+    "$OPENCODE_BIN" run "${extra_run_args[@]}" "$fix_instruction" "${EXTRA_OPENCODE_ARGS[@]}"
+  fi
+  rm -f "$fix_prompt_file"
+}
+
+# Verification gate before commit: only commit green code.
+# WebClient build is the default gate when npm is available.
+RUN_WEB_BUILD="${APLW_RUN_WEB_BUILD:-1}"
+MAX_FIX_PASSES="${APLW_WEB_FIX_PASSES:-2}"
+if [[ "$RUN_WEB_BUILD" == "1" && -f "$ROOT/WebClient/package.json" ]]; then
+  if command -v npm >/dev/null 2>&1; then
+    attempt=0
+    while true; do
+      info "Running WebClient build (pre-commit gate)"
+      BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-build.XXXXXX")"
+      if (cd "$ROOT/WebClient" && npm run build) >"$BUILD_LOG" 2>&1; then
+        rm -f "$BUILD_LOG"
+        break
+      fi
+      cat "$BUILD_LOG" >&2 || true
+      if [[ "$attempt" -ge "$MAX_FIX_PASSES" ]]; then
+        rm -f "$BUILD_LOG"
+        echo "Error: WebClient build failed after $MAX_FIX_PASSES fix pass(es); not committing." >&2
+        exit 4
+      fi
+      attempt=$((attempt + 1))
+      run_opencode_fix "WebClient build failed (attempt $attempt/$MAX_FIX_PASSES)" "$BUILD_LOG"
+      rm -f "$BUILD_LOG"
+    done
+  else
+    echo "Warning: npm not found; skipping WebClient build gate." >&2
+  fi
+fi
+
+# Optional web E2E run (Playwright). Regenerates fixture above; runs tests when enabled.
+# Set APLW_RUN_WEB_E2E=1 to run, APLW_RUN_WEB_E2E=0 to skip. Default: 0 (skip) because it needs a running web server.
+# Use APLW_WEB_BASE_URL to point to the running web frontend (default in playwright config: http://127.0.0.1:8700).
+RUN_WEB_E2E="${APLW_RUN_WEB_E2E:-0}"
+if [[ "$RUN_WEB_E2E" == "1" && -f "$ROOT/WebClient/package.json" ]]; then
+  if [[ -d "$ROOT/WebClient/node_modules/@playwright/test" ]]; then
+    if command -v npm >/dev/null 2>&1; then
+      attempt=0
+      while true; do
+        info "Running WebClient Playwright tests (pre-commit gate)"
+        E2E_LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-e2e.XXXXXX")"
+        if (cd "$ROOT/WebClient" && APLW_WEB_BASE_URL="${APLW_WEB_BASE_URL:-http://127.0.0.1:8700}" npm run test:e2e) >"$E2E_LOG" 2>&1; then
+          rm -f "$E2E_LOG"
+          break
+        fi
+        cat "$E2E_LOG" >&2 || true
+        if [[ "$attempt" -ge "$MAX_FIX_PASSES" ]]; then
+          rm -f "$E2E_LOG"
+          echo "Error: WebClient Playwright tests failed after $MAX_FIX_PASSES fix pass(es); not committing." >&2
+          exit 4
+        fi
+        attempt=$((attempt + 1))
+        run_opencode_fix "WebClient Playwright tests failed (attempt $attempt/$MAX_FIX_PASSES)" "$E2E_LOG"
+        rm -f "$E2E_LOG"
+      done
+    else
+      echo "Warning: npm not found; skipping WebClient Playwright tests." >&2
+    fi
+  else
+    echo "Warning: Playwright not installed in WebClient; skipping WebClient E2E tests." >&2
+  fi
+fi
+
 # Auto-commit only web-frontend changes (never App/, never unrelated files).
-WEB_STATUS="$(git status --porcelain -- WebClient WebServer)"
+WEB_STATUS="$(git status --porcelain -- WebClient WebServer roles/shared/ui-parity-manifest.md)"
 if [[ -z "$WEB_STATUS" ]]; then
   info "No web frontend changes to commit."
   exit 0
@@ -337,7 +452,7 @@ fi
 
 if [[ "$AUTO_COMMIT" -ne 1 ]]; then
   info "Web frontend changes are ready (auto-commit disabled). Review and commit manually."
-  git status --short -- WebClient WebServer
+  git status --short -- WebClient WebServer roles/shared/ui-parity-manifest.md
   exit 0
 fi
 
@@ -352,11 +467,11 @@ if [[ -z "$COMMIT_MESSAGE" ]]; then
 fi
 
 info "Auto-committing web frontend changes"
-git add -- WebClient WebServer
+git add -- WebClient WebServer roles/shared/ui-parity-manifest.md
 
-STAGED="$(git diff --cached --name-only -- WebClient WebServer)"
+STAGED="$(git diff --cached --name-only -- WebClient WebServer roles/shared/ui-parity-manifest.md)"
 if [[ -z "$STAGED" ]]; then
-  info "Nothing staged for WebClient/WebServer after add."
+  info "Nothing staged for WebClient/WebServer/manifest after add."
   exit 0
 fi
 
@@ -365,6 +480,6 @@ if git diff --cached --name-only -- App/ | grep -q .; then
   die "Refusing to commit: App/ is staged, which violates the server/web-sync rule."
 fi
 
-git commit --amend -m "$COMMIT_MESSAGE"
+git commit -m "$COMMIT_MESSAGE"
 info "Committed web frontend changes: $COMMIT_MESSAGE"
-git status --short -- WebClient WebServer || true
+git status --short -- WebClient WebServer roles/shared/ui-parity-manifest.md || true

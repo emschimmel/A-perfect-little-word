@@ -161,6 +161,8 @@ enum GridRoute {
     static func find(from start: GridPoint, to end: GridPoint,
                      blocked: Set<GridPoint>, roads: Set<GridPoint>,
                      avoidBlockedCorners: Bool = false,
+                     cornerBlockers: Set<GridPoint> = [],
+                     escapeBlocked: Set<GridPoint> = [],
                      cellFactor: ((GridPoint) -> Double)? = nil) -> Route? {
         if start == end { return Route(points: [start], distance: 0, minutes: 0) }
         // Since the grid is unbounded, a perimeter outside every obstacle is
@@ -186,11 +188,16 @@ enum GridRoute {
                 let (ny, yOverflow) = current.point.y.addingReportingOverflow(dy)
                 guard !xOverflow, !yOverflow, rangeX.contains(nx), rangeY.contains(ny) else { continue }
                 let next = GridPoint(x: nx, y: ny)
-                guard !blocked.contains(next) || next == end else { continue }
-                if avoidBlockedCorners && dx != 0 && dy != 0 {
+                let escaping = escapeBlocked.contains(current.point)
+                guard !blocked.contains(next) || (next == end && !escapeBlocked.contains(next)) ||
+                        (escaping && escapeBlocked.contains(next)) else { continue }
+                if dx != 0 && dy != 0 {
                     let horizontal = GridPoint(x: nx, y: current.point.y)
                     let vertical = GridPoint(x: current.point.x, y: ny)
-                    guard !blocked.contains(horizontal), !blocked.contains(vertical) else { continue }
+                    if avoidBlockedCorners &&
+                        (blocked.contains(horizontal) || blocked.contains(vertical)) { continue }
+                    if !escaping &&
+                        (cornerBlockers.contains(horizontal) || cornerBlockers.contains(vertical)) { continue }
                 }
                 let length = dx != 0 && dy != 0 ? sqrt(2.0) : 1.0
                 let candidate = current.distance + length * (cellFactor?(next) ?? 1)

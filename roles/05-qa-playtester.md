@@ -42,6 +42,10 @@
   leaving as a visitor; check the household can choose when they are cleared.
   A gatherer who completed the day's collection can visit without the work
   return handler interrupting the visit or ride.
+  Ordinary newly planned walks go around the fair fence and its corners;
+  existing occupants can leave, and fair groups still use the north gate.
+  If a saved site's obstruction makes the fair unavailable, ordinary routes
+  must not avoid an absent fence; restore the site and check that they avoid it.
   Try starting or joining LAN while a group is away, then
   again after it returns; no train connection may start while the group is away.
 - After entering the fair in solo Walk mode, check that hosting and joining

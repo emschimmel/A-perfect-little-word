@@ -11,6 +11,11 @@ struct FairSite: Codable, Equatable, Sendable {
 
     let origin: GridPoint
 
+    var fitsGrid: Bool {
+        !origin.x.addingReportingOverflow(Self.width - 1).overflow &&
+            !origin.y.addingReportingOverflow(Self.depth - 1).overflow
+    }
+
     var cells: Set<GridPoint>? {
         let (lastX, overflowX) = origin.x.addingReportingOverflow(Self.width - 1)
         let (lastY, overflowY) = origin.y.addingReportingOverflow(Self.depth - 1)
@@ -63,6 +68,19 @@ struct FairSite: Codable, Equatable, Sendable {
         }
         return result
     }
+
+    func intersectsExpanded(_ anchors: Set<GridPoint>) -> Bool {
+        guard fitsGrid else { return false }
+        let lastX = origin.x + (Self.width - 1)
+        let lastY = origin.y + (Self.depth - 1)
+        let (minX, minXOverflow) = origin.x.subtractingReportingOverflow(Self.obstacleMargin)
+        let (minY, minYOverflow) = origin.y.subtractingReportingOverflow(Self.obstacleMargin)
+        let (maxX, maxXOverflow) = lastX.addingReportingOverflow(Self.obstacleMargin)
+        let (maxY, maxYOverflow) = lastY.addingReportingOverflow(Self.obstacleMargin)
+        let xRange = (minXOverflow ? Int.min : minX)...(maxXOverflow ? Int.max : maxX)
+        let yRange = (minYOverflow ? Int.min : minY)...(maxYOverflow ? Int.max : maxY)
+        return anchors.contains { xRange.contains($0.x) && yRange.contains($0.y) }
+    }
 }
 
 /// An unavailable result is saved too: a reload must not silently choose a
@@ -99,7 +117,7 @@ extension World {
     var fairSiteReservation: FairSite? {
         guard let edition = WorldCalendar.fairEditionStartDay(day: day),
               let plan = fairState?.sitePlan, plan.editionStartDay == edition,
-              let site = plan.site, site.cells != nil, let station = trainStation else { return nil }
+              let site = plan.site, site.fitsGrid, let station = trainStation else { return nil }
         let (minimumY, stationOverflow) = station.position.y.addingReportingOverflow(3)
         let (castleClearY, castleOverflow) = main.position.y.addingReportingOverflow(16)
         guard !stationOverflow, !castleOverflow,
@@ -130,11 +148,11 @@ extension GameEngine {
     /// Selection also avoids actors and journeys. Once reserved, only actual
     /// placed objects and infrastructure can obstruct the site (D-865/D-893).
     /// The existing margin protects objects represented by a centre cell.
-    private func fairSiteObstacles(includeActors: Bool) -> Set<GridPoint> {
+    private func fairSiteObstacleAnchors(includeActors: Bool) -> Set<GridPoint> {
         var anchors = includeActors ? busOccupiedCells() : busFixedOccupiedCells()
         anchors.formUnion(world.roads)
         if let service = world.busService { anchors.formUnion(service.stationFootprint) }
-        return FairSite.expanded(anchors)
+        return anchors
     }
 
     func fairSiteAvailability() -> FairSiteAvailability {
@@ -142,9 +160,8 @@ extension GameEngine {
             return .outsideFairWeek
         }
         guard let plan = world.fairState?.sitePlan,
-              plan.editionStartDay == edition, let site = world.fairSiteReservation,
-              let cells = site.cells else { return .unavailable }
-        return cells.isDisjoint(with: fairSiteObstacles(includeActors: false)) ? .reserved(site) : .obstructed
+              plan.editionStartDay == edition, let site = world.fairSiteReservation else { return .unavailable }
+        return site.intersectsExpanded(fairSiteObstacleAnchors(includeActors: false)) ? .obstructed : .reserved(site)
     }
 
     /// Runs once per reached edition, after old-save world migrations.
@@ -163,7 +180,7 @@ extension GameEngine {
         let (castleClearY, castleOverflow) = world.main.position.y.addingReportingOverflow(16)
         guard !stationOverflow, !castleOverflow else { return nil }
         let startY = max(firstY, castleClearY)
-        let blocked = fairSiteObstacles(includeActors: true)
+        let blocked = FairSite.expanded(fairSiteObstacleAnchors(includeActors: true))
         // Finite deterministic search; no suitable plot is an explicit result.
         for south in 0...64 {
             let (y, oy) = startY.addingReportingOverflow(south)

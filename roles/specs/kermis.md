@@ -66,7 +66,12 @@ service in the same game minute.
 During a fair week, new construction, immigrant roads and buildings, replenished
 resources, and newly placed meadows, bus stations and hotels avoid the reserved
 site and its existing obstacle margin. This reservation expires outside the fair
-week; active resident routes are also reserved through their return. Existing
+week; while the site is available, ordinary new walking routes go around the
+fenced plot without cutting its corners. If an obstruction makes the site
+unavailable, ordinary routes no longer avoid the absent fence; they avoid it
+again as soon as the obstruction clears. A resident already inside can still
+route out, but cannot re-enter on that route. The separate fair-group route uses the gate. Active resident
+routes are also reserved through their return. Existing
 obstructions still make the site unavailable rather than being
 moved.
 

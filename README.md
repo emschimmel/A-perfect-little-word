@@ -91,6 +91,9 @@ automated runs. For OpenCode V1 use `"permission": "allow"` (or run with
 in the example file comments. If your OpenCode CLI needs explicit run flags, use
 `OPENCODE_RUN_ARGS` or `OPENCODE_RUN_CMD` (see script `--help`).
 
+To regenerate/run manifest-driven Playwright E2E after sync:
+`APLW_RUN_WEB_E2E=1 APLW_WEB_BASE_URL=http://127.0.0.1:8700 APLW_FRONTEND_ROLE=server ./scripts/server-sync-web-frontend.sh --no-pull --current` (fixture is regenerated; tests run only when `APLW_RUN_WEB_E2E=1`).
+
 ## Requirements
 
 - **One development Mac** for building and verification (D-469); the app
