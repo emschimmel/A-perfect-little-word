@@ -103,7 +103,7 @@ const rows = [
     "action": "Dismiss single event notification",
     "status": "partial",
     "test_id": "notification-dismiss",
-    "notes": "WebClient has dismiss button with `data-testid`; aria-label uses `action.dismissNotice` (build verified 2026-12-29)."
+    "notes": "WebClient renders dismiss button on real notification element with `data-testid` + localized `action.dismissNotice` aria-label (build+parity-id verified 2026-12-29)."
   },
   {
     "id": "notifications.dismiss_stack",

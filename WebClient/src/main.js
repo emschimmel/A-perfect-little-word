@@ -4,7 +4,7 @@ import { i18n } from './i18n.js';
 import { createMap3D } from './map3d.js';
 import { state, gameConfig } from './state.js';
 import { el } from './ui/dom.js';
-import { t, fmtTime, seasonName } from './ui/format.js';
+import { t, fmtTime, seasonName, esc } from './ui/format.js';
 import { renderAll } from './ui/render/tables.js';
 import { renderEvents, isEventSubscribed } from './ui/render/events.js';
 import { renderDetails } from './ui/render/details.js';
@@ -58,11 +58,9 @@ function renderNotifications() {
     row.dataset.testid = 'notification-item';
     const text = document.createElement('span');
     text.textContent = n.text;
-    const close = document.createElement('button');
-    close.className = 'secondary small-btn';
-    close.setAttribute('data-testid', 'notification-dismiss');
-    close.setAttribute('aria-label', t('action.dismissNotice'));
-    close.textContent = t('web.symbolDismiss');
+    const closeWrap = document.createElement('span');
+    closeWrap.innerHTML = `<button class="secondary small-btn" data-testid="notification-dismiss" aria-label="${esc(t('action.dismissNotice'))}">${esc(t('web.symbolDismiss'))}</button>`;
+    const close = closeWrap.firstElementChild;
     close.onclick = () => { ui.notifications = ui.notifications.filter((x) => x.id !== n.id); renderNotifications(); };
     row.append(text, close);
     el.notifications.append(row);
@@ -387,10 +385,10 @@ async function closeGame() {
 async function advance(minutes) {
   if (!state.activeGameID || !state.sessionID) return;
   try {
-    if (wsSend({ type: 'advance', minutes })) { setStatus(`${t('label.simulation')} +${minutes} min (WS).`); return; }
+    if (wsSend({ type: 'advance', minutes })) { setStatus(t('web.simMinutesWs').replace('%d', String(minutes))); return; }
     const response = await api.advance(state.activeGameID, state.sessionID, minutes);
     applySnapshot(response);
-    setStatus(`${t('label.simulation')} +${minutes} min.`);
+    setStatus(t('web.simMinutes').replace('%d', String(minutes)));
   } catch (err) {
     setStatus(`${t('status.actionFailed')}: ${err.message}`);
   }

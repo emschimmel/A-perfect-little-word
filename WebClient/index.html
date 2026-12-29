@@ -130,10 +130,9 @@
             </div>
           </div>
         </div>
-        <div id="notifications" class="notifications" aria-live="polite">
+        <div id="notifications" class="notifications" aria-live="polite" data-testid="notifications">
           <div class="notifications-head"><span class="subtle" id="lbl-notifications" data-i18n="notifications.title">Notifications</span><button id="notifications-dismiss-all" class="secondary small-btn" data-testid="notification-dismiss-stack" data-i18n="web.symbolDismiss" data-i18n-aria-label="action.dismissAll">×</button></div>
-          <div id="notifications-list" data-testid="notifications"></div>
-          <span hidden data-testid="notification-dismiss"></span>
+          <div id="notifications-list"></div>
         </div>
         <nav id="menu" class="menu">
           <button id="menu-toggle" class="menu-toggle secondary" aria-expanded="false" aria-controls="menu-items" type="button">
@@ -268,7 +267,7 @@
             <h2 id="hdr-events-main" data-i18n="label.events">Events</h2>
             <div class="row wrap">
               <button id="refresh-events-main" class="secondary" data-i18n="action.refresh">Refresh</button>
-              <label class="subtle"><span id="lbl-severity" data-i18n="web.severity">Severity</span> <select id="event-severity" data-testid="events-filter-severity"><option value="" id="opt-sev-all" data-i18n="web.all">All</option><option value="low">low</option><option value="normal">normal</option><option value="high">high</option><option value="critical">critical</option></select></label>
+              <label class="subtle"><span id="lbl-severity" data-i18n="web.severity">Severity</span> <select id="event-severity" data-testid="events-filter-severity"><option value="" id="opt-sev-all" data-i18n="web.all">All</option><option value="low" data-i18n="events.severity.low">Low</option><option value="normal" data-i18n="events.severity.normal">Normal</option><option value="high" data-i18n="events.severity.high">High</option><option value="critical" data-i18n="events.severity.critical">Critical</option></select></label>
               <label class="subtle"><span id="lbl-type" data-i18n="web.type">Type</span> <select id="event-type" data-testid="events-filter-type"><option value="" id="opt-type-all" data-i18n="web.all">All</option>
 <option value="gameOver">gameOver</option><option value="villagerDeath">villagerDeath</option><option value="queenIntervention">queenIntervention</option>
 <option value="starvationWarning">starvationWarning</option><option value="childAtRisk">childAtRisk</option><option value="buildingCollapse">buildingCollapse</option>
