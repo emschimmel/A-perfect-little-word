@@ -1,6 +1,6 @@
 "nav.fair" = "Feria";
 "table.title.fair" = "Feria";
-"fair.tab.pending" = "Las atracciones y los puestos de comida aún no funcionan.";
+"fair.tab.pending" = "Los puestos de comida aún no funcionan.";
 "fair.entry.title" = "Entrada a la feria";
 "fair.entry.prompt" = "La entrada cuesta %@ monedas al día. Volver a entrar el mismo día es gratis.";
 "fair.entry.action" = "Entrar";
@@ -11,6 +11,8 @@
 "fair.entry.saveFailed" = "No se pudo guardar. No has entrado y el pago no se ha confirmado.";
 "fair.entry.exit" = "El acceso ha terminado. Estás fuera de la feria.";
 "fair.entry.exitFailed" = "No se encontró una salida segura. Se cerrará el modo paseo.";
+"fair.ride.started" = "Arrastra para mirar alrededor. Pulsa Esc para bajar en la estación.";
+"fair.ride.saveFailed" = "No se pudo guardar el viaje y no ha comenzado.";
 "fair.tab.wallet" = "Caja de la feria";
 "fair.tab.prices" = "Precios de recuerdos (monedas)";
 "fair.tab.stats" = "Estadísticas";
@@ -37,7 +39,7 @@
 "news.story.birth" = "El periódico se alegra de hacer sitio para un nuevo lector muy pequeño.";
 "news.adverts" = "Anuncios";
 "news.feastAd" = "¡Fiesta del pueblo el día %@! Ven a celebrarla.";
-"news.fairAd" = "¡Semana de feria! Las atracciones y los puestos de comida aún no funcionan.";
+"news.fairAd" = "¡Semana de feria! Los puestos de comida aún no funcionan.";
 "news.restaurantAd" = "Restaurante %@: ¡ven a comer con nosotros!";
 "news.adsPending" = "Solo hay donaciones en casos limitados de necesidad urgente.";
 "news.adsEmpty" = "No se publicaron anuncios de comida.";

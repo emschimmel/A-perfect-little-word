@@ -1284,6 +1284,7 @@ enum AppLocalization {
         "fair.entry.title", "fair.entry.prompt", "fair.entry.action", "fair.entry.paid",
         "fair.entry.again", "fair.entry.closed", "fair.entry.unavailable",
         "fair.entry.saveFailed", "fair.entry.exit", "fair.entry.exitFailed",
+        "fair.ride.started", "fair.ride.saveFailed",
         "config.fairError", "sim.error.details",
         "house.birth.related", "ui.birth.related",
         "storage.retrySave",

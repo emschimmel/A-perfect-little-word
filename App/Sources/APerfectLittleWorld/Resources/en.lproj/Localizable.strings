@@ -1,6 +1,6 @@
 "nav.fair" = "Fair";
 "table.title.fair" = "Fair";
-"fair.tab.pending" = "The rides and food stalls are not available yet.";
+"fair.tab.pending" = "The food stalls are not available yet.";
 "fair.entry.title" = "Fair entrance";
 "fair.entry.prompt" = "Admission costs %@ coins per day. Re-entry on the same day is free.";
 "fair.entry.action" = "Enter";
@@ -11,6 +11,8 @@
 "fair.entry.saveFailed" = "Saving failed. You were not admitted and payment was not confirmed.";
 "fair.entry.exit" = "Fair access ended. You are outside the fair.";
 "fair.entry.exitFailed" = "No safe exit was found. Walk mode will close.";
+"fair.ride.started" = "Drag to look around. Press Esc to leave at the station.";
+"fair.ride.saveFailed" = "The ride could not be saved and did not start.";
 "fair.tab.wallet" = "Fair wallet";
 "fair.tab.prices" = "Souvenir prices (coins)";
 "fair.tab.stats" = "Statistics";
@@ -37,7 +39,7 @@
 "news.story.birth" = "The paper is delighted to make room for a very small new reader.";
 "news.adverts" = "Advertisements";
 "news.feastAd" = "Village feast on day %@! Come and celebrate.";
-"news.fairAd" = "Fair week! The rides and food stalls are not available yet.";
+"news.fairAd" = "Fair week! The food stalls are not available yet.";
 "news.restaurantAd" = "Restaurant %@: come and join us!";
 "news.adsPending" = "Gifts happen only in limited cases when a household has an urgent need.";
 "news.adsEmpty" = "No food advertisements were placed.";
