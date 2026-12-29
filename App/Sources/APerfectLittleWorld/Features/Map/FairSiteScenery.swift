@@ -1,0 +1,129 @@
+import AppKit
+import GameCore
+import SceneKit
+
+/// A closed display on an engine-reserved plot, not an entrance or a ride.
+enum FairSiteScenery {
+    static let nodeName = "fairSite"
+    static let barrierName = "fairSiteWalkBarrier"
+
+    static func site(in snapshot: WorldSnapshot) -> FairSiteView? {
+        guard snapshot.schemaVersion >= 85, snapshot.fair?.isFairWeek == true,
+              let availability = snapshot.fair?.siteAvailability,
+              availability.status == .reserved, let site = availability.site,
+              (1...64).contains(site.width), (1...64).contains(site.depth) else { return nil }
+        let minX = Double(site.origin.x) - 0.5, minZ = Double(site.origin.y) - 0.5
+        let maxX = minX + Double(site.width), maxZ = minZ + Double(site.depth)
+        let cx = Double(site.coasterCenter.x), cz = Double(site.coasterCenter.y)
+        let mx = Double(site.carouselCenter.x), mz = Double(site.carouselCenter.y)
+        let castleX = Double(snapshot.castle.position.x), castleZ = Double(snapshot.castle.position.y)
+        // Fail closed if a future contract cannot accommodate these unscaled models.
+        guard minX >= castleX - 1500, maxX <= castleX + 1500,
+              minZ >= castleZ - 1500, maxZ <= castleZ + 1500,
+              cx + Double(FairRideNodeBuilder.coasterBounds.minX) >= minX,
+              cx + Double(FairRideNodeBuilder.coasterBounds.maxX) <= maxX,
+              cz + Double(FairRideNodeBuilder.coasterBounds.minZ) >= minZ,
+              cz + Double(FairRideNodeBuilder.coasterBounds.maxZ) <= maxZ,
+              mx - Double(FairRideNodeBuilder.carouselRadius) >= minX,
+              mx + Double(FairRideNodeBuilder.carouselRadius) <= maxX,
+              mz - Double(FairRideNodeBuilder.carouselRadius) >= minZ,
+              mz + Double(FairRideNodeBuilder.carouselRadius) <= maxZ,
+              (mx - Double(FairRideNodeBuilder.carouselRadius) > cx + Double(FairRideNodeBuilder.coasterBounds.maxX) ||
+               mx + Double(FairRideNodeBuilder.carouselRadius) < cx + Double(FairRideNodeBuilder.coasterBounds.minX) ||
+               mz - Double(FairRideNodeBuilder.carouselRadius) > cz + Double(FairRideNodeBuilder.coasterBounds.maxZ) ||
+               mz + Double(FairRideNodeBuilder.carouselRadius) < cz + Double(FairRideNodeBuilder.coasterBounds.minZ)),
+              site.width >= 8, site.depth >= 9 else { return nil }
+        return site
+    }
+
+    static func hash(_ snapshot: WorldSnapshot, into hasher: inout Hasher) {
+        guard let site = site(in: snapshot) else { hasher.combine(false); return }
+        hasher.combine(true)
+        hasher.combine(site.origin); hasher.combine(site.width); hasher.combine(site.depth)
+        hasher.combine(site.coasterCenter); hasher.combine(site.carouselCenter)
+    }
+
+    static func make(snapshot: WorldSnapshot, site: FairSiteView) -> SCNNode {
+        let root = SCNNode()
+        root.name = nodeName
+        let centerX = Double(site.origin.x) + Double(site.width - 1) / 2
+        let centerZ = Double(site.origin.y) + Double(site.depth - 1) / 2
+        root.position = SCNVector3(centerX, 0, centerZ)
+
+        @discardableResult
+        func box(_ name: String, _ width: CGFloat, _ height: CGFloat, _ depth: CGFloat,
+                 _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, _ color: String) -> SCNNode {
+            let geometry = SCNBox(width: width, height: height, length: depth, chamferRadius: 0)
+            geometry.firstMaterial?.diffuse.contents = Palette.color(color)
+            let node = SCNNode(geometry: geometry)
+            node.name = name
+            node.position = SCNVector3(x, y, z)
+            root.addChildNode(node)
+            return node
+        }
+
+        let width = CGFloat(site.width), depth = CGFloat(site.depth)
+        // The existing ground remains intact; this thin overlay is only scenery.
+        box("fairSiteSurface", width, 0.025, depth, 0, 0.004, 0, "#cbb992")
+        for z in [-depth / 2 + 0.06, depth / 2 - 0.06] {
+            box("fairSiteFence", width, 1.15, 0.12, 0, 0.575, z, "#8d6044")
+        }
+        for x in [-width / 2 + 0.06, width / 2 - 0.06] {
+            box("fairSiteFence", 0.12, 1.15, depth, x, 0.575, 0, "#8d6044")
+        }
+        // The full footprint blocks ground movement and jumping; no gap implies access.
+        let barrier = box(barrierName, width, 3, depth, 0, 1.5, 0, "#ffffff")
+        barrier.opacity = 0
+
+        let coaster = FairRideNodeBuilder.makeCoaster()
+        coaster.position = SCNVector3(Double(site.coasterCenter.x) - centerX, 0,
+                                      Double(site.coasterCenter.y) - centerZ)
+        root.addChildNode(coaster)
+        let carousel = FairRideNodeBuilder.makeCarousel()
+        carousel.position = SCNVector3(Double(site.carouselCenter.x) - centerX, 0,
+                                       Double(site.carouselCenter.y) - centerZ)
+        root.addChildNode(carousel)
+        // Use the back strip only when the projected ride footprints do not touch it.
+        let stallZ = Double(site.origin.y) + Double(site.depth) - 1
+        if Double(site.coasterCenter.y) + Double(FairRideNodeBuilder.coasterBounds.maxZ) < stallZ - Double(FairFoodStallScenery.depth) / 2,
+           Double(site.carouselCenter.y) + Double(FairRideNodeBuilder.carouselRadius) < stallZ - Double(FairFoodStallScenery.depth) / 2 {
+            for (offset, appearance): (Double, FairFoodStallScenery.Appearance) in [(2, .red), (4, .teal)] {
+                if let stall = FairFoodStallScenery.make(snapshot: snapshot, appearance: appearance) {
+                    stall.position = SCNVector3(Double(site.origin.x) + offset - centerX, 0, stallZ - centerZ)
+                    root.addChildNode(stall)
+                }
+            }
+        }
+        return root
+    }
+
+    /// The transient visitor is not part of the engine's reservation check.
+    static func contains(_ position: SCNVector3, site: FairSiteView, margin: CGFloat) -> Bool {
+        let minX = CGFloat(site.origin.x) - 0.5 - margin
+        let minZ = CGFloat(site.origin.y) - 0.5 - margin
+        return position.x >= minX && position.x <= minX + CGFloat(site.width) + 2 * margin &&
+            position.z >= minZ && position.z <= minZ + CGFloat(site.depth) + 2 * margin
+    }
+
+    static func nearestOutside(_ position: SCNVector3, site: FairSiteView,
+                               allows: (CGFloat, CGFloat) -> Bool) -> SCNVector3? {
+        let minX = CGFloat(site.origin.x) - 0.5, minZ = CGFloat(site.origin.y) - 0.5
+        let maxX = minX + CGFloat(site.width), maxZ = minZ + CGFloat(site.depth)
+        var candidates: [SCNVector3] = []
+        for gap: CGFloat in [1, 2, 3] {
+            for dx in 0...site.width {
+                let x = minX + CGFloat(dx)
+                candidates.append(SCNVector3(x, position.y, minZ - gap))
+                candidates.append(SCNVector3(x, position.y, maxZ + gap))
+            }
+            for dz in 0...site.depth {
+                let z = minZ + CGFloat(dz)
+                candidates.append(SCNVector3(minX - gap, position.y, z))
+                candidates.append(SCNVector3(maxX + gap, position.y, z))
+            }
+        }
+        return candidates.filter { allows($0.x, $0.z) }.min {
+            hypot($0.x - position.x, $0.z - position.z) < hypot($1.x - position.x, $1.z - position.z)
+        }
+    }
+}

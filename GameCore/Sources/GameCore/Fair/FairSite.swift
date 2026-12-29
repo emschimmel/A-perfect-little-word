@@ -1,0 +1,146 @@
+import Foundation
+
+/// A reserved plot, not an entrance or a claim that the railway can be crossed.
+/// The dimensions fit the existing coaster and carousel models (D-865/D-893).
+struct FairSite: Codable, Equatable, Sendable {
+    static let width = 14
+    static let depth = 9
+
+    let origin: GridPoint
+
+    var cells: Set<GridPoint>? {
+        let (lastX, overflowX) = origin.x.addingReportingOverflow(Self.width - 1)
+        let (lastY, overflowY) = origin.y.addingReportingOverflow(Self.depth - 1)
+        guard !overflowX, !overflowY else { return nil }
+        return Set((origin.y...lastY).flatMap { y in
+            (origin.x...lastX).map { x in GridPoint(x: x, y: y) }
+        })
+    }
+
+    var coasterCenter: GridPoint? {
+        guard cells != nil else { return nil }
+        return GridPoint(x: origin.x + 4, y: origin.y + 3)
+    }
+
+    var carouselCenter: GridPoint? {
+        guard cells != nil else { return nil }
+        return GridPoint(x: origin.x + 11, y: origin.y + 3)
+    }
+}
+
+/// An unavailable result is saved too: a reload must not silently choose a
+/// different plot in the middle of an edition.
+struct FairSitePlan: Codable, Sendable {
+    let editionStartDay: Int
+    let site: FairSite?
+}
+
+enum FairSiteAvailability {
+    case outsideFairWeek, unavailable, obstructed, reserved(FairSite)
+
+    var view: FairSiteAvailabilityView {
+        switch self {
+        case .outsideFairWeek:
+            return FairSiteAvailabilityView(status: .outsideFairWeek, site: nil)
+        case .unavailable:
+            return FairSiteAvailabilityView(status: .unavailable, site: nil)
+        case .obstructed:
+            return FairSiteAvailabilityView(status: .obstructed, site: nil)
+        case .reserved(let site):
+            guard let coaster = site.coasterCenter, let carousel = site.carouselCenter else {
+                return FairSiteAvailabilityView(status: .unavailable, site: nil)
+            }
+            return FairSiteAvailabilityView(status: .reserved,
+                site: FairSiteView(origin: site.origin, width: FairSite.width, depth: FairSite.depth,
+                                   coasterCenter: coaster, carouselCenter: carousel))
+        }
+    }
+}
+
+extension World {
+    /// The reservation does not grant access or establish Walk collision.
+    var fairSiteReservation: FairSite? {
+        guard let edition = WorldCalendar.fairEditionStartDay(day: day),
+              let plan = fairState?.sitePlan, plan.editionStartDay == edition,
+              let site = plan.site, site.cells != nil, let station = trainStation else { return nil }
+        let (minimumY, stationOverflow) = station.position.y.addingReportingOverflow(3)
+        let (castleClearY, castleOverflow) = main.position.y.addingReportingOverflow(16)
+        guard !stationOverflow, !castleOverflow,
+              site.origin.y >= max(minimumY, castleClearY) else { return nil }
+        // SceneBuilder's existing ground extends 1,500 cells around the castle.
+        let x = Double(site.origin.x) - Double(main.position.x)
+        let y = Double(site.origin.y) - Double(main.position.y)
+        guard x >= -1499, x + Double(FairSite.width) <= 1499,
+              y >= -1499, y + Double(FairSite.depth) <= 1499 else { return nil }
+        return site
+    }
+}
+
+extension GameEngine {
+    /// Includes existing roads, entities, pending projects and actor journeys.
+    /// A margin protects the footprint of objects represented by a centre cell.
+    private func fairSiteObstacles() -> Set<GridPoint> {
+        var anchors = busOccupiedCells()
+        anchors.formUnion(world.roads)
+        if let service = world.busService { anchors.formUnion(service.stationFootprint) }
+        var blocked = anchors
+        for point in anchors {
+            for dx in -3...3 {
+                for dy in -3...3 {
+                    let (x, ox) = point.x.addingReportingOverflow(dx)
+                    let (y, oy) = point.y.addingReportingOverflow(dy)
+                    if !ox && !oy { blocked.insert(GridPoint(x: x, y: y)) }
+                }
+            }
+        }
+        return blocked
+    }
+
+    func fairSiteAvailability() -> FairSiteAvailability {
+        guard let edition = WorldCalendar.fairEditionStartDay(day: world.day) else {
+            return .outsideFairWeek
+        }
+        guard let plan = world.fairState?.sitePlan,
+              plan.editionStartDay == edition, let site = world.fairSiteReservation,
+              let cells = site.cells else { return .unavailable }
+        return cells.isDisjoint(with: fairSiteObstacles()) ? .reserved(site) : .obstructed
+    }
+
+    /// Runs once per reached edition, after old-save world migrations.
+    func reconcileFairSite() {
+        guard world.failure == nil, let edition = WorldCalendar.fairEditionStartDay(day: world.day),
+              world.fairState?.sitePlan?.editionStartDay != edition else { return }
+        let site = chooseFairSite()
+        world.fairState?.sitePlan = FairSitePlan(editionStartDay: edition, site: site)
+    }
+
+    private func chooseFairSite() -> FairSite? {
+        guard let station = world.trainStation else { return nil }
+        let (firstY, stationOverflow) = station.position.y.addingReportingOverflow(3)
+        // The map's pond lies south of the castle. This conservative bound
+        // also keeps the plot clear of the moat and nearby visual scenery.
+        let (castleClearY, castleOverflow) = world.main.position.y.addingReportingOverflow(16)
+        guard !stationOverflow, !castleOverflow else { return nil }
+        let startY = max(firstY, castleClearY)
+        let blocked = fairSiteObstacles()
+        // Finite deterministic search; no suitable plot is an explicit result.
+        for south in 0...64 {
+            let (y, oy) = startY.addingReportingOverflow(south)
+            guard !oy else { break }
+            for distance in 0...64 {
+                for offset in distance == 0 ? [0] : [-distance, distance] {
+                    let (x, ox) = station.position.x.addingReportingOverflow(offset)
+                    guard !ox else { continue }
+                    let site = FairSite(origin: GridPoint(x: x, y: y))
+                    let relativeX = Double(x) - Double(world.main.position.x)
+                    let relativeY = Double(y) - Double(world.main.position.y)
+                    guard relativeX >= -1499, relativeX + Double(FairSite.width) <= 1499,
+                          relativeY >= -1499, relativeY + Double(FairSite.depth) <= 1499 else { continue }
+                    guard let cells = site.cells, cells.isDisjoint(with: blocked) else { continue }
+                    return site
+                }
+            }
+        }
+        return nil
+    }
+}
