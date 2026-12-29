@@ -322,7 +322,7 @@ async function advance(minutes) {
     applySnapshot(response);
     setStatus(`Simulatie +${minutes} min.`);
   } catch (err) {
-    setStatus(`Advance mislukt: ${err.message}`);
+    setStatus(`${t('status.actionFailed','Action failed')}: ${err.message}`);
   }
 }
 
@@ -402,7 +402,7 @@ async function runCommand(command, okMessage) {
     if (res?.snapshot) applySnapshot(res);
     if (okMessage) setStatus(okMessage);
   } catch (err) {
-    setStatus(`Actie mislukt: ${err.message}`);
+    setStatus(`${t('status.actionFailed','Action failed')}: ${err.message}`);
   }
 }
 
@@ -423,21 +423,21 @@ function wireDetailsActions() {
       if (btn.id === 'rename-worker-btn') {
         const name = document.getElementById('rename-worker-name')?.value?.trim();
         if (!name) return;
-        await runCommand({ type: 'renameWorker', id: Number(sel.id), name }, 'Bewoner hernoemd.');
+        await runCommand({ type: 'renameWorker', id: Number(sel.id), name }, t('status.renamed','Renamed.'));
       } else if (btn.id === 'rename-building-btn') {
         const name = document.getElementById('rename-building-name')?.value?.trim();
         if (!name) return;
-        await runCommand({ type: 'renameBuilding', id: Number(sel.id), name }, 'Gebouw hernoemd.');
+        await runCommand({ type: 'renameBuilding', id: Number(sel.id), name }, t('status.renamed','Renamed.'));
       } else if (btn.id === 'house-risk-btn') {
         const level = Number(document.getElementById('house-risk-select')?.value ?? 0);
-        await runCommand({ type: 'setHouseRisk', houseID: Number(sel.id), level }, 'Huisrisico bijgewerkt.');
+        await runCommand({ type: 'setHouseRisk', houseID: Number(sel.id), level }, t('status.strictnessUpdated','Updated.'));
       } else if (btn.id === 'open-bridge-btn') {
-        await runCommand({ type: 'openCastleBridge' }, 'Brugcommando verstuurd.');
+        await runCommand({ type: 'openCastleBridge' }, t('status.updated','Updated.'));
       } else if (btn.id === 'add-cat-btn' && sel.kind === 'house') {
-        await runCommand({ type: 'addCat', houseID: Number(sel.id) }, 'Kat toegevoegd.');
+        await runCommand({ type: 'addCat', houseID: Number(sel.id) }, t('status.updated','Updated.'));
       } else if (btn.id === 'set-farm-type-btn' && sel.kind === 'building') {
         const farmType = document.getElementById('farm-type-select')?.value;
-        if (farmType) await runCommand({ type: 'setFarmType', buildingID: Number(sel.id), farmType }, 'Boerderijtype bijgewerkt.');
+        if (farmType) await runCommand({ type: 'setFarmType', buildingID: Number(sel.id), farmType }, t('status.updated','Updated.'));
       } else if (btn.id === 'focus-selection-btn') {
         focusSelection();
         const tab = document.querySelector('.tab[data-tab="map"]');
@@ -447,10 +447,10 @@ function wireDetailsActions() {
         const kind = document.getElementById('add-coop-animal-kind')?.value || 'hen';
         const motherRaw = document.getElementById('add-coop-mother-id')?.value?.trim();
         const motherID = motherRaw ? Number(motherRaw) : null;
-        await runCommand({ type: 'addCoopAnimal', coopID, kind, motherID }, 'Dier toegevoegd.');
+        await runCommand({ type: 'addCoopAnimal', coopID, kind, motherID }, t('status.updated','Updated.'));
       }
     } catch (err) {
-      setStatus(`Actie mislukt: ${err.message}`);
+      setStatus(`${t('status.actionFailed','Action failed')}: ${err.message}`);
     }
   });
 }
@@ -458,17 +458,17 @@ function wireDetailsActions() {
 function wireControls() {
   if (el.mapReset) el.mapReset.onclick = () => map3d.resetCamera();
   if (el.mapFocus) el.mapFocus.onclick = () => focusSelection();
-  if (el.applyGeneralRisk) el.applyGeneralRisk.onclick = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk?.value ?? 0) }, 'Algemeen risico bijgewerkt.');
+  if (el.applyGeneralRisk) el.applyGeneralRisk.onclick = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk?.value ?? 0) }, t('status.updated','Updated.'));
   if (el.hideDeadWorkers) el.hideDeadWorkers.onchange = () => { state.workerFilter.hideDead = !!el.hideDeadWorkers.checked; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
   if (el.workerSort) el.workerSort.onchange = () => { state.workerFilter.sort = el.workerSort.value || ''; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
-  if (el.toggleImmigration) el.toggleImmigration.onclick = () => runCommand({ type: 'setImmigrationEnabled', enabled: !(state.snapshot?.immigrationEnabled ?? true) }, 'Immigratie-instelling gewijzigd.');
-  if (el.toggleScavenger) el.toggleScavenger.onclick = () => runCommand({ type: 'setScavengerHuntEnabled', enabled: !(state.snapshot?.scavengerHuntEnabled ?? true) }, 'Speurtocht-instelling gewijzigd.');
-  if (el.openBridge) el.openBridge.onclick = () => runCommand({ type: 'openCastleBridge' }, 'Brugcommando verstuurd.');
-  if (el.renameVillageBtn) el.renameVillageBtn.onclick = () => { const name = el.renameVillage?.value?.trim(); if (name) runCommand({ type: 'renameVillage', name }, 'Dorp hernoemd.'); };
-  if (el.renameQueenBtn) el.renameQueenBtn.onclick = () => { const name = el.renameQueen?.value?.trim(); if (name) runCommand({ type: 'renameQueen', name }, 'Koningin hernoemd.'); };
+  if (el.toggleImmigration) el.toggleImmigration.onclick = () => runCommand({ type: 'setImmigrationEnabled', enabled: !(state.snapshot?.immigrationEnabled ?? true) }, t('status.updated','Updated.'));
+  if (el.toggleScavenger) el.toggleScavenger.onclick = () => runCommand({ type: 'setScavengerHuntEnabled', enabled: !(state.snapshot?.scavengerHuntEnabled ?? true) }, t('status.updated','Updated.'));
+  if (el.openBridge) el.openBridge.onclick = () => runCommand({ type: 'openCastleBridge' }, t('status.updated','Updated.'));
+  if (el.renameVillageBtn) el.renameVillageBtn.onclick = () => { const name = el.renameVillage?.value?.trim(); if (name) runCommand({ type: 'renameVillage', name }, t('status.renamed','Renamed.')); };
+  if (el.renameQueenBtn) el.renameQueenBtn.onclick = () => { const name = el.renameQueen?.value?.trim(); if (name) runCommand({ type: 'renameQueen', name }, t('status.renamed','Renamed.')); };
   if (el.eventSeverity) el.eventSeverity.onchange = () => renderEvents(state.events || [], { severity: el.eventSeverity.value || '', type: el.eventType?.value?.trim() || '' });
   if (el.eventType) el.eventType.oninput = () => renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType.value?.trim() || '' });
-  if (el.addCoop) el.addCoop.onclick = () => runCommand({ type: 'addCoop' }, 'Kippenhok toegevoegd.');
+  if (el.addCoop) el.addCoop.onclick = () => runCommand({ type: 'addCoop' }, t('status.updated','Updated.'));
   document.addEventListener('click', async (e) => {
     const btn = e.target?.closest?.('button[data-action]');
     if (!btn) return;
@@ -476,22 +476,22 @@ function wireControls() {
     if (action === 'remove-coop') {
       const coopID = Number(btn.dataset.coopId);
       if (!Number.isFinite(coopID)) return;
-      if (!confirm('Kippenhok verwijderen?')) return;
-      await runCommand({ type: 'removeCoop', coopID }, 'Kippenhok verwijderd.');
+      if (!confirm(t('confirm.deleteGame','Delete?'))) return;
+      await runCommand({ type: 'removeCoop', coopID }, t('status.deleted','Deleted.'));
     }
     if (action === 'save-fair-price') {
       const kind = btn.dataset.fairKind;
       const input = document.querySelector(`input[data-fair-kind="${CSS.escape(kind)}"]`);
       const price = Number(input?.value);
       if (!kind || !Number.isFinite(price)) return;
-      await runCommand({ type: 'setFairSouvenirPrice', kind, price }, 'Souvenirprijs opgeslagen.');
+      await runCommand({ type: 'setFairSouvenirPrice', kind, price }, t('status.updated','Updated.'));
     }
     if (action === 'save-fair-attraction') {
       const attraction = btn.dataset.fairAttraction;
       const input = document.querySelector(`input[data-fair-attraction="${CSS.escape(attraction)}"]`);
       const name = input?.value?.trim();
       if (!attraction || !name) return;
-      await runCommand({ type: 'renameFairAttraction', attraction, name }, 'Attractienaam opgeslagen.');
+      await runCommand({ type: 'renameFairAttraction', attraction, name }, t('status.updated','Updated.'));
     }
     if (action === 'rename-cat') {
       const catID = Number(btn.dataset.catId);
@@ -518,10 +518,44 @@ function wireControls() {
       const coopID = Number(btn.dataset.coopId);
       const animalID = Number(btn.dataset.animalId);
       if (!Number.isFinite(coopID) || !Number.isFinite(animalID)) return;
-      if (!confirm('Dier verwijderen?')) return;
-      await runCommand({ type: 'removeCoopAnimal', coopID, animalID }, 'Dier verwijderd.');
+      if (!confirm(t('confirm.deleteGame','Delete?'))) return;
+      await runCommand({ type: 'removeCoopAnimal', coopID, animalID }, t('status.deleted','Deleted.'));
     }
   });
+}
+
+function applyLanguageToStaticUI() {
+  const set = (id, key, fallback) => { const n = document.getElementById(id); if (n) n.textContent = t(key, fallback ?? n.textContent); };
+  set('hdr-server','web.server','LAN Server');
+  set('hdr-subtitle','web.subtitle');
+  set('lbl-new-game','label.newGame','New game');
+  set('lbl-difficulty','label.difficulty','Difficulty');
+  set('new-game','action.createGame','Create new game');
+  const ng = document.getElementById('new-game-name'); if (ng) ng.placeholder = t('label.name','Name');
+  set('hdr-active','label.activeGame','Active game');
+  set('close-game','label.saveAndClose','Save & close');
+  set('refresh-snapshot','label.refreshSnapshot','Refresh snapshot');
+  set('lbl-speed','label.speed','Speed');
+  set('toggle-pause', state.isPaused ? 'label.resume':'label.pause', state.isPaused ? 'Resume':'Pause');
+  set('hdr-settings','label.settingsBrowser','Settings (browser)');
+  set('lbl-language','settings.language','Language');
+  set('lbl-sound','label.sound','Sound');
+  const sound = document.getElementById('sound-select');
+  if (sound) { const on=sound.querySelector('option[value="on"]'); const off=sound.querySelector('option[value="off"]'); if(on) on.textContent=t('label.on','On'); if(off) off.textContent=t('label.off','Off'); }
+  set('lbl-strictness','label.strictness','Queen strictness (game)');
+  set('lbl-settings-hint','label.settingsHint');
+  set('hdr-events-side','label.events','Events');
+  set('refresh-events','action.refresh','Refresh');
+  set('hdr-status','label.status','Status');
+  set('tabbtn-map','tab.map','Map'); set('tabbtn-workers','tab.workers','Workers'); set('tabbtn-houses','tab.houses','Houses');
+  set('tabbtn-buildings','tab.buildings','Buildings'); set('tabbtn-farms','tab.farms','Farms'); set('tabbtn-coops','tab.coops','Chicken coops');
+  set('tabbtn-main','tab.castle','Castle'); set('tabbtn-fair','tab.fair','Fair'); set('tabbtn-events','tab.events','Events');
+  set('lbl-mapview','label.mapView'); set('map-reset','label.resetCamera','Reset camera'); set('map-focus','label.focusSelection','Focus selection');
+  set('toggle-walk','label.walkModeSoon','Walk mode (coming soon)');
+  const overlay=document.getElementById('overlay'); if(overlay) overlay.textContent=t('label.touchHint', overlay.textContent);
+  set('hdr-details','label.detailsActions','Details / actions');
+  set('refresh-games','action.refresh','Refresh');
+  document.title = t('web.title','A Perfect Little World (LAN)');
 }
 
 function setupLanguage() {
@@ -536,12 +570,15 @@ function setupLanguage() {
   }
   if (!langs.includes(state.language)) state.language = i18n.defaultLanguage;
   select.value = state.language;
+  applyLanguageToStaticUI();
   select.onchange = () => {
     state.language = select.value;
     localStorage.setItem('aplw.language', state.language);
     document.documentElement.lang = state.language;
+    applyLanguageToStaticUI();
     renderGames();
-    setStatus('Taal bijgewerkt (browserinstelling).', { language: state.language });
+    if (state.snapshot) applySnapshot(state.snapshot);
+    setStatus(t('status.languageUpdated','Language updated (browser setting).'), { language: state.language });
   };
 }
 
@@ -629,4 +666,4 @@ el.togglePause.onclick = () => { state.isPaused = !state.isPaused; el.togglePaus
 
 resize();
 animate();
-boot().catch(err => setStatus(`Init mislukt: ${err.message}`));
+boot().catch(err => setStatus(`${t('status.actionFailed','Action failed')}: ${err.message}`));

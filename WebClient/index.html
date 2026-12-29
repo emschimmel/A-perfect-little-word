@@ -11,31 +11,31 @@
         <header class="panel-header">
           <div>
             <p class="eyebrow">A Perfect Little World</p>
-            <h1>LAN Server</h1>
-            <p class="subtle">Lokale webfrontend (scaffold). Mac-app blijft leidend op macOS.</p>
+            <h1 id="hdr-server">LAN Server</h1>
+            <p class="subtle" id="hdr-subtitle">Local web frontend. The Mac app remains leading on macOS.</p>
           </div>
         </header>
 
         <section class="panel">
           <div class="row">
-            <button id="refresh-games" class="secondary">Vernieuwen</button>
+            <button id="refresh-games" class="secondary">Refresh</button>
           </div>
           <div class="new-game-form">
-            <label class="subtle" for="new-game-name">Nieuw spel</label>
-            <input id="new-game-name" type="text" placeholder="Naam" maxlength="40" />
-            <label class="subtle" for="new-game-difficulty">Moeilijkheid</label>
+            <label class="subtle" for="new-game-name" id="lbl-new-game">New game</label>
+            <input id="new-game-name" type="text" placeholder="Name" maxlength="40" />
+            <label class="subtle" for="new-game-difficulty" id="lbl-difficulty">Difficulty</label>
             <select id="new-game-difficulty"></select>
-            <button id="new-game">Nieuw spel maken</button>
+            <button id="new-game">Create new game</button>
           </div>
           <div id="games" class="games"></div>
         </section>
 
         <section class="panel">
-          <h2>Actief spel</h2>
-          <div id="active-game" class="subtle">Geen spel geopend.</div>
+          <h2 id="hdr-active">Active game</h2>
+          <div id="active-game" class="subtle">No game open.</div>
           <div class="row">
-            <button id="close-game" class="secondary" disabled>Opslaan & sluiten</button>
-            <button id="refresh-snapshot" class="secondary" disabled>Snapshot verversen</button>
+            <button id="close-game" class="secondary" disabled>Save & close</button>
+            <button id="refresh-snapshot" class="secondary" disabled>Refresh snapshot</button>
           </div>
           <div class="row">
             <button id="advance-1" class="secondary" disabled>+1 min</button>
@@ -43,24 +43,24 @@
             <button id="advance-day" class="secondary" disabled>+1 dag</button>
           </div>
           <div class="row">
-            <label class="subtle" for="speed">Snelheid</label>
+            <label class="subtle" for="speed" id="lbl-speed">Speed</label>
             <select id="speed" disabled>
               <option value="0.5">0.5x</option>
               <option value="1" selected>1x</option>
               <option value="2">2x</option>
               <option value="5">5x</option>
             </select>
-            <button id="toggle-pause" class="secondary" disabled>Pauze</button>
+            <button id="toggle-pause" class="secondary" disabled>Pause</button>
           </div>
         </section>
 
         <section class="panel">
-          <h2>Instellingen (browser)</h2>
-          <label class="subtle" for="language-select">Taal</label>
+          <h2 id="hdr-settings">Settings (browser)</h2>
+          <label class="subtle" for="language-select" id="lbl-language">Language</label>
           <select id="language-select"></select>
-          <label class="subtle" for="sound-select" style="display:block;margin-top:10px;">Geluid</label>
-          <select id="sound-select"><option value="on">Aan</option><option value="off">Uit</option></select>
-          <label class="subtle" for="strictness-select" style="display:block;margin-top:10px;">Koningin strengheid (spel)</label>
+          <label class="subtle" for="sound-select" id="lbl-sound" style="display:block;margin-top:10px;">Sound</label>
+          <select id="sound-select"><option value="on">On</option><option value="off">Off</option></select>
+          <label class="subtle" for="strictness-select" id="lbl-strictness" style="display:block;margin-top:10px;">Queen strictness (game)</label>
           <select id="strictness-select">
             <option value="friendly">friendly</option>
             <option value="lessEasy">lessEasy</option>
@@ -70,28 +70,28 @@
             <option value="veryStrict">veryStrict</option>
             <option value="extremelyStrict">extremelyStrict</option>
           </select>
-          <div class="subtle" style="margin-top:8px;">Taal/geluid: per browser. Strengheid: per geopend spel.</div>
+          <div class="subtle" id="lbl-settings-hint" style="margin-top:8px;">Language/sound: per browser. Strictness: per open game.</div>
         </section>
 
         <section class="panel">
-          <h2>Events</h2>
+          <h2 id="hdr-events-side">Events</h2>
           <div class="row">
-            <button id="refresh-events" class="secondary">Events verversen</button>
+            <button id="refresh-events" class="secondary">Refresh events</button>
           </div>
           <ul id="events" class="events"></ul>
         </section>
 
         <section class="panel">
-          <h2>Status</h2>
-          <pre id="status">Klaar.</pre>
+          <h2 id="hdr-status">Status</h2>
+          <pre id="status">Ready.</pre>
         </section>
       </aside>
 
       <main id="main">
         <div id="topbar">
           <div>
-            <div id="snapshot-title">Dorpsoverzicht</div>
-            <div id="snapshot-meta" class="subtle">Open een spel om een snapshot te laden.</div>
+            <div id="snapshot-title">Village overview</div>
+            <div id="snapshot-meta" class="subtle">Open a game to load a snapshot.</div>
           </div>
         </div>
         <nav id="menu" class="menu">
@@ -100,34 +100,34 @@
             <span class="menu-toggle-caret">▾</span>
           </button>
           <div id="menu-items" class="menu-items">
-            <button class="tab active" data-tab="map">Kaart</button>
-            <button class="tab" data-tab="workers">Werkers</button>
-            <button class="tab" data-tab="houses">Huizen</button>
-            <button class="tab" data-tab="buildings">Gebouwen</button>
-            <button class="tab" data-tab="farms">Boerderijen</button>
-            <button class="tab" data-tab="coops">Kippenhokken</button>
-            <button class="tab" data-tab="main">Kasteel</button>
-            <button class="tab" data-tab="fair">Kermis</button>
-            <button class="tab" data-tab="events">Gebeurtenissen</button>
+            <button class="tab active" data-tab="map" id="tabbtn-map">Map</button>
+            <button class="tab" data-tab="workers" id="tabbtn-workers">Workers</button>
+            <button class="tab" data-tab="houses" id="tabbtn-houses">Houses</button>
+            <button class="tab" data-tab="buildings" id="tabbtn-buildings">Buildings</button>
+            <button class="tab" data-tab="farms" id="tabbtn-farms">Farms</button>
+            <button class="tab" data-tab="coops" id="tabbtn-coops">Chicken coops</button>
+            <button class="tab" data-tab="main" id="tabbtn-main">Castle</button>
+            <button class="tab" data-tab="fair" id="tabbtn-fair">Fair</button>
+            <button class="tab" data-tab="events" id="tabbtn-events">Events</button>
           </div>
         </nav>
 
         <section id="tab-map" class="tab-panel active">
           <div class="panel-toolbar">
-            <span class="subtle">Kaartweergave (3D). Klik op een object voor details.</span>
+            <span class="subtle" id="lbl-mapview">Map view (3D). Click an object for details.</span>
             <div class="row">
               <button id="map-reset" class="secondary">Reset camera</button>
-              <button id="map-focus" class="secondary">Focus selectie</button>
-              <button id="toggle-walk" class="secondary" disabled>Walk-modus (binnenkort)</button>
+              <button id="map-focus" class="secondary">Focus selection</button>
+              <button id="toggle-walk" class="secondary" disabled>Walk mode (coming soon)</button>
             </div>
           </div>
           <div id="scene-wrap">
             <canvas id="scene"></canvas>
-            <div id="overlay" class="subtle">Touch: slepen om te draaien, pinch/scroll om te zoomen.</div>
+            <div id="overlay" class="subtle">Touch: drag to rotate, pinch/scroll to zoom.</div>
           </div>
           <div class="panel-block" style="margin-top:10px;">
-            <h2>Details / acties</h2>
-            <div id="details" class="subtle">Klik op een rij of kaartobject voor details/acties.</div>
+            <h2 id="hdr-details">Details / actions</h2>
+            <div id="details" class="subtle">Click a row or map object for details/actions.</div>
           </div>
         </section>
 
