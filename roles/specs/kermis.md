@@ -12,6 +12,12 @@ open. GameCore has a not-yet-connected operation for external visitor
 admission, with persisted receipts for successful remote requests; until access
 is connected, the wallet has no income or expenses.
 remaining implementation choices and dependencies are listed separately.
+GameCore initializes and saves per-edition attraction and food-stall count
+storage when its calendar reaches an edition. Existing saves acquire empty
+counts because rides and fair food service have not yet been implemented.
+Counting operations and overflow-checked totals are available internally, but
+no rides or portions are recorded until those actual actions are connected;
+statistics are not yet exposed in the snapshot or tab.
 
 ## Goal
 

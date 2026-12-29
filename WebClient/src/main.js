@@ -59,12 +59,17 @@ function setStatus(message, data) {
 
 function setupTabs() {
   const tabs = [...document.querySelectorAll('.tab[data-tab]')];
-  const panels = [...document.querySelectorAll('.tab-panel')];
+  const panels = [...document.querySelectorAll('.tab-panel[id]')];
+  if (!tabs.length || !panels.length) return;
   for (const tab of tabs) {
-    tab.addEventListener('click', () => {
-      tabs.forEach((t) => t.classList.toggle('active', t === tab));
-      panels.forEach((p) => p.classList.toggle('active', p.id === `tab-${tab.dataset.tab}`));
-      if (tab.dataset.tab === 'map') resize();
+    tab.addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = tab.dataset.tab;
+      for (const t of tabs) t.classList.toggle('active', t.dataset.tab === target);
+      for (const p of panels) p.classList.toggle('active', p.id === `tab-${target}`);
+      if (target === 'map') {
+        requestAnimationFrame(() => resize());
+      }
     });
   }
 }
@@ -553,6 +558,7 @@ async function tryRestoreSession() {
 }
 
 async function boot() {
+  setupTabs();
   setupLanguage();
   setupLocalSettings();
   setupNewGameForm();

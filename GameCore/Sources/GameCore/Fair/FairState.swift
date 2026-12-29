@@ -84,6 +84,7 @@ struct FairState: Codable, Sendable {
     var wallet: Int = 0
     /// Only editions actually reached by this simulation are recorded.
     var editionStartDays: [Int] = []
+    var editionStatistics: [FairEditionStatistics] = []
     var souvenirPrices = FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
     var localVisitorAdmissionDay: Int?
     private var remoteVisitorAdmissions: [FairRemoteVisitorAdmission] = []
@@ -93,7 +94,7 @@ struct FairState: Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
-        case remoteAdmissionReceipts
+        case remoteAdmissionReceipts, editionStatistics
     }
 
     init(from decoder: Decoder) throws {
@@ -120,6 +121,17 @@ struct FairState: Codable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .editionStartDays, in: container,
                 debugDescription: "Fair edition start days must be positive, unique and sorted.")
         }
+        // Earlier saves cannot contain ride starts or food sales: neither
+        // action was implemented before edition statistics were introduced.
+        editionStatistics = container.contains(.editionStatistics)
+            ? try container.decode([FairEditionStatistics].self, forKey: .editionStatistics)
+            : editionStartDays.map { FairEditionStatistics(startDay: $0) }
+        guard editionStatistics.map(\.startDay) == editionStartDays,
+              editionStatistics.allSatisfy({ $0.isValid() }),
+              Self.statisticsTotalsAreValid(editionStatistics) else {
+            throw DecodingError.dataCorruptedError(forKey: .editionStatistics, in: container,
+                debugDescription: "Fair statistics must match editions and contain valid, bounded counts.")
+        }
         let playerIDs = remoteVisitorAdmissions.map(\.playerID)
         guard localVisitorAdmissionDay.map({ $0 > 0 }) ?? true,
               remoteVisitorAdmissions.allSatisfy({
@@ -140,6 +152,22 @@ struct FairState: Codable, Sendable {
               !editionStartDays.contains(start) else { return }
         editionStartDays.append(start)
         editionStartDays.sort()
+        editionStatistics.append(FairEditionStatistics(startDay: start))
+        editionStatistics.sort { $0.startDay < $1.startDay }
+    }
+
+    private static func statisticsTotalsAreValid(_ editions: [FairEditionStatistics]) -> Bool {
+        for isFood in [false, true] {
+            var totals: [ID: Int] = [:]
+            for edition in editions {
+                for count in (isFood ? edition.foodStallSales : edition.attractionVisits) {
+                    let (total, overflow) = (totals[count.id] ?? 0).addingReportingOverflow(count.value)
+                    guard !overflow else { return false }
+                    totals[count.id] = total
+                }
+            }
+        }
+        return true
     }
 
     private static func validPlayerID(_ playerID: String) -> Bool {

@@ -134,8 +134,10 @@
   the courtyard in both map and Walk views while it appears on the map; check
   that it returns to the courtyard after parking.
 - At breakfast and dinner, inspect the queen in the dining hall; at dinner
-  inspect a household with served and unserved residents. Check seats, eating
-  movement, food shown only for served residents, pause and scene refresh.
+  inspect a household with served and unserved residents, both indoors and
+  during a garden dinner. Check seats, eating movement, food shown only for
+  served residents, pause and scene refresh. Household breakfast has no
+  confirmed meal status in the snapshot yet.
 - Inspect the enlarged castle, hill and moat in each castle layout. Follow the
   entire carriage and both horses through the gate, over the lowered bridge and
   around adjacent turns in both directions; check clearance and contact with

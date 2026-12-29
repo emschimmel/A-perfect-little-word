@@ -520,6 +520,10 @@ struct BuildingInteriorBuilder {
                 for (index, person) in diners.enumerated() {
                     figure(root, person: person, index: index, diningIndex: index)
                 }
+                for index in diners.indices.prefix(Self.diningSeats.count) {
+                    let x = -4.75 + Float(index % 3) * 0.95
+                    addDinnerFood(to: root, x: x, z: index < 3 ? -0.3 : 0.3)
+                }
             }
             camera(root)
             SceneKitPresentationSupport.setPaused(snapshot.isPaused || (isSchool && snapshot.isGameOver), on: scene)

@@ -123,6 +123,11 @@ Fair souvenir pricing (D-885–D-891) is saved alongside the fair wallet.
 initial price loads from `game-config.yml`; old saves without prices receive
 that initial value without resetting the wallet. Snapshot v83 projects the
 prices; the UI is connected, but LAN commands and souvenir purchases are not.
+The fair calendar also creates persistent per-edition attraction and food-stall
+count storage. Existing saves migrate to empty counts, and internal operations
+can record actual ride starts and served portions with checked totals. These
+operations are not yet connected to rides or food service, and statistics are
+not yet projected in the snapshot.
 
 ```
 GameCore (Swift package)
