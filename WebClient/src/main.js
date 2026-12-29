@@ -257,7 +257,7 @@ function connectSocket() {
 function applySnapshot(responseOrSnapshot, game = null) {
   const snapshot = responseOrSnapshot.snapshot ?? responseOrSnapshot;
   state.snapshot = snapshot;
-  const name = game?.name || snapshot.villageName || 'Dorp';
+  const name = game?.name || snapshot.villageName || t('web.villageFallback','Village');
   const time = fmtTime(snapshot.dayProgress);
   if (state.activeGameID) el.active.textContent = `${name} (${t('label.day', 'Day')} ${snapshot.day} ${time})`;
   el.title.textContent = name;

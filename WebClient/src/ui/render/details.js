@@ -92,13 +92,13 @@ export function renderDetails(snapshot, selection) {
       <div class="row" style="margin-top:10px;">
         <label class="subtle">${esc(t('web.farmType','Farm type'))}</label>
         <select id="farm-type-select" data-testid="farm-type">
-          <option value="grainFarm" ${b.farmType==='grainFarm'?'selected':''}>grainFarm</option>
-          <option value="vegetableGarden" ${b.farmType==='vegetableGarden'?'selected':''}>vegetableGarden</option>
-          <option value="orchard" ${b.farmType==='orchard'?'selected':''}>orchard</option>
-          <option value="cowPasture" ${b.farmType==='cowPasture'?'selected':''}>cowPasture</option>
-          <option value="sheepPasture" ${b.farmType==='sheepPasture'?'selected':''}>sheepPasture</option>
-          <option value="pigPen" ${b.farmType==='pigPen'?'selected':''}>pigPen</option>
-          <option value="chickenCoop" ${b.farmType==='chickenCoop'?'selected':''}>chickenCoop</option>
+          <option value="grainFarm" ${b.farmType==='grainFarm'?'selected':''}>${esc(t('farm.type.grainFarm','Grain farm'))}</option>
+          <option value="vegetableGarden" ${b.farmType==='vegetableGarden'?'selected':''}>${esc(t('farm.type.vegetableGarden','Vegetable garden'))}</option>
+          <option value="orchard" ${b.farmType==='orchard'?'selected':''}>${esc(t('farm.type.orchard','Orchard'))}</option>
+          <option value="cowPasture" ${b.farmType==='cowPasture'?'selected':''}>${esc(t('farm.type.cowPasture','Cow pasture'))}</option>
+          <option value="sheepPasture" ${b.farmType==='sheepPasture'?'selected':''}>${esc(t('farm.type.sheepPasture','Sheep pasture'))}</option>
+          <option value="pigPen" ${b.farmType==='pigPen'?'selected':''}>${esc(t('farm.type.pigPen','Pig pen'))}</option>
+          <option value="chickenCoop" ${b.farmType==='chickenCoop'?'selected':''}>${esc(t('farm.type.chickenCoop','Chicken coop'))}</option>
         </select>
         <button id="set-farm-type-btn">${esc(t('web.setType','Set type'))}</button>
       </div>` : '';
@@ -240,7 +240,7 @@ export function renderDetails(snapshot, selection) {
     const animals = c.animals || [];
     const rows = animals.map((a) => `
       <div class="row" style="margin-top:6px;">
-        <span class="subtle" style="min-width:140px;">${esc(a.name || a.id)} (${esc(a.kind || (a.isRooster?'rooster':a.isChick?'chick':'hen'))})</span>
+        <span class="subtle" style="min-width:140px;">${esc(a.name || a.id)} (${esc(t(`animal.kind.${a.kind || (a.isRooster?'rooster':a.isChick?'chick':'hen')}`, a.kind || (a.isRooster?'rooster':a.isChick?'chick':'hen')))})</span>
         <input type="text" data-coop-animal-id="${esc(a.id)}" class="coop-animal-name-input" value="${esc(a.name||'')}" maxlength="40" />
         <button class="secondary small-btn" data-action="rename-coop-animal" data-coop-id="${esc(c.buildingID ?? c.id)}" data-animal-id="${esc(a.id)}" data-testid="coop-animal-rename">${esc(t('web.rename','Rename'))}</button>
         <button class="danger small-btn" data-action="remove-coop-animal" data-coop-id="${esc(c.buildingID ?? c.id)}" data-animal-id="${esc(a.id)}" data-testid="coop-delete">${esc(t('action.remove','Remove'))}</button>
@@ -249,8 +249,8 @@ export function renderDetails(snapshot, selection) {
       <div class="overview-grid">${kv(t('building.detail.building','Building'),c.buildingID??'-')}${kv(t('web.animals','Animals'),animals.length)}${kv(t('web.eggs','Eggs'),c.eggsLaidToday ?? '-')} ${kv(t('coop.eggs.uncollected','uncollected'),c.eggsUncollected ?? 0)} ${kv(t('coop.eggs.incubating','incubating'),c.eggsIncubating ?? 0)} ${kv(t('web.food','Food'),c.foodStock ?? '-')}</div>
       <div style="margin-top:10px;"><div class="subtle"><strong>${esc(t('web.animals','Animals'))}</strong></div>${rows || `<div class="subtle">${esc(t('web.none','-'))}</div>`}
         <div class="row" style="margin-top:10px;">
-          <select id="add-coop-animal-kind"><option value="hen">hen</option><option value="rooster">rooster</option><option value="chick">chick</option></select>
-          <input id="add-coop-mother-id" type="number" placeholder="${esc(t('web.motherHint','motherID (chick)'))}" style="width:140px;" />
+          <select id="add-coop-animal-kind"><option value="hen">${esc(t('animal.kind.hen','hen'))}</option><option value="rooster">${esc(t('animal.kind.rooster','rooster'))}</option><option value="chick">${esc(t('animal.kind.chick','chick'))}</option></select>
+          <input id="add-coop-mother-id" type="number" placeholder="${esc(t('web.motherHintId','mother ID (chick)'))}" style="width:140px;" />
           <button id="add-coop-animal-btn" class="secondary" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-chick">${esc(t('web.addAnimal','Add animal'))}</button>
           <button class="secondary small-btn" data-action="add-coop-hen" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-hen">${esc(t('animal.kind.hen','hen'))}</button>
           <button class="secondary small-btn" data-action="add-coop-rooster" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-rooster">${esc(t('animal.kind.rooster','rooster'))}</button>

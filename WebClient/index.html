@@ -39,9 +39,9 @@
             <button id="refresh-snapshot" class="secondary" data-testid="btn-save-retry" disabled data-i18n="label.refreshSnapshot">Refresh snapshot</button>
           </div>
           <div class="row">
-            <button id="advance-1" class="secondary" disabled>+1 min</button>
-            <button id="advance-60" class="secondary" disabled>+1 h</button>
-            <button id="advance-day" class="secondary" disabled>+1 day</button>
+            <button id="advance-1" class="secondary" disabled data-i18n="web.plus1Min">+1 min</button>
+            <button id="advance-60" class="secondary" disabled data-i18n="web.plus1Hour">+1 h</button>
+            <button id="advance-day" class="secondary" disabled data-i18n="web.plus1Day">+1 day</button>
           </div>
           <div class="row">
             <label class="subtle" for="speed" id="lbl-speed" data-i18n="label.speed">Speed</label>
@@ -201,7 +201,7 @@
                 <select id="worker-sort"><option value="" id="opt-sort-default" data-i18n="web.sort.default">Default</option><option value="workplace" id="opt-sort-workplace" data-testid="workers-sort-workplace" data-i18n="web.sort.workplace">Workplace</option><option value="home" id="opt-sort-home" data-testid="workers-sort-home" data-i18n="web.sort.home">House</option><option value="name" id="opt-sort-name" data-i18n="web.sort.name">Name</option></select>
               </label>
             </div>
-            <div class="table-wrap"><table id="people-table" class="clickable" data-testid="workers-open-detail"><thead><tr><th id="th-w-name">Name</th><th id="th-w-sex">Sex</th><th id="th-w-age">Age</th><th id="th-w-activity">Activity</th><th id="th-w-home">Home</th><th id="th-w-workplace">Workplace</th><th id="th-w-skills">Skills</th></tr></thead><tbody></tbody></table></div>
+            <div class="table-wrap"><table id="people-table" class="clickable" data-testid="workers-open-detail"><thead><tr><th id="th-w-name" data-i18n="web.name">Name</th><th id="th-w-sex" data-i18n="web.sex">Sex</th><th id="th-w-age" data-i18n="web.age">Age</th><th id="th-w-activity" data-i18n="web.activity">Activity</th><th id="th-w-home" data-i18n="web.home">Home</th><th id="th-w-workplace" data-i18n="web.workplace">Workplace</th><th id="th-w-skills" data-i18n="web.skills">Skills</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
