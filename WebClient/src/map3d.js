@@ -14,6 +14,7 @@ export function createMap3D(canvas) {
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.target.set(0, 0, 0);
+  controls.enablePan = true;
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.95));
   const sun = new THREE.DirectionalLight(0xfff2cc, 1.15);
@@ -235,6 +236,35 @@ export function createMap3D(canvas) {
     camera.position.set(tx + 18, 24, tz + 18);
     controls.update();
   }
+  function rotateBy(delta) {
+    const offset = camera.position.clone().sub(controls.target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    spherical.theta += delta;
+    offset.setFromSpherical(spherical);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }
+  function setZoomDistance(distance) {
+    const offset = camera.position.clone().sub(controls.target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    spherical.radius = Math.max(8, Math.min(220, distance));
+    offset.setFromSpherical(spherical);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }
+  function setStreetView(enabled) {
+    if (enabled) {
+      const dir = new THREE.Vector3().subVectors(camera.position, controls.target).setY(0).normalize();
+      if (dir.lengthSq() === 0) dir.set(1, 0, 1).normalize();
+      camera.position.copy(controls.target).addScaledVector(dir, 12).setY(6);
+    } else {
+      camera.position.set(controls.target.x + 18, 24, controls.target.z + 18);
+    }
+    controls.update();
+  }
+  function getZoomDistance() {
+    return camera.position.distanceTo(controls.target);
+  }
 
-  return { renderSnapshot, resize, frame, clear, setOnPick, resetCamera, focusOn };
+  return { renderSnapshot, resize, frame, clear, setOnPick, resetCamera, focusOn, rotateBy, setZoomDistance, setStreetView, getZoomDistance };
 }

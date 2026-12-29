@@ -39,10 +39,10 @@ function appearanceBlock(kind, entity) {
       <div style="margin-top:10px;">
         <div class="subtle"><strong>${esc(t('web.appearance','Appearance'))}</strong></div>
         <div class="row" style="margin-top:6px; align-items:end;">
-          <label class="subtle">${esc(t('building.appearance.wall','Wall colour'))}<br><input id="appearance-wall" type="color" value="${esc(wall)}"></label>
-          ${showRoof ? `<label class="subtle">${esc(t('building.appearance.roof','Roof colour'))}<br><input id="appearance-roof" type="color" value="${esc(roof)}"></label>` : ''}
-          <label class="subtle">${esc(t('building.layout.label','Layout'))}<br><select id="appearance-layout">${optionHtml(layoutOptions(kind, type), layout)}</select></label>
-          ${showSkin ? `<label class="subtle">${esc(t('web.houseStyle','House style'))}<br><select id="appearance-skin">${optionHtml(skinOptions(), skin)}</select></label>` : ''}
+          <label class="subtle">${esc(t('building.appearance.wall','Wall colour'))}<br><input id="appearance-wall" data-testid="building-wall-color" type="color" value="${esc(wall)}"></label>
+          ${showRoof ? `<label class="subtle">${esc(t('building.appearance.roof','Roof colour'))}<br><input id="appearance-roof" data-testid="building-roof-color" type="color" value="${esc(roof)}"></label>` : ''}
+          <label class="subtle">${esc(t('building.layout.label','Layout'))}<br><select id="appearance-layout" data-testid="building-layout">${optionHtml(layoutOptions(kind, type), layout)}</select></label>
+          ${showSkin ? `<label class="subtle">${esc(t('web.houseStyle','House style'))}<br><select id="appearance-skin" data-testid="building-style">${optionHtml(skinOptions(), skin)}</select></label>` : ''}
           <button id="apply-appearance-btn" class="secondary">${esc(t('web.save','Save'))}</button>
         </div>
       </div>`;
@@ -76,9 +76,9 @@ export function renderDetails(snapshot, selection) {
       </div>
       <div class="subtle" style="margin-top:8px;">${esc(t('web.skills','Skills'))}: ${esc(skills || '-')}</div>
       <div class="row" style="margin-top:10px;">
-        <input id="rename-worker-name" type="text" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(w.name || '')}" />
+        <input id="rename-worker-name" type="text" data-testid="workers-rename" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(w.name || '')}" />
         <button id="rename-worker-btn">${esc(t('web.rename','Rename'))}</button>
-        <button id="focus-selection-btn" class="secondary">${esc(t('web.focus','Focus on map'))}</button>
+        <button id="focus-selection-btn" class="secondary" data-testid="worker-follow">${esc(t('web.focus','Focus on map'))}</button>
       </div>`;
     return;
   }
@@ -91,7 +91,7 @@ export function renderDetails(snapshot, selection) {
     const farmControls = (b.type === 'farmPlants' || b.type === 'farmAnimals') ? `
       <div class="row" style="margin-top:10px;">
         <label class="subtle">${esc(t('web.farmType','Farm type'))}</label>
-        <select id="farm-type-select">
+        <select id="farm-type-select" data-testid="farm-type">
           <option value="grainFarm" ${b.farmType==='grainFarm'?'selected':''}>grainFarm</option>
           <option value="vegetableGarden" ${b.farmType==='vegetableGarden'?'selected':''}>vegetableGarden</option>
           <option value="orchard" ${b.farmType==='orchard'?'selected':''}>orchard</option>
@@ -112,9 +112,9 @@ export function renderDetails(snapshot, selection) {
       </div>
       <div class="subtle" style="margin-top:8px;">${t("web.stock","Stock")}: ${esc(inv || '-')}</div>
       <div class="row" style="margin-top:10px;">
-        <input id="rename-building-name" type="text" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(b.name || '')}" />
+        <input id="rename-building-name" type="text" data-testid="building-rename" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(b.name || '')}" />
         <button id="rename-building-btn">${esc(t('web.rename','Rename'))}</button>
-        <button id="focus-selection-btn" class="secondary">${esc(t('web.focus','Focus on map'))}</button>
+        <button id="focus-selection-btn" class="secondary" data-testid="map-focus-entity">${esc(t('web.focus','Focus on map'))}</button>
       </div>
       ${appearanceBlock('building', b)}
       ${farmControls}`;
@@ -134,7 +134,7 @@ export function renderDetails(snapshot, selection) {
       <div class="row" style="margin-top:6px;">
         <span class="subtle" style="min-width:120px;">${esc(c.name || c.id)}</span>
         <input type="text" data-cat-id="${esc(c.id)}" class="cat-name-input" value="${esc(c.name || '')}" maxlength="40" />
-        <button class="secondary small-btn" data-action="rename-cat" data-cat-id="${esc(c.id)}">${esc(t('web.rename','Rename'))}</button>
+        <button class="secondary small-btn" data-action="rename-cat" data-cat-id="${esc(c.id)}" data-testid="cat-rename">${esc(t('web.rename','Rename'))}</button>
         <button class="danger small-btn" data-action="remove-cat" data-cat-id="${esc(c.id)}">${esc(t('action.remove','Remove'))}</button>
       </div>`).join('');
     const collected = (h.collectedToday || []).map((i)=>`${i.resource}:${i.amount}`).join(', ');
@@ -153,19 +153,19 @@ export function renderDetails(snapshot, selection) {
       <div class="subtle" style="margin-top:8px;">${esc(t('web.birthCheck','Birth check'))}: ${esc(birthText)}</div>
       <div class="row" style="margin-top:10px;">
         <label class="subtle">${esc(t('web.risk','Risk'))}</label>
-        <select id="house-risk-select">${[0,1,2,3,4,5,6].map(v=>`<option value="${v}" ${Number(h.riskLevel)===v?'selected':''}>${v}</option>`).join('')}</select>
+        <select id="house-risk-select" data-testid="house-risk">${[0,1,2,3,4,5,6].map(v=>`<option value="${v}" ${Number(h.riskLevel)===v?'selected':''}>${v}</option>`).join('')}</select>
         <button id="house-risk-btn">${esc(t('web.setRisk','Set risk'))}</button>
       </div>
       <div class="row" style="margin-top:10px;">
-        <input id="rename-building-name" type="text" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(h.name || '')}" />
+        <input id="rename-building-name" type="text" data-testid="house-rename" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(h.name || '')}" />
         <button id="rename-building-btn">${esc(t('web.renameHouse','Rename house'))}</button>
-        <button id="focus-selection-btn" class="secondary">${esc(t('web.focus','Focus on map'))}</button>
+        <button id="focus-selection-btn" class="secondary" data-testid="map-focus-entity">${esc(t('web.focus','Focus on map'))}</button>
       </div>
       ${appearanceBlock('house', h)}
       <div style="margin-top:10px;">
         <div class="subtle"><strong>${esc(t('web.cats','Cats'))}</strong></div>
         ${catControls || `<div class="subtle">${esc(t('web.none','-'))}</div>`}
-        <div class="row" style="margin-top:8px;"><button id="add-cat-btn" class="secondary">${esc(t('action.addCat','Add cat'))}</button></div>
+        <div class="row" style="margin-top:8px;"><button id="add-cat-btn" class="secondary" data-testid="house-add-cat">${esc(t('action.addCat','Add cat'))}</button></div>
       </div>`;
     return;
   }
@@ -190,9 +190,9 @@ export function renderDetails(snapshot, selection) {
     const c = s.castle || {};
     box.innerHTML = `<div class="detail-head"><h3>${esc(c.name || 'Kasteel')}</h3><span class="subtle">${esc(t('building.type.castle','Castle').toLowerCase())}</span></div>
       <div class="overview-grid">${kv('ID',c.id)}${kv(t('web.level','Level'),c.level??'-')}${kv(t('web.queenRoom','Queen room'),c.queenRoom??'-')}${kv(t('web.bridge','Bridge'),c.bridge??'-')}${kv(t('web.position','Position'),posText(c))}</div>
-      <div class="row" style="margin-top:10px;"><input id="rename-building-name" type="text" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(c.name||'')}" /><button id="rename-building-btn">${esc(t('web.rename','Rename'))}</button></div>
+      <div class="row" style="margin-top:10px;"><input id="rename-building-name" type="text" data-testid="castle-rename-main" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(c.name||'')}" /><button id="rename-building-btn" data-testid="castle-rename">${esc(t('web.rename','Rename'))}</button></div>
       ${appearanceBlock('castle', c)}
-      <div class="row" style="margin-top:10px;"><button id="open-bridge-btn">${esc(t('web.openBridge','Open castle bridge'))}</button><button id="focus-selection-btn" class="secondary">${esc(t('web.focus','Focus on map'))}</button></div>`;
+      <div class="row" style="margin-top:10px;"><button id="open-bridge-btn" data-testid="castle-go-queen">${esc(t('web.openBridge','Open castle bridge'))}</button><button id="focus-selection-btn" class="secondary" data-testid="castle-go-jester">${esc(t('web.focus','Focus on map'))}</button></div>`;
     return;
   }
   if (kind === 'station') {
@@ -242,8 +242,8 @@ export function renderDetails(snapshot, selection) {
       <div class="row" style="margin-top:6px;">
         <span class="subtle" style="min-width:140px;">${esc(a.name || a.id)} (${esc(a.kind || (a.isRooster?'rooster':a.isChick?'chick':'hen'))})</span>
         <input type="text" data-coop-animal-id="${esc(a.id)}" class="coop-animal-name-input" value="${esc(a.name||'')}" maxlength="40" />
-        <button class="secondary small-btn" data-action="rename-coop-animal" data-coop-id="${esc(c.buildingID ?? c.id)}" data-animal-id="${esc(a.id)}">${esc(t('web.rename','Rename'))}</button>
-        <button class="danger small-btn" data-action="remove-coop-animal" data-coop-id="${esc(c.buildingID ?? c.id)}" data-animal-id="${esc(a.id)}">${esc(t('action.remove','Remove'))}</button>
+        <button class="secondary small-btn" data-action="rename-coop-animal" data-coop-id="${esc(c.buildingID ?? c.id)}" data-animal-id="${esc(a.id)}" data-testid="coop-animal-rename">${esc(t('web.rename','Rename'))}</button>
+        <button class="danger small-btn" data-action="remove-coop-animal" data-coop-id="${esc(c.buildingID ?? c.id)}" data-animal-id="${esc(a.id)}" data-testid="coop-delete">${esc(t('action.remove','Remove'))}</button>
       </div>`).join('');
     box.innerHTML = `<div class="detail-head"><h3>${esc(c.name || c.buildingID || c.id)}</h3><span class="subtle">${esc(t('building.type.coop','Chicken coop').toLowerCase())}</span></div>
       <div class="overview-grid">${kv(t('building.detail.building','Building'),c.buildingID??'-')}${kv(t('web.animals','Animals'),animals.length)}${kv(t('web.eggs','Eggs'),c.eggsLaidToday ?? '-')} ${kv(t('coop.eggs.uncollected','uncollected'),c.eggsUncollected ?? 0)} ${kv(t('coop.eggs.incubating','incubating'),c.eggsIncubating ?? 0)} ${kv(t('web.food','Food'),c.foodStock ?? '-')}</div>
@@ -251,9 +251,11 @@ export function renderDetails(snapshot, selection) {
         <div class="row" style="margin-top:10px;">
           <select id="add-coop-animal-kind"><option value="hen">hen</option><option value="rooster">rooster</option><option value="chick">chick</option></select>
           <input id="add-coop-mother-id" type="number" placeholder="${esc(t('web.motherHint','motherID (chick)'))}" style="width:140px;" />
-          <button id="add-coop-animal-btn" class="secondary" data-coop-id="${esc(c.buildingID ?? c.id)}">${esc(t('web.addAnimal','Add animal'))}</button>
+          <button id="add-coop-animal-btn" class="secondary" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-chick">${esc(t('web.addAnimal','Add animal'))}</button>
+          <button class="secondary small-btn" data-action="add-coop-hen" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-hen">Hen</button>
+          <button class="secondary small-btn" data-action="add-coop-rooster" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-rooster">Rooster</button>
         </div>
-        <div class="row" style="margin-top:8px;"><button class="danger" data-action="remove-coop" data-coop-id="${esc(c.buildingID ?? c.id)}">${esc(t('action.removeCoop','Remove chicken coop'))}</button></div>
+        <div class="row" style="margin-top:8px;"><button class="danger" data-action="remove-coop" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-delete">${esc(t('action.removeCoop','Remove chicken coop'))}</button></div>
       </div>`;
     return;
   }
