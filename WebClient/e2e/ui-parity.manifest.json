@@ -87,7 +87,7 @@
     "action": "Shows dismissible event notifications",
     "status": "partial",
     "test_id": "notifications",
-    "notes": ""
+    "notes": "WebClient renders live snapshot/event notices; localized labels; no Mac event-center parity."
   },
   {
     "id": "notifications.dismiss_event",
@@ -97,7 +97,7 @@
     "action": "Dismiss single event notification",
     "status": "partial",
     "test_id": "notification-dismiss",
-    "notes": ""
+    "notes": "WebClient has dismiss button with `data-testid`; aria-label uses `action.dismissNotice` (build verified 2026-12-29)."
   },
   {
     "id": "notifications.dismiss_stack",
@@ -107,7 +107,7 @@
     "action": "Dismiss notification stack",
     "status": "partial",
     "test_id": "notification-dismiss-stack",
-    "notes": ""
+    "notes": "WebClient has dismiss-all button with `data-testid` + i18n aria-label (build verified 2026-12-29)."
   },
   {
     "id": "village.name.rename",
@@ -277,7 +277,7 @@
     "action": "Toggle low-angle/street view mode",
     "status": "partial",
     "test_id": "map-street-view",
-    "notes": "Label key should be localized in parity check."
+    "notes": "WebClient uses `label.streetView` key (localized); no Mac street-view camera parity proven."
   },
   {
     "id": "map.walk_around.enter",

@@ -61,6 +61,7 @@ function renderNotifications() {
     const close = document.createElement('button');
     close.className = 'secondary small-btn';
     close.setAttribute('data-testid', 'notification-dismiss');
+    close.setAttribute('aria-label', t('action.dismissNotice', 'Dismiss'));
     close.textContent = '×';
     close.onclick = () => { ui.notifications = ui.notifications.filter((x) => x.id !== n.id); renderNotifications(); };
     row.append(text, close);
@@ -247,7 +248,7 @@ function connectSocket() {
     try {
       const msg = JSON.parse(event.data);
       if (msg.snapshot) applySnapshot(msg);
-      else if (msg.error) setStatus(`WS: ${msg.error}`);
+      else if (msg.error) setStatus(`${t('web.wsError', 'WS')}: ${msg.error}`);
     } catch {}
   };
   ws.onclose = () => { if (state.ws === ws) state.ws = null; if (state.wsWanted) scheduleWsReconnect(); };
@@ -261,7 +262,7 @@ function applySnapshot(responseOrSnapshot, game = null) {
   const time = fmtTime(snapshot.dayProgress);
   if (state.activeGameID) el.active.textContent = `${name} (${t('label.day', 'Day')} ${snapshot.day} ${time})`;
   el.title.textContent = name;
-  el.meta.textContent = `${t('label.day', 'Day')} ${snapshot.day} ${time} · ${seasonName(snapshot.season)} · ${t('tab.workers','workers')}: ${snapshot.workers?.length ?? 0} · schema ${snapshot.schemaVersion ?? '-'}`;
+  el.meta.textContent = `${t('label.day', 'Day')} ${snapshot.day} ${time} · ${seasonName(snapshot.season)} · ${t('tab.workers','workers')}: ${snapshot.workers?.length ?? 0} · ${t('web.schema', 'Schema')} ${snapshot.schemaVersion ?? '-'}`;
   if (typeof snapshot.isPaused === 'boolean') {
     state.isPaused = snapshot.isPaused;
     el.togglePause.textContent = state.isPaused ? t('label.resume','Resume') : t('label.pause','Pause');
@@ -478,7 +479,8 @@ map3d.setOnPick((hit) => {
   renderDetails(state.snapshot, state.selection);
   syncSelectionHighlight();
   if (el.mapSelectionBadge) {
-    el.mapSelectionBadge.textContent = `${hit.kind}: ${hit.label || hit.id}`;
+    const kindLabel = t(`web.kind.${hit.kind}`, hit.kind);
+    el.mapSelectionBadge.textContent = `${t('web.selectionKind', 'Selection')}: ${kindLabel} · ${hit.label || hit.id}`;
     el.mapSelectionBadge.classList.remove('hidden');
   }
   const tab = document.querySelector('.tab[data-tab="map"]');

@@ -46,9 +46,9 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | topbar.settings | button | `settings.toolbar.label` | `ContentView` / `SettingsSheet` | Open settings sheet/dialog | partial | `btn-settings` | |
 | topbar.multiplayer.indicator | state | `settings.multi.indicator` | `ContentView` | Shows multiplayer/LAN indicator when active | partial | `indicator-multiplayer` | Web mode may show session/lock state differently. |
 | topbar.save_retry | button | `storage.retrySave` | `ContentView` | Retry save after save error | partial | `btn-save-retry` | Visible on save failure state. |
-| topbar.notifications | state | event notifications | `Features/WorldViews/NotificationStack.swift` | Shows dismissible event notifications | partial | `notifications` | |
-| notifications.dismiss_event | button | `×` | `Features/WorldViews/NotificationStack.swift` | Dismiss single event notification | partial | `notification-dismiss` | |
-| notifications.dismiss_stack | button | `×` | `Features/WorldViews/NotificationStack.swift` | Dismiss notification stack | partial | `notification-dismiss-stack` | |
+| topbar.notifications | state | event notifications | `Features/WorldViews/NotificationStack.swift` | Shows dismissible event notifications | partial | `notifications` | WebClient renders live snapshot/event notices; localized labels; no Mac event-center parity. |
+| notifications.dismiss_event | button | `×` | `Features/WorldViews/NotificationStack.swift` | Dismiss single event notification | partial | `notification-dismiss` | WebClient has dismiss button with `data-testid`; aria-label uses `action.dismissNotice` (build verified 2026-12-29). |
+| notifications.dismiss_stack | button | `×` | `Features/WorldViews/NotificationStack.swift` | Dismiss notification stack | partial | `notification-dismiss-stack` | WebClient has dismiss-all button with `data-testid` + i18n aria-label (build verified 2026-12-29). |
 | village.name.rename | field/action | editable village name | `ContentView` (`EditableTableName`) | Rename village when allowed | partial | `village-rename` | Uses `controller.renameVillage`. |
 | notice.dismiss | button | `action.dismissNotice` | `ContentView` | Dismiss bridge/notice message | partial | `btn-dismiss-notice` | |
 | notice.close | button | `action.close` | `ContentView` | Close multiplayer/issue dialog | partial | `btn-close-notice` | |
@@ -75,7 +75,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 |---|---|---|---|---|---|---|---|
 | map.canvas | state | 3D village map | `Features/Map/MapScene.swift`, `SceneBuilder.swift` | Renders current world snapshot on 3D map | partial | `map-canvas` | Web uses browser 3D renderer. |
 | map.zoom | slider | `map.mapZoom` | `ContentView` | Zoom map in/out | partial | `map-zoom` | |
-| map.street_view | toggle | `Street view` | `ContentView` | Toggle low-angle/street view mode | partial | `map-street-view` | Label key should be localized in parity check. |
+| map.street_view | toggle | `Street view` | `ContentView` | Toggle low-angle/street view mode | partial | `map-street-view` | WebClient uses `label.streetView` key (localized); no Mac street-view camera parity proven. |
 | map.walk_around.enter | button | `map.walkAround` | `ContentView` | Enter walk-around mode | partial | `map-walk-around` | |
 | map.rotate.left | button | `map.rotate.left` | `ContentView` (`mapButton`) | Rotate map left | partial | `map-rotate-left` | |
 | map.rotate.right | button | `map.rotate.right` | `ContentView` (`mapButton`) | Rotate map right | partial | `map-rotate-right` | |
