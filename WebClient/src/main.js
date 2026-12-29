@@ -491,7 +491,7 @@ function wireControls() {
       const input = document.querySelector(`input[data-fair-attraction="${CSS.escape(attraction)}"]`);
       const name = input?.value?.trim();
       if (!attraction || !name) return;
-      await runCommand({ type: 'renameFairAttraction', attraction, name }, t('status.updated','Updated.'));
+      await runCommand({ type: 'renameFairAttraction', kind: attraction, name }, t('status.updated','Updated.'));
     }
     if (action === 'rename-cat') {
       const catID = Number(btn.dataset.catId);
