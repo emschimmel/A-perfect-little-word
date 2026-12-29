@@ -274,7 +274,7 @@ function applySnapshot(responseOrSnapshot, game = null) {
   if (strict && el.strictness) el.strictness.value = strict;
   if (el.generalRisk && typeof snapshot.generalRiskLevel === 'number') el.generalRisk.value = String(snapshot.generalRiskLevel);
   if (el.settingsGeneralRisk && typeof snapshot.generalRiskLevel === 'number') el.settingsGeneralRisk.value = String(snapshot.generalRiskLevel);
-  if (el.topbarMultiplayer) el.topbarMultiplayer.textContent = state.activeGameID ? t('web.lockedSession','LAN lock active for this game') : '';
+  if (el.topbarMultiplayer) el.topbarMultiplayer.textContent = state.activeGameID ? t('settings.multi.indicator','LAN') : '';
   if (snapshot.isGameOver) {
     el.meta.textContent = `${el.meta.textContent} · ${t('event.kind.gameOver','Game over')}`;
   }
@@ -455,7 +455,7 @@ function updateFollow() {
     const w = lists.worker.find((x) => String(x.id) === String(follow.id));
     const p = w?.gridPosition ?? w?.position;
     if (p && typeof p.x === 'number') map3d.focusOn(p.x, p.y);
-    el.mapFollowText.textContent = `${t('web.following','Following')}: ${w?.name || follow.id}`;
+    el.mapFollowText.textContent = `${t('follow.label','Following')}: ${w?.name || follow.id}`;
     el.mapFollowBanner.classList.remove('hidden');
     el.mapFollowBanner.dataset.testid = 'map-following-worker';
     if (el.mapFollowStop) el.mapFollowStop.dataset.testid = 'map-follow-worker-stop';
@@ -464,7 +464,7 @@ function updateFollow() {
   if (follow.kind === 'queen') {
     const p = state.snapshot.castle?.position;
     if (p && typeof p.x === 'number') map3d.focusOn(p.x, p.y);
-    el.mapFollowText.textContent = `${t('web.following','Following')}: ${state.snapshot.queen?.name || t('building.type.castle','Castle')}`;
+    el.mapFollowText.textContent = `${t('follow.label','Following')}: ${state.snapshot.queen?.name || t('building.type.castle','Castle')}`;
     el.mapFollowBanner.classList.remove('hidden');
     el.mapFollowBanner.dataset.testid = 'map-following-queen';
     if (el.mapFollowStop) el.mapFollowStop.dataset.testid = 'map-follow-queen-stop';
@@ -635,7 +635,7 @@ function wireControls() {
   if (el.detailClose) el.detailClose.onclick = () => { state.selection = null; if (el.mapSelectionBadge) { el.mapSelectionBadge.classList.add('hidden'); el.mapSelectionBadge.textContent=''; } renderDetails(state.snapshot, null); syncSelectionHighlight(); };
   if (el.mapClose) el.mapClose.onclick = () => { state.selection = null; ui.follow = null; if (el.mapSelectionBadge) { el.mapSelectionBadge.classList.add('hidden'); el.mapSelectionBadge.textContent=''; } renderDetails(state.snapshot, null); syncSelectionHighlight(); updateFollow(); };
   if (el.focusQueen) el.focusQueen.onclick = () => { state.selection = { kind: 'castle', id: state.snapshot?.castle?.id ?? 1 }; renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); focusSelection(); };
-  if (el.focusJester) el.focusJester.onclick = () => { state.selection = { kind: 'castle', id: state.snapshot?.castle?.id ?? 1 }; renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); focusSelection(); pushNotice(t('web.jesterNotModeled','Jester focus uses castle details in web mode.')); };
+  if (el.focusJester) el.focusJester.onclick = () => { state.selection = { kind: 'castle', id: state.snapshot?.castle?.id ?? 1 }; renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); focusSelection(); pushNotice(t('action.findJester','Go to the jester')); };
   if (el.noticeDismiss) el.noticeDismiss.onclick = dismissNotice;
   if (el.notificationsDismissAll) el.notificationsDismissAll.onclick = () => { ui.notifications = []; renderNotifications(); };
   if (el.settingsOpen) el.settingsOpen.onclick = () => el.settingsPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -732,28 +732,65 @@ function applyLanguageToStaticUI() {
   set('new-game','action.createGame','Create new game');
   setPh('new-game-name','label.name','Name');
   set('hdr-active','label.activeGame','Active game');
+  if (el.active && !state.activeGameID) el.active.textContent = t('status.noActiveGame', 'No game open.');
   set('close-game','label.saveAndClose','Save & close');
   set('refresh-snapshot','label.refreshSnapshot','Refresh snapshot');
   set('lbl-speed','label.speed','Speed');
   set('toggle-pause', state.isPaused ? 'label.resume':'label.pause', state.isPaused ? 'Resume':'Pause');
+  set('settings-open','settings.toolbar.label','Settings');
   set('hdr-settings','label.settingsBrowser','Settings (browser)');
+  set('settings-close','action.close','Close');
   set('lbl-language','settings.language','Language');
   set('lbl-sound','label.sound','Sound');
   const sound = document.getElementById('sound-select');
   if (sound) { const on=sound.querySelector('option[value="on"]'); const off=sound.querySelector('option[value="off"]'); if(on) on.textContent=t('label.on','On'); if(off) off.textContent=t('label.off','Off'); }
   set('lbl-strictness','label.strictness','Queen strictness (game)');
+  const strict = document.getElementById('strictness-select');
+  if (strict) {
+    const labels = {friendly:'strictness.friendly',lessEasy:'strictness.lessEasy',medium:'strictness.medium',moreStrict:'strictness.moreStrict',strict:'strictness.strict',veryStrict:'strictness.veryStrict',extremelyStrict:'strictness.extremelyStrict'};
+    for (const opt of strict.options) opt.textContent = t(labels[opt.value] || opt.value, opt.textContent);
+  }
   set('lbl-settings-hint','label.settingsHint');
+  set('lbl-settings-general-risk','web.generalRisk','General risk');
+  set('lbl-settings-hunt','hunt.setting.title','Enable scavenger hunt');
+  set('lbl-settings-style','settings.visualStyle','Visual style');
+  const styleSel = document.getElementById('settings-style'); if (styleSel?.options[0]) styleSel.options[0].textContent = t('events.severity.default','Default');
+  set('lbl-settings-multiplayer','settings.multi.permission','Find and connect to other villages on your local network.');
+  set('settings-multiplayer-open','settings.multi.open','Open to LAN');
+  set('settings-multiplayer-disconnect','settings.multi.disconnect','Disconnect');
+  set('settings-multiplayer-retry','settings.multi.retry','Retry');
+  set('settings-multiplayer-close','action.close','Close');
+  set('settings-multiplayer-cancel','action.cancel','Cancel');
+  set('lbl-settings-risk-household','settings.risk.household','Household risk');
+  const rh = document.getElementById('settings-risk-household'); if (rh?.options[0]) rh.options[0].textContent = t('settings.risk.household','Household risk');
+  set('settings-local-dialogue-enabled','label.on','On');
+  set('settings-local-dialogue-model','chat.settings.model','Choose model');
+  set('settings-local-dialogue-program','chat.settings.model','Choose model');
+  set('settings-local-dialogue-disable','label.off','Off');
+  const localDlg = document.querySelector('#settings-panel summary'); if (localDlg) localDlg.textContent = t('settings.localAi','Optional: use an AI model on this Mac');
   set('hdr-events-side','label.events','Events'); set('hdr-events-main','label.events','Events');
   set('refresh-events','action.refresh','Refresh'); set('refresh-events-main','action.refresh','Refresh');
   set('hdr-event-settings','web.eventNotifications','Event notifications');
   set('hdr-status','label.status','Status');
+  if (el.status && (el.status.textContent === 'Ready.' || el.status.textContent === 'Web basis geladen.')) el.status.textContent = t('status.ready','Ready.');
   set('tabbtn-map','tab.map','Map'); set('tabbtn-workers','tab.workers','Workers'); set('tabbtn-houses','tab.houses','Houses');
   set('tabbtn-buildings','tab.buildings','Buildings'); set('tabbtn-farms','tab.farms','Farms'); set('tabbtn-coops','tab.coops','Chicken coops');
   set('tabbtn-main','tab.castle','Castle'); set('tabbtn-fair','tab.fair','Fair'); set('tabbtn-events','tab.events','Events');
-  set('lbl-mapview','label.mapView'); set('map-reset','label.resetCamera','Reset camera'); set('map-focus','label.focusSelection','Focus selection');
+  set('lbl-mapview','label.mapView');
+  set('map-reset','label.resetCamera','Reset camera');
+  set('map-focus','label.focusSelection','Focus selection');
+  set('map-close','map.close','Close');
   set('toggle-walk','label.walkModeSoon','Walk mode (coming soon)');
+  set('lbl-map-zoom','map.zoom','Zoom');
+  set('lbl-street-view','web.streetView','Street view');
   const overlay=document.getElementById('overlay'); if(overlay) overlay.textContent=t('label.touchHint', overlay.textContent);
+  set('map-state-loading','web.loadingMap','Loading map…');
+  set('map-follow-stop','action.stop','Stop');
+  set('lbl-notifications','notifications.title','Notifications');
+  set('notice-dismiss','action.close','Close');
   set('hdr-details','label.detailsActions','Details / actions');
+  set('detail-close','action.close','Close');
+  if (el.details && (el.details.textContent || '').includes('Click a row')) el.details.textContent = t('web.noDetails','Click a row or map object for details/actions.');
   set('refresh-games','action.refresh','Refresh');
   set('hdr-workers','tab.workers','Workers'); set('hdr-houses','tab.houses','Houses'); set('hdr-buildings','tab.buildings','Buildings');
   set('hdr-farms','tab.farms','Farms'); set('hdr-meadows','web.meadows','Meadows'); set('hdr-coops','tab.coops','Chicken coops');
@@ -773,6 +810,7 @@ function applyLanguageToStaticUI() {
   set('open-bridge','web.openBridge','Open castle bridge'); set('toggle-immigration','web.immigrationToggle','Toggle immigration'); set('toggle-scavenger','web.scavengerToggle','Toggle scavenger hunt');
   setPh('rename-village','web.villageName','Village name'); setPh('rename-queen','web.queenName','Queen name');
   set('rename-village-btn','web.renameVillage','Rename village'); set('rename-queen-btn','web.renameQueen','Rename queen');
+  set('focus-queen','action.findQueen','Go to the queen'); set('focus-jester','action.findJester','Go to the jester');
   set('add-coop','web.newCoop','+ New chicken coop');
   set('lbl-severity','web.severity','Severity'); set('lbl-type','web.type','Type');
   set('opt-sev-all','web.all','All'); set('opt-type-all','web.all','All');

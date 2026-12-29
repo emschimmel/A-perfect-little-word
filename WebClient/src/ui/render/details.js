@@ -252,8 +252,8 @@ export function renderDetails(snapshot, selection) {
           <select id="add-coop-animal-kind"><option value="hen">hen</option><option value="rooster">rooster</option><option value="chick">chick</option></select>
           <input id="add-coop-mother-id" type="number" placeholder="${esc(t('web.motherHint','motherID (chick)'))}" style="width:140px;" />
           <button id="add-coop-animal-btn" class="secondary" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-chick">${esc(t('web.addAnimal','Add animal'))}</button>
-          <button class="secondary small-btn" data-action="add-coop-hen" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-hen">Hen</button>
-          <button class="secondary small-btn" data-action="add-coop-rooster" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-rooster">Rooster</button>
+          <button class="secondary small-btn" data-action="add-coop-hen" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-hen">${esc(t('animal.kind.hen','hen'))}</button>
+          <button class="secondary small-btn" data-action="add-coop-rooster" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-add-rooster">${esc(t('animal.kind.rooster','rooster'))}</button>
         </div>
         <div class="row" style="margin-top:8px;"><button class="danger" data-action="remove-coop" data-coop-id="${esc(c.buildingID ?? c.id)}" data-testid="coop-delete">${esc(t('action.removeCoop','Remove chicken coop'))}</button></div>
       </div>`;
