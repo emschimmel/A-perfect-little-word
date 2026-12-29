@@ -30,10 +30,12 @@ Usage: scripts/server-sync-web-frontend.sh [options] [-- opencode-run-args...]
 Options:
   --base <rev>         Git revision before the sync (default: HEAD before pull)
   --head <rev>         Git revision after the sync (default: HEAD after pull)
-  --print-prompt       Print the generated OpenCode prompt and exit (implies --no-pull)
+  --no-pull            Skip git pull (use when you already pulled)
+  --current            Sync WebClient/WebServer to current App/frontend status now.
+                       Skips pull and uses a full current-state audit prompt (no range needed).
+  --print-prompt       Print the generated OpenCode prompt and exit
   --run                Run OpenCode with the generated prompt (default)
   --dry-run            Show what would happen; do not pull or run OpenCode
-  --no-pull            Do not run git pull (use existing HEAD/range)
   --allow-dirty        Allow a dirty worktree (not recommended)
   --auto-commit        Commit web-frontend changes after a successful sync (default)
   --no-auto-commit     Do not commit automatically
@@ -53,6 +55,8 @@ Environment:
 Examples:
   APLW_FRONTEND_ROLE=server ./scripts/server-sync-web-frontend.sh --print-prompt
   APLW_FRONTEND_ROLE=server ./scripts/server-sync-web-frontend.sh
+  APLW_FRONTEND_ROLE=server ./scripts/server-sync-web-frontend.sh --no-pull --base <old> --head <new>
+  APLW_FRONTEND_ROLE=server ./scripts/server-sync-web-frontend.sh --no-pull --current
   APLW_FRONTEND_ROLE=server OPENCODE_BIN=opencode ./scripts/server-sync-web-frontend.sh
   APLW_FRONTEND_ROLE=server OPENCODE_RUN_CMD='opencode run --agent build --file {prompt_file}' ./scripts/server-sync-web-frontend.sh
 USAGE
@@ -67,6 +71,7 @@ PRINT_PROMPT=0
 RUN_MODE=1
 DRY_RUN=0
 NO_PULL=0
+CURRENT_MODE=0
 ALLOW_DIRTY=0
 AUTO_COMMIT=1
 COMMIT_MESSAGE=""
@@ -80,6 +85,7 @@ while [[ $# -gt 0 ]]; do
     --run) RUN_MODE=1; PRINT_PROMPT=0; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --no-pull) NO_PULL=1; shift ;;
+    --current) CURRENT_MODE=1; NO_PULL=1; shift ;;
     --allow-dirty) ALLOW_DIRTY=1; shift ;;
     --auto-commit) AUTO_COMMIT=1; shift ;;
     --no-auto-commit) AUTO_COMMIT=0; shift ;;
@@ -119,40 +125,56 @@ if [[ "$ALLOW_DIRTY" -ne 1 ]]; then
   fi
 fi
 
-if [[ -z "$BASE_REV" ]]; then
-  BASE_REV="$(git rev-parse HEAD)"
-fi
-
-if [[ "$DRY_RUN" -eq 1 ]]; then
-  info "Dry run: would run 'git pull --ff-only' in $ROOT"
-elif [[ "$NO_PULL" -eq 1 || "$PRINT_PROMPT" -eq 1 ]]; then
-  info "Skipping git pull (--no-pull/--print-prompt)"
+if [[ "$CURRENT_MODE" -eq 1 ]]; then
+  NO_PULL=1
+  BASE_REV="${BASE_REV:-$(git rev-parse HEAD)}"
+  HEAD_REV="${HEAD_REV:-$(git rev-parse HEAD)}"
+  info "Current-state sync mode (--current): skipping pull and syncing web frontend to current App/frontend status."
 else
-  info "Pulling latest changes (ff-only)"
-  git pull --ff-only
+  if [[ -z "$BASE_REV" ]]; then
+    BASE_REV="$(git rev-parse HEAD)"
+  fi
+
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    info "Dry run: would run 'git pull --ff-only' in $ROOT"
+  elif [[ "$NO_PULL" -eq 1 || "$PRINT_PROMPT" -eq 1 ]]; then
+    info "Skipping git pull (--no-pull/--print-prompt)"
+  else
+    info "Pulling latest changes (ff-only)"
+    git pull --ff-only
+  fi
+
+  if [[ -z "$HEAD_REV" ]]; then
+    HEAD_REV="$(git rev-parse HEAD)"
+  fi
+
+  if [[ "$BASE_REV" == "$HEAD_REV" ]]; then
+    info "No new commits ($BASE_REV..$HEAD_REV). Nothing to sync."
+    info "Tip: if you already pulled earlier, rerun with --no-pull --base <old> --head <new>, or use --no-pull --current to sync against current App status."
+    exit 0
+  fi
 fi
 
-if [[ -z "$HEAD_REV" ]]; then
-  HEAD_REV="$(git rev-parse HEAD)"
-fi
+if [[ "$CURRENT_MODE" -eq 1 ]]; then
+  CHANGED_FILES="$(git ls-files App Shared GameCore Persistence WebClient WebServer roles/shared/data-contract.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
+  APP_CHANGED_FILES="$(git ls-files App 2>/dev/null || true)"
+  WEB_CHANGED_FILES="$(git ls-files WebClient WebServer 2>/dev/null || true)"
+  SHARED_CHANGED_FILES="$(git ls-files Shared GameCore Persistence roles/shared/data-contract.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
+  info "Current-state mode: will ask OpenCode to audit current App/Web state and sync web frontend."
+else
+  info "Change range: $BASE_REV..$HEAD_REV"
+  CHANGED_FILES="$(git diff --name-only "$BASE_REV" "$HEAD_REV")"
+  APP_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep '^App/' || true)"
+  WEB_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(WebClient/|WebServer/)' || true)"
+  SHARED_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(Shared/|GameCore/|Persistence/|roles/shared/data-contract.md|roles/specs/lan-web-frontend.md)' || true)"
 
-if [[ "$BASE_REV" == "$HEAD_REV" ]]; then
-  info "No new commits ($BASE_REV..$HEAD_REV). Nothing to sync."
-  exit 0
-fi
-
-info "Change range: $BASE_REV..$HEAD_REV"
-
-CHANGED_FILES="$(git diff --name-only "$BASE_REV" "$HEAD_REV")"
-APP_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep '^App/' || true)"
-WEB_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(WebClient/|WebServer/)' || true)"
-SHARED_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(Shared/|GameCore/|Persistence/|roles/shared/data-contract.md|roles/specs/lan-web-frontend.md)' || true)"
-
-if [[ -z "$APP_CHANGED_FILES" && -z "$SHARED_CHANGED_FILES" ]]; then
-  info "No App/ or shared contract/core changes detected in this range."
-  info "Web frontend sync prompt not needed."
-  printf '%s\n' "$CHANGED_FILES" >&2
-  exit 0
+  if [[ -z "$APP_CHANGED_FILES" && -z "$SHARED_CHANGED_FILES" ]]; then
+    info "No App/ or shared contract/core changes detected in this range."
+    info "Web frontend sync prompt not needed."
+    info "Tip: use --no-pull --current to force a full current-state web sync audit."
+    printf '%s\n' "$CHANGED_FILES" >&2
+    exit 0
+  fi
 fi
 
 PROMPT_FILE="$(mktemp "${TMPDIR:-/tmp}/aplw-web-sync-prompt.XXXXXX")"
@@ -167,16 +189,11 @@ HARD RULES (must follow):
 - This laptop is the source of truth for the macOS frontend: App/.
 - NEVER modify, delete, rename, or refactor files under App/.
 - NEVER change macOS app behavior or Mac-specific frontend code.
-- Only update the web frontend to match the Mac frontend changes.
+- Only update the web frontend to match the Mac frontend/app status.
 - Allowed edit targets: WebClient/ and, only when strictly required for the same web frontend contract/API/session behavior, WebServer/.
 - Do NOT touch Persistence/ or GameCore/ unless the user explicitly asked and it is strictly required for a web-frontend contract bug; prefer no engine/persistence changes.
 - Do not commit, do not push, do not force-pull, do not rewrite git history.
 - Do not invent game rules or balance numbers. If a rule is missing, report it.
-
-Task:
-The Mac frontend (App/) changed on the canonical Mac laptop and those changes were pulled to this server. Update the web frontend so it provides the same playable/visible behavior and UI intent where applicable, while keeping the web implementation separate.
-
-Use the git diff below as the source of truth for what changed.
 
 Work mode:
 - Work autonomously end-to-end. Do not stop to ask questions.
@@ -188,48 +205,77 @@ Requirements:
 - Keep GameCore rules in GameCore (no duplicated rules in WebClient).
 - Keep local-only/LAN behavior and existing save/session/lock behavior intact.
 - For WebClient UI text, keep localization consistent with existing project localization patterns.
-- If the change is Mac-only (for example SwiftUI/SceneKit internals with no web equivalent), make no web code change and report why.
+- If something is Mac-only (for example SwiftUI/SceneKit internals with no web equivalent), make no web code change and report why.
 - After changes, run the smallest relevant verification you can actually run (for WebClient build/lint/tests that exist). If you cannot run something, say so.
 - Do not create git commits yourself; the sync script handles committing after verification.
-
 PROMPT
 
+  echo
   echo "Repository: $ROOT"
-  echo "Pulled range: $BASE_REV..$HEAD_REV"
-  echo
-  echo "Changed files in range:"
-  printf '%s\n' "$CHANGED_FILES"
-  echo
-  echo "Mac frontend (App/) files changed:"
-  if [[ -n "$APP_CHANGED_FILES" ]]; then
+  if [[ "$CURRENT_MODE" -eq 1 ]]; then
+    cat <<'TASK'
+Task:
+The server was already pulled/updated. Bring the web frontend (WebClient/, and WebServer/ only when strictly required) in sync with the CURRENT Mac app/frontend status in this repository.
+Do not use git history as the only source. Inspect the current App/ implementation and the current WebClient/WebServer implementation, find missing/mismatched web behavior or UI, and implement the needed web-side updates.
+TASK
+    echo
+    echo "Mode: current-state sync (--current, no pull/range required)"
+    echo "Current HEAD: $(git rev-parse HEAD)"
+    echo
+    echo "Relevant current App/ files:"
     printf '%s\n' "$APP_CHANGED_FILES"
-  else
-    echo "(none)"
-  fi
-  echo
-  echo "Web files changed in same range (for context; do not revert unless needed):"
-  if [[ -n "$WEB_CHANGED_FILES" ]]; then
+    echo
+    echo "Relevant current WebClient/WebServer files:"
     printf '%s\n' "$WEB_CHANGED_FILES"
-  else
-    echo "(none)"
-  fi
-  echo
-  echo "Shared/core/contract files changed in same range:"
-  if [[ -n "$SHARED_CHANGED_FILES" ]]; then
+    echo
+    echo "Relevant current shared/core/contract files:"
     printf '%s\n' "$SHARED_CHANGED_FILES"
+    echo
+    echo "Start by comparing current App/ frontend features/strings/flows with WebClient/WebServer and apply the minimal web changes needed."
   else
-    echo "(none)"
+    cat <<'TASK'
+Task:
+The Mac frontend (App/) changed on the canonical Mac laptop and those changes were pulled to this server. Update the web frontend so it provides the same playable/visible behavior and UI intent where applicable, while keeping the web implementation separate.
+
+Use the git diff below as the source of truth for what changed.
+TASK
+    echo
+    echo "Pulled range: $BASE_REV..$HEAD_REV"
+    echo
+    echo "Changed files in range:"
+    printf '%s\n' "$CHANGED_FILES"
+    echo
+    echo "Mac frontend (App/) files changed:"
+    if [[ -n "$APP_CHANGED_FILES" ]]; then
+      printf '%s\n' "$APP_CHANGED_FILES"
+    else
+      echo "(none)"
+    fi
+    echo
+    echo "Web files changed in same range (for context; do not revert unless needed):"
+    if [[ -n "$WEB_CHANGED_FILES" ]]; then
+      printf '%s\n' "$WEB_CHANGED_FILES"
+    else
+      echo "(none)"
+    fi
+    echo
+    echo "Shared/core/contract files changed in same range:"
+    if [[ -n "$SHARED_CHANGED_FILES" ]]; then
+      printf '%s\n' "$SHARED_CHANGED_FILES"
+    else
+      echo "(none)"
+    fi
+    echo
+    echo "=== Git diff (name-status) ==="
+    git diff --name-status "$BASE_REV" "$HEAD_REV"
+    echo
+    echo "=== Git diff (App/ and shared frontend-relevant areas) ==="
+    git diff --unified=5 "$BASE_REV" "$HEAD_REV" -- App/ Shared/ GameCore/ Persistence/ WebClient/ WebServer/ roles/shared/data-contract.md roles/specs/lan-web-frontend.md || true
+    echo
+    echo "=== End of diff ==="
+    echo
+    echo "Now update only the web frontend as needed. Start by inspecting the changed App/ files and the current WebClient/WebServer implementation, then make the minimal corresponding web changes."
   fi
-  echo
-  echo "=== Git diff (name-status) ==="
-  git diff --name-status "$BASE_REV" "$HEAD_REV"
-  echo
-  echo "=== Git diff (App/ and shared frontend-relevant areas) ==="
-  git diff --unified=5 "$BASE_REV" "$HEAD_REV" -- App/ Shared/ GameCore/ Persistence/ WebClient/ WebServer/ roles/shared/data-contract.md roles/specs/lan-web-frontend.md || true
-  echo
-  echo "=== End of diff ==="
-  echo
-  echo "Now update only the web frontend as needed. Start by inspecting the changed App/ files and the current WebClient/WebServer implementation, then make the minimal corresponding web changes."
 } > "$PROMPT_FILE"
 
 info "Prompt prepared: $PROMPT_FILE"
@@ -291,8 +337,13 @@ if [[ "$AUTO_COMMIT" -ne 1 ]]; then
 fi
 
 if [[ -z "$COMMIT_MESSAGE" ]]; then
-  SHORT_RANGE="${BASE_REV:0:7}..${HEAD_REV:0:7}"
-  COMMIT_MESSAGE="Sync web frontend with Mac frontend changes (${SHORT_RANGE})"
+  if [[ "$CURRENT_MODE" -eq 1 ]]; then
+    SHORT_HEAD="${HEAD_REV:0:7}"
+    COMMIT_MESSAGE="Sync web frontend with current Mac app status (${SHORT_HEAD})"
+  else
+    SHORT_RANGE="${BASE_REV:0:7}..${HEAD_REV:0:7}"
+    COMMIT_MESSAGE="Sync web frontend with Mac frontend changes (${SHORT_RANGE})"
+  fi
 fi
 
 info "Auto-committing web frontend changes"
