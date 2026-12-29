@@ -9,6 +9,8 @@
 "fair.entry.unavailable" = "現在、安全に入場できません。";
 "settings.multi.fairWait" = "接続する前に、祭りの来場者が帰宅するまでお待ちください。";
 "settings.multi.fairWalk" = "祭りを訪れた後は、接続する前に散策モードを終了してください。";
+"fair.net.guestTrip" = "接続を拒否しました。祭りの来場者がまだ帰宅していません。";
+"fair.net.guestWalk" = "接続を拒否しました。祭りを訪れた後は散策モードを終了してください。";
 "fair.entry.saveFailed" = "保存に失敗しました。入場も支払いも確定していません。";
 "fair.entry.exit" = "入場時間が終了し、遊園地の外に移動しました。";
 "fair.entry.exitFailed" = "安全な出口が見つかりません。散歩モードを終了します。";

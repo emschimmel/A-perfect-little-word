@@ -99,7 +99,8 @@ Confirmation owner:
   An App-side geometry prerequisite can examine a proposed route against the
   current two-track envelope and individual swept train positions. A candidate
   must pass continuously through the full corridor; merely touching it before
-  bypassing the tracks is not a crossing. Missing
+  bypassing the tracks is not a crossing. Movement assessment requires
+  explicit bounds for the whole swept actor, including rotations. Missing
   site, route, topology or footprint data is unknown, not clearance. This
   standalone calculation does not establish an entrance, prove clearance,
   enforce movement or issue grants; the physical crossing remains unimplemented
@@ -119,6 +120,9 @@ Confirmation owner:
   After a solo Walk visitor has entered the fair, hosting or joining is
   refused until Walk mode ends. This conservative guard prevents rails from
   appearing around that visitor before their position can be safely handled.
+  An already-listening host may use its solo fair only while it has no pending,
+  connected or reserved peers; incoming connections are refused while the
+  visitor or a resident group is away.
 
   Before activation, a new capability-negotiated protocol must hold and
   acknowledge every train and every relevant pedestrian movement at safe

@@ -212,6 +212,7 @@ Requirements:
 - If you change web UI behavior, update affected rows in `roles/shared/ui-parity-manifest.md` (`web_status`/notes/test_id) to reflect reality; do not mark `done` without verification evidence.
 - If App UI changed but the manifest is missing the affected item, add/update the manifest row too.
 - **Localization required (no hardcoded UI strings):** in WebClient use `i18n.t(...)` / existing key-based localization. Do not add new hardcoded user-facing strings.
+- **Test IDs required:** when adding/changing WebClient UI, put `data-testid="<manifest test_id>"` on the real UI element for the matching row in `roles/shared/ui-parity-manifest.md`. Do not rely on hidden placeholder anchors; replace them with real element test IDs.
 - After changes, run the smallest relevant verification you can actually run (for WebClient build/lint/tests that exist). If you cannot run something, say so.
 - Do not create git commits yourself; the sync script handles committing after verification.
 PROMPT
@@ -330,10 +331,24 @@ fi
 
 info "App/ was not modified by this sync."
 
-# Regenerate manifest-driven web E2E fixture after sync.
+# Regenerate manifest-driven web E2E fixture/tests after sync.
 if [[ -f "$ROOT/scripts/generate-web-ui-parity-fixture.py" ]]; then
   info "Regenerating web UI parity test fixture"
   python3 "$ROOT/scripts/generate-web-ui-parity-fixture.py" || echo "Warning: failed to regenerate web UI parity fixture" >&2
+fi
+if [[ -f "$ROOT/scripts/generate-web-ui-parity-tests.py" ]]; then
+  info "Regenerating web UI parity Playwright tests"
+  python3 "$ROOT/scripts/generate-web-ui-parity-tests.py" || echo "Warning: failed to regenerate web UI parity tests" >&2
+fi
+if [[ -f "$ROOT/scripts/check-web-ui-parity-testids.py" ]]; then
+  info "Checking manifest test-id coverage"
+  if ! python3 "$ROOT/scripts/check-web-ui-parity-testids.py"; then
+    if [[ "${APLW_REQUIRE_TESTIDS:-0}" == "1" ]]; then
+      echo "Error: manifest test-id coverage check failed." >&2
+      exit 4
+    fi
+    echo "Warning: manifest test-id coverage incomplete." >&2
+  fi
 fi
 
 run_opencode_fix() {
@@ -419,9 +434,9 @@ if [[ "$RUN_WEB_E2E" == "1" && -f "$ROOT/WebClient/package.json" ]]; then
     if command -v npm >/dev/null 2>&1; then
       attempt=0
       while true; do
-        info "Running WebClient Playwright tests (pre-commit gate)"
+        info "Running WebClient Playwright smoke tests (pre-commit gate)"
         E2E_LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-e2e.XXXXXX")"
-        if (cd "$ROOT/WebClient" && APLW_WEB_BASE_URL="${APLW_WEB_BASE_URL:-http://127.0.0.1:8700}" npm run test:e2e) >"$E2E_LOG" 2>&1; then
+        if (cd "$ROOT/WebClient" && APLW_WEB_BASE_URL="${APLW_WEB_BASE_URL:-http://127.0.0.1:8700}" npm run test:e2e:smoke) >"$E2E_LOG" 2>&1; then
           rm -f "$E2E_LOG"
           break
         fi

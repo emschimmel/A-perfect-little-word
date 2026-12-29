@@ -9,6 +9,8 @@
 "fair.entry.unavailable" = "Ein sicherer Zugang ist derzeit nicht verfügbar.";
 "settings.multi.fairWait" = "Warte mit der Verbindung, bis die Kirmesbesucher zu Hause sind.";
 "settings.multi.fairWalk" = "Beende nach dem Kirmesbesuch zuerst den Rundgang, bevor du dich verbindest.";
+"fair.net.guestTrip" = "Verbindung abgelehnt: Kirmesbesucher sind noch unterwegs.";
+"fair.net.guestWalk" = "Verbindung abgelehnt: Beende nach dem Kirmesbesuch zuerst den Rundgang.";
 "fair.entry.saveFailed" = "Speichern fehlgeschlagen. Du wurdest nicht eingelassen und die Zahlung wurde nicht bestätigt.";
 "fair.entry.exit" = "Der Zugang ist beendet. Du stehst außerhalb der Kirmes.";
 "fair.entry.exitFailed" = "Kein sicherer Ausgang gefunden. Der Gehmodus wird geschlossen.";

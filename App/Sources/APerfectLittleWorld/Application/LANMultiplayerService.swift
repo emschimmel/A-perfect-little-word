@@ -613,6 +613,8 @@ enum LANMultiplayerIssue {
     case clockUnavailable
     case fairResidentsTravelling
     case fairWalkAdmission
+    case fairIncomingResidents
+    case fairIncomingWalk
 
     var localizationKey: String {
         switch self {
@@ -624,6 +626,8 @@ enum LANMultiplayerIssue {
         case .clockUnavailable: "settings.multi.clockError"
         case .fairResidentsTravelling: "settings.multi.fairWait"
         case .fairWalkAdmission: "settings.multi.fairWalk"
+        case .fairIncomingResidents: "fair.net.guestTrip"
+        case .fairIncomingWalk: "fair.net.guestWalk"
         }
     }
 }
@@ -789,6 +793,7 @@ final class LANMultiplayerService: ObservableObject {
     @Published private(set) var isHosting = false
     @Published private(set) var isBrowsing = false
     @Published private(set) var isConnectingTo: String?
+    @Published private(set) var hasIncomingConnections = false
     @Published private(set) var connectedHost: String?
     @Published private(set) var connectedHostLayout: LANVillageLayout?
     @Published private(set) var connectedHostSessionSize = 0
@@ -843,6 +848,11 @@ final class LANMultiplayerService: ObservableObject {
 
     var openToLAN: Bool { isStartingHost || isHosting }
     var hasConnectedPeers: Bool { connectedHost != nil || !connectedClients.isEmpty }
+    var permitsSoloFairWithoutRailway: Bool {
+        !isStartingHost && !hasIncomingConnections && reservedVillages.isEmpty && isConnectingTo == nil &&
+            connectedHost == nil && !hasConnectedPeers && !hasPlayablePeers &&
+            !isClockSynchronizing && railConnection == nil && !railTrainMovementHeld
+    }
     var hasPlayablePeers: Bool {
         guard let localParticipantID,
               let local = sessionVillages.first(where: { $0.participantID == localParticipantID }),
@@ -1312,17 +1322,17 @@ final class LANMultiplayerService: ObservableObject {
         }
     }
 
-    private func prepareFairSafeSession(unavailable: LANMultiplayerIssue) -> Bool {
+    private func prepareFairSafeSession(unavailable: LANMultiplayerIssue, incoming: Bool = false) -> Bool {
         guard let onPrepareFairSafeSession, let hasFairWalkAdmission else {
             issue = unavailable
             return false
         }
         guard !hasFairWalkAdmission() else {
-            issue = .fairWalkAdmission
+            issue = incoming ? .fairIncomingWalk : .fairWalkAdmission
             return false
         }
         guard onPrepareFairSafeSession() else {
-            issue = .fairResidentsTravelling
+            issue = incoming ? .fairIncomingResidents : .fairResidentsTravelling
             return false
         }
         return true
@@ -1910,13 +1920,15 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     private func accept(_ connection: NWConnection) {
-        guard isHosting, !railTrainMovementHeld else {
+        guard isHosting, !railTrainMovementHeld,
+              prepareFairSafeSession(unavailable: .hosting, incoming: true) else {
             connection.cancel()
             return
         }
         invalidateRailCrossingRegistration()
         let peer = Peer(id: UUID(), connection: connection, role: .incomingClient)
         peers[peer.id] = peer
+        hasIncomingConnections = true
         configure(peer)
         startHandshakeTimeout(for: peer.id)
         connection.start(queue: networkQueue)
@@ -3598,6 +3610,9 @@ final class LANMultiplayerService: ObservableObject {
 
     private func removePeer(_ id: UUID, issue: LANMultiplayerIssue? = nil) {
         guard let peer = peers.removeValue(forKey: id) else { return }
+        if peer.role == .incomingClient {
+            hasIncomingConnections = peers.values.contains { $0.role == .incomingClient }
+        }
         invalidateRailCrossingRegistration()
         if let sessionParticipantID, let sessionGameGeneration {
             let departed: [String]

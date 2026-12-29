@@ -9,6 +9,8 @@
 "fair.entry.unavailable" = "El acceso seguro no está disponible ahora.";
 "settings.multi.fairWait" = "Espera a que los visitantes de la feria vuelvan a casa antes de conectarte.";
 "settings.multi.fairWalk" = "Sal del modo paseo después de visitar la feria antes de conectarte.";
+"fair.net.guestTrip" = "Conexión rechazada: los visitantes de la feria aún no han vuelto.";
+"fair.net.guestWalk" = "Conexión rechazada: sal del modo paseo después de visitar la feria.";
 "fair.entry.saveFailed" = "No se pudo guardar. No has entrado y el pago no se ha confirmado.";
 "fair.entry.exit" = "El acceso ha terminado. Estás fuera de la feria.";
 "fair.entry.exitFailed" = "No se encontró una salida segura. Se cerrará el modo paseo.";

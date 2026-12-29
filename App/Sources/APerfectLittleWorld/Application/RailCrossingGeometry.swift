@@ -20,6 +20,16 @@ struct RailCrossingGeometry {
         let exit: Point
     }
 
+    /// Axis-aligned bounds covering the whole actor throughout the movement.
+    struct Footprint: Equatable {
+        let halfWidth: Double
+        let halfDepth: Double
+
+        fileprivate var isValid: Bool {
+            [halfWidth, halfDepth].allSatisfy { $0.isFinite && $0 > 0 && $0 <= 1_000_000 }
+        }
+    }
+
     enum Movement: Equatable {
         case outside
         case entering
@@ -131,11 +141,17 @@ struct RailCrossingGeometry {
         self.routeMaxY = routeMaxY
     }
 
-    /// Classifies a swept point against the entire conservative track envelope,
-    /// including bypasses away from the candidate route. `.leaving` is never
-    /// an instruction to stop an existing occupant. Unknown is not clearance.
-    func movement(from: Point, to: Point) -> Movement {
-        guard from.isValid, to.isValid else { return .unknown }
+    /// Classifies a swept actor footprint against the entire conservative track
+    /// envelope, including bypasses away from the candidate route. The caller
+    /// must account for rotations in its bounds. `.leaving` is not an
+    /// instruction to stop an existing occupant. Unknown is not clearance.
+    func movement(from: Point, to: Point, footprint: Footprint) -> Movement {
+        guard from.isValid, to.isValid, footprint.isValid else { return .unknown }
+        let left = minX - footprint.halfWidth, right = maxX + footprint.halfWidth
+        let north = minY - footprint.halfDepth, south = maxY + footprint.halfDepth
+        func contains(_ point: Point) -> Bool {
+            (left...right).contains(point.x) && (north...south).contains(point.y)
+        }
         let startsInside = contains(from)
         let endsInside = contains(to)
         switch (startsInside, endsInside) {
@@ -143,8 +159,8 @@ struct RailCrossingGeometry {
         case (true, false): return .leaving
         case (false, true): return .entering
         case (false, false):
-            return Self.clip(from: from, to: to, minX: minX, maxX: maxX,
-                             minY: minY, maxY: maxY) == nil ? .outside : .traversing
+            return Self.clip(from: from, to: to, minX: left, maxX: right,
+                             minY: north, maxY: south) == nil ? .outside : .traversing
         }
     }
 
@@ -165,10 +181,6 @@ struct RailCrossingGeometry {
                          minX: routeMinX - xMargin, maxX: routeMaxX + xMargin,
                          minY: routeMinY - yMargin, maxY: routeMaxY + yMargin) == nil
             ? .noIntersection : .mayIntersect
-    }
-
-    private func contains(_ point: Point) -> Bool {
-        (minX...maxX).contains(point.x) && (minY...maxY).contains(point.y)
     }
 
     private static func clip(from: Point, to: Point, minX: Double, maxX: Double,

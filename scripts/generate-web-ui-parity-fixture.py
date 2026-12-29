@@ -11,7 +11,7 @@ for line in manifest:
         if len(parts) >= 8 and parts[0] and parts[0] != 'scan #':
             rows.append({
                 'id': parts[0], 'type': parts[1], 'label': parts[2], 'source': parts[3],
-                'action': parts[4], 'status': parts[5], 'test_id': parts[6], 'notes': parts[7],
+                'action': parts[4], 'status': parts[5], 'test_id': parts[6].strip('`').strip('`'), 'notes': parts[7],
             })
 # keep only manifest rows (not appendix scan rows)
 manifest_rows = [r for r in rows if not r['id'].isdigit()]

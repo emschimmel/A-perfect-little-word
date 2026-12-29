@@ -6,7 +6,7 @@
     "source": "`Application/APerfectLittleWorldApp.swift` (`ContentView`)",
     "action": "Main game window; loads selected game/snapshot",
     "status": "partial",
-    "test_id": "`app-main`",
+    "test_id": "app-main",
     "notes": "Web has own shell/page."
   },
   {
@@ -16,7 +16,7 @@
     "source": "`Application/APerfectLittleWorldApp.swift` (`VillageClock`)",
     "action": "Shows current day/time/season/weather context",
     "status": "partial",
-    "test_id": "`topbar-clock`",
+    "test_id": "topbar-clock",
     "notes": ""
   },
   {
@@ -26,7 +26,7 @@
     "source": "`ContentView`",
     "action": "Toggle pause state; paused stops simulation",
     "status": "partial",
-    "test_id": "`btn-pause`",
+    "test_id": "btn-pause",
     "notes": "Accessibility label uses localized pause/resume key."
   },
   {
@@ -36,7 +36,7 @@
     "source": "`ContentView`",
     "action": "Adjust simulation speed continuously/within allowed range",
     "status": "partial",
-    "test_id": "`slider-speed`",
+    "test_id": "slider-speed",
     "notes": ""
   },
   {
@@ -46,7 +46,7 @@
     "source": "`ContentView`",
     "action": "Set speed preset",
     "status": "partial",
-    "test_id": "`btn-speed-preset`",
+    "test_id": "btn-speed-preset",
     "notes": ""
   },
   {
@@ -56,7 +56,7 @@
     "source": "`ContentView` / `SettingsSheet`",
     "action": "Open settings sheet/dialog",
     "status": "partial",
-    "test_id": "`btn-settings`",
+    "test_id": "btn-settings",
     "notes": ""
   },
   {
@@ -66,7 +66,7 @@
     "source": "`ContentView`",
     "action": "Shows multiplayer/LAN indicator when active",
     "status": "partial",
-    "test_id": "`indicator-multiplayer`",
+    "test_id": "indicator-multiplayer",
     "notes": "Web mode may show session/lock state differently."
   },
   {
@@ -76,7 +76,7 @@
     "source": "`ContentView`",
     "action": "Retry save after save error",
     "status": "partial",
-    "test_id": "`btn-save-retry`",
+    "test_id": "btn-save-retry",
     "notes": "Visible on save failure state."
   },
   {
@@ -86,7 +86,7 @@
     "source": "`Features/WorldViews/NotificationStack.swift`",
     "action": "Shows dismissible event notifications",
     "status": "partial",
-    "test_id": "`notifications`",
+    "test_id": "notifications",
     "notes": ""
   },
   {
@@ -96,7 +96,7 @@
     "source": "`Features/WorldViews/NotificationStack.swift`",
     "action": "Dismiss single event notification",
     "status": "partial",
-    "test_id": "`notification-dismiss`",
+    "test_id": "notification-dismiss",
     "notes": ""
   },
   {
@@ -106,7 +106,7 @@
     "source": "`Features/WorldViews/NotificationStack.swift`",
     "action": "Dismiss notification stack",
     "status": "partial",
-    "test_id": "`notification-dismiss-stack`",
+    "test_id": "notification-dismiss-stack",
     "notes": ""
   },
   {
@@ -116,7 +116,7 @@
     "source": "`ContentView` (`EditableTableName`)",
     "action": "Rename village when allowed",
     "status": "partial",
-    "test_id": "`village-rename`",
+    "test_id": "village-rename",
     "notes": "Uses `controller.renameVillage`."
   },
   {
@@ -126,7 +126,7 @@
     "source": "`ContentView`",
     "action": "Dismiss bridge/notice message",
     "status": "partial",
-    "test_id": "`btn-dismiss-notice`",
+    "test_id": "btn-dismiss-notice",
     "notes": ""
   },
   {
@@ -136,7 +136,7 @@
     "source": "`ContentView`",
     "action": "Close multiplayer/issue dialog",
     "status": "partial",
-    "test_id": "`btn-close-notice`",
+    "test_id": "btn-close-notice",
     "notes": ""
   },
   {
@@ -146,7 +146,7 @@
     "source": "`ContentView` confirmation dialog",
     "action": "Cancel destructive/confirm action",
     "status": "partial",
-    "test_id": "`btn-confirm-cancel`",
+    "test_id": "btn-confirm-cancel",
     "notes": ""
   },
   {
@@ -156,7 +156,7 @@
     "source": "`ContentView` confirmation dialog",
     "action": "Confirm requested action (may be destructive)",
     "status": "partial",
-    "test_id": "`btn-confirm-action`",
+    "test_id": "btn-confirm-action",
     "notes": ""
   },
   {
@@ -166,7 +166,7 @@
     "source": "`ContentView`",
     "action": "Open new-game menu",
     "status": "partial",
-    "test_id": "`game-new-menu`",
+    "test_id": "game-new-menu",
     "notes": ""
   },
   {
@@ -176,7 +176,7 @@
     "source": "`ContentView`",
     "action": "Start new game with selected difficulty",
     "status": "partial",
-    "test_id": "`game-new-difficulty`",
+    "test_id": "game-new-difficulty",
     "notes": ""
   },
   {
@@ -186,7 +186,7 @@
     "source": "`Application/GameSelection.swift` / `ContentView`",
     "action": "Open selected game",
     "status": "partial",
-    "test_id": "`game-select`",
+    "test_id": "game-select",
     "notes": ""
   },
   {
@@ -196,7 +196,7 @@
     "source": "`GameSelection` / game management UI",
     "action": "Rename existing local game",
     "status": "partial",
-    "test_id": "`game-rename`",
+    "test_id": "game-rename",
     "notes": "D-908 requires web parity."
   },
   {
@@ -206,7 +206,7 @@
     "source": "`GameSelection` / game management UI",
     "action": "Delete existing local game with confirmation",
     "status": "partial",
-    "test_id": "`game-delete`",
+    "test_id": "game-delete",
     "notes": "Must confirm and only remove selected game."
   },
   {
@@ -216,7 +216,7 @@
     "source": "`Application/GameSelection.swift`",
     "action": "Continue active game or view finished village",
     "status": "partial",
-    "test_id": "`game-continue`",
+    "test_id": "game-continue",
     "notes": "Label depends on game-over state."
   },
   {
@@ -226,7 +226,7 @@
     "source": "`Application/GameSelection.swift`",
     "action": "Recover interrupted/crashed game save",
     "status": "partial",
-    "test_id": "`game-recover`",
+    "test_id": "game-recover",
     "notes": "Visible when recovery is available."
   },
   {
@@ -236,7 +236,7 @@
     "source": "web/server lock model (D-908)",
     "action": "Locked game cannot be opened by second device",
     "status": "partial",
-    "test_id": "`game-lock-state`",
+    "test_id": "game-lock-state",
     "notes": "Web required; show clearly in list."
   },
   {
@@ -246,7 +246,7 @@
     "source": "server/web runtime",
     "action": "Multiple different games may run independently on same LAN host",
     "status": "partial",
-    "test_id": "`game-active-independent`",
+    "test_id": "game-active-independent",
     "notes": "Server behavior; no shared control."
   },
   {
@@ -256,7 +256,7 @@
     "source": "`Features/Map/MapScene.swift`, `SceneBuilder.swift`",
     "action": "Renders current world snapshot on 3D map",
     "status": "partial",
-    "test_id": "`map-canvas`",
+    "test_id": "map-canvas",
     "notes": "Web uses browser 3D renderer."
   },
   {
@@ -266,7 +266,7 @@
     "source": "`ContentView`",
     "action": "Zoom map in/out",
     "status": "partial",
-    "test_id": "`map-zoom`",
+    "test_id": "map-zoom",
     "notes": ""
   },
   {
@@ -276,7 +276,7 @@
     "source": "`ContentView`",
     "action": "Toggle low-angle/street view mode",
     "status": "partial",
-    "test_id": "`map-street-view`",
+    "test_id": "map-street-view",
     "notes": "Label key should be localized in parity check."
   },
   {
@@ -286,7 +286,7 @@
     "source": "`ContentView`",
     "action": "Enter walk-around mode",
     "status": "partial",
-    "test_id": "`map-walk-around`",
+    "test_id": "map-walk-around",
     "notes": ""
   },
   {
@@ -296,7 +296,7 @@
     "source": "`ContentView` (`mapButton`)",
     "action": "Rotate map left",
     "status": "partial",
-    "test_id": "`map-rotate-left`",
+    "test_id": "map-rotate-left",
     "notes": ""
   },
   {
@@ -306,7 +306,7 @@
     "source": "`ContentView` (`mapButton`)",
     "action": "Rotate map right",
     "status": "partial",
-    "test_id": "`map-rotate-right`",
+    "test_id": "map-rotate-right",
     "notes": ""
   },
   {
@@ -316,7 +316,7 @@
     "source": "`ContentView` (`mapButton`)",
     "action": "Reset map orientation/view",
     "status": "partial",
-    "test_id": "`map-reset`",
+    "test_id": "map-reset",
     "notes": ""
   },
   {
@@ -326,7 +326,7 @@
     "source": "`ContentView`",
     "action": "Close map popup/meadow picker overlay",
     "status": "partial",
-    "test_id": "`map-close`",
+    "test_id": "map-close",
     "notes": "Used in multiple overlay contexts."
   },
   {
@@ -336,7 +336,7 @@
     "source": "`MapScene` / `ContentView`",
     "action": "Select map entity and open details/focus",
     "status": "partial",
-    "test_id": "`map-select-entity`",
+    "test_id": "map-select-entity",
     "notes": ""
   },
   {
@@ -346,7 +346,7 @@
     "source": "`VillageTables` / detail controls",
     "action": "Focus map/camera on selected entity",
     "status": "partial",
-    "test_id": "`map-focus-entity`",
+    "test_id": "map-focus-entity",
     "notes": ""
   },
   {
@@ -356,7 +356,7 @@
     "source": "`ContentView`",
     "action": "Stop following worker on map",
     "status": "partial",
-    "test_id": "`map-follow-worker-stop`",
+    "test_id": "map-follow-worker-stop",
     "notes": "Visible only while following worker."
   },
   {
@@ -366,7 +366,7 @@
     "source": "`ContentView`",
     "action": "Stop following queen on map",
     "status": "partial",
-    "test_id": "`map-follow-queen-stop`",
+    "test_id": "map-follow-queen-stop",
     "notes": "Visible only while following queen."
   },
   {
@@ -376,7 +376,7 @@
     "source": "`ContentView` (`telephoneResidentPicker`)",
     "action": "Pick resident for telephone interaction",
     "status": "partial",
-    "test_id": "`map-telephone-picker`",
+    "test_id": "map-telephone-picker",
     "notes": ""
   },
   {
@@ -386,7 +386,7 @@
     "source": "`ContentView` (`MeadowHorseMenuCard`)",
     "action": "Open meadow/horse interaction menu",
     "status": "partial",
-    "test_id": "`map-meadow-menu`",
+    "test_id": "map-meadow-menu",
     "notes": ""
   },
   {
@@ -396,7 +396,7 @@
     "source": "`ContentView` / `MeadowHorseMenuCard`",
     "action": "Pet horse",
     "status": "partial",
-    "test_id": "`map-meadow-pet`",
+    "test_id": "map-meadow-pet",
     "notes": ""
   },
   {
@@ -406,7 +406,7 @@
     "source": "`ContentView` / `MeadowHorseMenuCard`",
     "action": "Brush horse",
     "status": "partial",
-    "test_id": "`map-meadow-brush`",
+    "test_id": "map-meadow-brush",
     "notes": ""
   },
   {
@@ -416,7 +416,7 @@
     "source": "`ContentView` / `MeadowHorseMenuCard`",
     "action": "Ride horse",
     "status": "partial",
-    "test_id": "`map-meadow-ride`",
+    "test_id": "map-meadow-ride",
     "notes": ""
   },
   {
@@ -426,7 +426,7 @@
     "source": "`ContentView`",
     "action": "Dismount horse",
     "status": "partial",
-    "test_id": "`map-meadow-dismount`",
+    "test_id": "map-meadow-dismount",
     "notes": "Visible in riding state."
   },
   {
@@ -436,7 +436,7 @@
     "source": "`ContentView` / `MeadowHorseMenuCard` (`EditableTableName`)",
     "action": "Rename meadow horse",
     "status": "partial",
-    "test_id": "`meadow-horse-rename`",
+    "test_id": "meadow-horse-rename",
     "notes": "Uses `controller.renameMeadowHorse`."
   },
   {
@@ -446,7 +446,7 @@
     "source": "`VillageTables.swift`",
     "action": "Show map tab",
     "status": "partial",
-    "test_id": "`tab-map`",
+    "test_id": "tab-map",
     "notes": ""
   },
   {
@@ -456,7 +456,7 @@
     "source": "`VillageTables.swift`",
     "action": "Show workers/residents table",
     "status": "partial",
-    "test_id": "`tab-workers`",
+    "test_id": "tab-workers",
     "notes": ""
   },
   {
@@ -466,7 +466,7 @@
     "source": "`VillageTables.swift`",
     "action": "Show houses table",
     "status": "partial",
-    "test_id": "`tab-houses`",
+    "test_id": "tab-houses",
     "notes": ""
   },
   {
@@ -476,7 +476,7 @@
     "source": "`VillageTables.swift`",
     "action": "Show buildings table",
     "status": "partial",
-    "test_id": "`tab-buildings`",
+    "test_id": "tab-buildings",
     "notes": ""
   },
   {
@@ -486,7 +486,7 @@
     "source": "`VillageTables.swift`",
     "action": "Show farms table",
     "status": "partial",
-    "test_id": "`tab-farms`",
+    "test_id": "tab-farms",
     "notes": ""
   },
   {
@@ -496,7 +496,7 @@
     "source": "`VillageTables.swift`",
     "action": "Show chicken coops/animals",
     "status": "partial",
-    "test_id": "`tab-coops`",
+    "test_id": "tab-coops",
     "notes": ""
   },
   {
@@ -506,7 +506,7 @@
     "source": "`VillageTables.swift`",
     "action": "Show castle/main building info",
     "status": "partial",
-    "test_id": "`tab-castle`",
+    "test_id": "tab-castle",
     "notes": ""
   },
   {
@@ -516,7 +516,7 @@
     "source": "`VillageTables.swift` / `FairTab.swift`",
     "action": "Show fair info/actions",
     "status": "partial",
-    "test_id": "`tab-fair`",
+    "test_id": "tab-fair",
     "notes": ""
   },
   {
@@ -526,7 +526,7 @@
     "source": "`VillageTables.swift`",
     "action": "Show event history",
     "status": "partial",
-    "test_id": "`tab-events`",
+    "test_id": "tab-events",
     "notes": ""
   },
   {
@@ -536,7 +536,7 @@
     "source": "`VillageTables.swift`",
     "action": "Hide/show deceased residents",
     "status": "partial",
-    "test_id": "`workers-hide-deceased`",
+    "test_id": "workers-hide-deceased",
     "notes": ""
   },
   {
@@ -546,7 +546,7 @@
     "source": "`VillageTables.swift`",
     "action": "Sort by workplace/type",
     "status": "partial",
-    "test_id": "`workers-sort-workplace`",
+    "test_id": "workers-sort-workplace",
     "notes": ""
   },
   {
@@ -556,7 +556,7 @@
     "source": "`VillageTables.swift`",
     "action": "Sort by home",
     "status": "partial",
-    "test_id": "`workers-sort-home`",
+    "test_id": "workers-sort-home",
     "notes": ""
   },
   {
@@ -566,7 +566,7 @@
     "source": "`VillageTables.swift` (`EditableTableName`)",
     "action": "Rename worker when allowed",
     "status": "partial",
-    "test_id": "`workers-rename`",
+    "test_id": "workers-rename",
     "notes": "Disabled for dead/not allowed."
   },
   {
@@ -576,7 +576,7 @@
     "source": "`VillageTables.swift`",
     "action": "Expand/collapse long skills list",
     "status": "partial",
-    "test_id": "`workers-skills-expand`",
+    "test_id": "workers-skills-expand",
     "notes": ""
   },
   {
@@ -586,7 +586,7 @@
     "source": "`VillageTables.swift` / `EntityDetails.swift`",
     "action": "Open worker detail panel",
     "status": "partial",
-    "test_id": "`workers-open-detail`",
+    "test_id": "workers-open-detail",
     "notes": ""
   },
   {
@@ -596,7 +596,7 @@
     "source": "`VillageTables.swift` (`RiskSlider`)",
     "action": "Adjust general village risk when allowed",
     "status": "partial",
-    "test_id": "`risk-general`",
+    "test_id": "risk-general",
     "notes": ""
   },
   {
@@ -606,7 +606,7 @@
     "source": "`EntityDetails.swift`",
     "action": "Follow worker on map",
     "status": "partial",
-    "test_id": "`worker-follow`",
+    "test_id": "worker-follow",
     "notes": "Disabled when dead/no position."
   },
   {
@@ -616,7 +616,7 @@
     "source": "`EntityDetails.swift`",
     "action": "Select floor/context in detail view",
     "status": "partial",
-    "test_id": "`worker-detail-floor`",
+    "test_id": "worker-detail-floor",
     "notes": ""
   },
   {
@@ -626,7 +626,7 @@
     "source": "`VillageTables.swift`",
     "action": "Rename house when allowed",
     "status": "partial",
-    "test_id": "`house-rename`",
+    "test_id": "house-rename",
     "notes": ""
   },
   {
@@ -636,7 +636,7 @@
     "source": "`VillageTables.swift`",
     "action": "Adjust house risk when allowed",
     "status": "partial",
-    "test_id": "`house-risk`",
+    "test_id": "house-risk",
     "notes": ""
   },
   {
@@ -646,7 +646,7 @@
     "source": "`VillageTables.swift` (`AddCatButton`)",
     "action": "Add cat to house when allowed",
     "status": "partial",
-    "test_id": "`house-add-cat`",
+    "test_id": "house-add-cat",
     "notes": ""
   },
   {
@@ -656,7 +656,7 @@
     "source": "`VillageTables.swift`",
     "action": "Rename building/farm when allowed",
     "status": "partial",
-    "test_id": "`building-rename`",
+    "test_id": "building-rename",
     "notes": ""
   },
   {
@@ -666,7 +666,7 @@
     "source": "`VillageTables.swift` (`FarmTypePicker`), `EntityDetails.swift`",
     "action": "Change/select farm type where allowed",
     "status": "partial",
-    "test_id": "`farm-type`",
+    "test_id": "farm-type",
     "notes": ""
   },
   {
@@ -676,7 +676,7 @@
     "source": "`EntityDetails.swift`",
     "action": "Switch farm/barn view",
     "status": "partial",
-    "test_id": "`farm-view`",
+    "test_id": "farm-view",
     "notes": ""
   },
   {
@@ -686,7 +686,7 @@
     "source": "`EntityDetails.swift`",
     "action": "Change house layout/appearance",
     "status": "partial",
-    "test_id": "`building-layout`",
+    "test_id": "building-layout",
     "notes": ""
   },
   {
@@ -696,7 +696,7 @@
     "source": "`EntityDetails.swift`",
     "action": "Change house style",
     "status": "partial",
-    "test_id": "`building-style`",
+    "test_id": "building-style",
     "notes": ""
   },
   {
@@ -706,7 +706,7 @@
     "source": "`EntityDetails.swift`",
     "action": "Change wall color",
     "status": "partial",
-    "test_id": "`building-wall-color`",
+    "test_id": "building-wall-color",
     "notes": ""
   },
   {
@@ -716,7 +716,7 @@
     "source": "`EntityDetails.swift`",
     "action": "Change roof color",
     "status": "partial",
-    "test_id": "`building-roof-color`",
+    "test_id": "building-roof-color",
     "notes": ""
   },
   {
@@ -726,7 +726,7 @@
     "source": "`VillageTables.swift`",
     "action": "Create new chicken coop when available",
     "status": "partial",
-    "test_id": "`coop-new`",
+    "test_id": "coop-new",
     "notes": ""
   },
   {
@@ -736,7 +736,7 @@
     "source": "`VillageTables.swift`",
     "action": "Rename coop",
     "status": "partial",
-    "test_id": "`coop-rename`",
+    "test_id": "coop-rename",
     "notes": ""
   },
   {
@@ -746,7 +746,7 @@
     "source": "`VillageTables.swift`",
     "action": "Add rooster",
     "status": "partial",
-    "test_id": "`coop-add-rooster`",
+    "test_id": "coop-add-rooster",
     "notes": ""
   },
   {
@@ -756,7 +756,7 @@
     "source": "`VillageTables.swift`",
     "action": "Add hen",
     "status": "partial",
-    "test_id": "`coop-add-hen`",
+    "test_id": "coop-add-hen",
     "notes": ""
   },
   {
@@ -766,7 +766,7 @@
     "source": "`VillageTables.swift`",
     "action": "Assign/add mother relation",
     "status": "partial",
-    "test_id": "`coop-add-mother`",
+    "test_id": "coop-add-mother",
     "notes": ""
   },
   {
@@ -776,7 +776,7 @@
     "source": "`VillageTables.swift`",
     "action": "Add chick (choose mother)",
     "status": "partial",
-    "test_id": "`coop-add-chick`",
+    "test_id": "coop-add-chick",
     "notes": ""
   },
   {
@@ -786,7 +786,7 @@
     "source": "`VillageTables.swift`",
     "action": "Delete coop when allowed",
     "status": "partial",
-    "test_id": "`coop-delete`",
+    "test_id": "coop-delete",
     "notes": "Destructive."
   },
   {
@@ -796,7 +796,7 @@
     "source": "`VillageTables.swift`",
     "action": "Rename animal when allowed",
     "status": "partial",
-    "test_id": "`animal-rename`",
+    "test_id": "animal-rename",
     "notes": ""
   },
   {
@@ -806,7 +806,7 @@
     "source": "`VillageTables.swift`",
     "action": "Rename castle/main building",
     "status": "partial",
-    "test_id": "`castle-rename`",
+    "test_id": "castle-rename",
     "notes": ""
   },
   {
@@ -816,7 +816,7 @@
     "source": "`VillageTables.swift`",
     "action": "Focus/open queen details",
     "status": "partial",
-    "test_id": "`castle-go-queen`",
+    "test_id": "castle-go-queen",
     "notes": ""
   },
   {
@@ -826,7 +826,7 @@
     "source": "`VillageTables.swift`",
     "action": "Focus/open jester details",
     "status": "partial",
-    "test_id": "`castle-go-jester`",
+    "test_id": "castle-go-jester",
     "notes": ""
   },
   {
@@ -836,7 +836,7 @@
     "source": "`VillageTables.swift`",
     "action": "Rename queen when allowed",
     "status": "partial",
-    "test_id": "`queen-rename`",
+    "test_id": "queen-rename",
     "notes": ""
   },
   {
@@ -846,7 +846,7 @@
     "source": "`VillageTables.swift`",
     "action": "Rename castle/main building when allowed",
     "status": "partial",
-    "test_id": "`castle-rename-main`",
+    "test_id": "castle-rename-main",
     "notes": ""
   },
   {
@@ -856,7 +856,7 @@
     "source": "`VillageTables.swift` (`CatEditor` / `EditableTableName`)",
     "action": "Rename cat when allowed",
     "status": "partial",
-    "test_id": "`cat-rename`",
+    "test_id": "cat-rename",
     "notes": ""
   },
   {
@@ -866,7 +866,7 @@
     "source": "`VillageTables.swift` (`CoopAnimalEditor`)",
     "action": "Rename chicken/rooster/hen/chick when allowed",
     "status": "partial",
-    "test_id": "`coop-animal-rename`",
+    "test_id": "coop-animal-rename",
     "notes": ""
   },
   {
@@ -876,7 +876,7 @@
     "source": "`FairTab.swift` (`EditableTableName`)",
     "action": "Rename fair attraction when allowed",
     "status": "partial",
-    "test_id": "`fair-attraction-rename`",
+    "test_id": "fair-attraction-rename",
     "notes": ""
   },
   {
@@ -886,7 +886,7 @@
     "source": "`FairTab.swift`",
     "action": "Edit/search name input for fair",
     "status": "partial",
-    "test_id": "`fair-search-name`",
+    "test_id": "fair-search-name",
     "notes": ""
   },
   {
@@ -896,7 +896,7 @@
     "source": "`FairTab.swift`",
     "action": "Cancel fair edit/action",
     "status": "partial",
-    "test_id": "`fair-cancel`",
+    "test_id": "fair-cancel",
     "notes": ""
   },
   {
@@ -906,7 +906,7 @@
     "source": "`VillageTables.swift`",
     "action": "Filter events by severity",
     "status": "partial",
-    "test_id": "`events-filter-severity`",
+    "test_id": "events-filter-severity",
     "notes": ""
   },
   {
@@ -916,7 +916,7 @@
     "source": "`VillageTables.swift`",
     "action": "Filter events by type",
     "status": "partial",
-    "test_id": "`events-filter-type`",
+    "test_id": "events-filter-type",
     "notes": ""
   },
   {
@@ -926,7 +926,7 @@
     "source": "`VillageTables.swift`",
     "action": "Load more event rows",
     "status": "partial",
-    "test_id": "`events-load-more`",
+    "test_id": "events-load-more",
     "notes": ""
   },
   {
@@ -936,7 +936,7 @@
     "source": "`VillageTables.swift`",
     "action": "Navigate from event to related building/house",
     "status": "partial",
-    "test_id": "`events-goto-building`",
+    "test_id": "events-goto-building",
     "notes": ""
   },
   {
@@ -946,7 +946,7 @@
     "source": "`VillageTables.swift`",
     "action": "Event day column",
     "status": "partial",
-    "test_id": "`events-col-day`",
+    "test_id": "events-col-day",
     "notes": ""
   },
   {
@@ -956,7 +956,7 @@
     "source": "`VillageTables.swift`",
     "action": "Event time column",
     "status": "partial",
-    "test_id": "`events-col-time`",
+    "test_id": "events-col-time",
     "notes": ""
   },
   {
@@ -966,7 +966,7 @@
     "source": "`VillageTables.swift`",
     "action": "Event severity column",
     "status": "partial",
-    "test_id": "`events-col-severity`",
+    "test_id": "events-col-severity",
     "notes": ""
   },
   {
@@ -976,7 +976,7 @@
     "source": "`VillageTables.swift`",
     "action": "Event details column",
     "status": "partial",
-    "test_id": "`events-col-details`",
+    "test_id": "events-col-details",
     "notes": ""
   },
   {
@@ -986,7 +986,7 @@
     "source": "`SettingsSheet`",
     "action": "Settings title shown",
     "status": "partial",
-    "test_id": "`settings-title`",
+    "test_id": "settings-title",
     "notes": ""
   },
   {
@@ -996,7 +996,7 @@
     "source": "`SettingsSheet` (`PopupCloseButton`)",
     "action": "Close settings",
     "status": "partial",
-    "test_id": "`settings-close`",
+    "test_id": "settings-close",
     "notes": ""
   },
   {
@@ -1006,7 +1006,7 @@
     "source": "`SettingsSheet`",
     "action": "Change visual style",
     "status": "partial",
-    "test_id": "`settings-style`",
+    "test_id": "settings-style",
     "notes": ""
   },
   {
@@ -1016,7 +1016,7 @@
     "source": "`SettingsSheet`",
     "action": "Change UI language",
     "status": "partial",
-    "test_id": "`settings-language`",
+    "test_id": "settings-language",
     "notes": "Web local per browser/device."
   },
   {
@@ -1026,7 +1026,7 @@
     "source": "`SettingsSheet`",
     "action": "Enable/disable sounds",
     "status": "partial",
-    "test_id": "`settings-sound`",
+    "test_id": "settings-sound",
     "notes": "Web local per browser/device."
   },
   {
@@ -1036,7 +1036,7 @@
     "source": "`SettingsSheet`",
     "action": "Enable/disable animal hunting setting",
     "status": "partial",
-    "test_id": "`settings-hunt-animals`",
+    "test_id": "settings-hunt-animals",
     "notes": ""
   },
   {
@@ -1046,7 +1046,7 @@
     "source": "`SettingsSheet`",
     "action": "Enable/disable immigration",
     "status": "partial",
-    "test_id": "`settings-immigration`",
+    "test_id": "settings-immigration",
     "notes": ""
   },
   {
@@ -1056,7 +1056,7 @@
     "source": "`SettingsSheet` / `QueenStrictnessSlider`",
     "action": "Adjust queen strictness",
     "status": "partial",
-    "test_id": "`settings-strictness`",
+    "test_id": "settings-strictness",
     "notes": ""
   },
   {
@@ -1066,7 +1066,7 @@
     "source": "`SettingsSheet`",
     "action": "Adjust general risk",
     "status": "partial",
-    "test_id": "`settings-risk-general`",
+    "test_id": "settings-risk-general",
     "notes": ""
   },
   {
@@ -1076,7 +1076,7 @@
     "source": "`SettingsSheet`",
     "action": "Adjust per-household risk",
     "status": "partial",
-    "test_id": "`settings-risk-household`",
+    "test_id": "settings-risk-household",
     "notes": ""
   },
   {
@@ -1086,7 +1086,7 @@
     "source": "`SettingsSheet`",
     "action": "Open/close multiplayer/LAN setting",
     "status": "partial",
-    "test_id": "`settings-multiplayer-open`",
+    "test_id": "settings-multiplayer-open",
     "notes": "Only where applicable by mode."
   },
   {
@@ -1096,7 +1096,7 @@
     "source": "`SettingsSheet`",
     "action": "Show multiplayer host/client status",
     "status": "partial",
-    "test_id": "`settings-multiplayer-status`",
+    "test_id": "settings-multiplayer-status",
     "notes": ""
   },
   {
@@ -1106,7 +1106,7 @@
     "source": "`SettingsSheet`",
     "action": "Disconnect/stop multiplayer",
     "status": "partial",
-    "test_id": "`settings-multiplayer-disconnect`",
+    "test_id": "settings-multiplayer-disconnect",
     "notes": ""
   },
   {
@@ -1116,7 +1116,7 @@
     "source": "`SettingsSheet`",
     "action": "Retry multiplayer connection",
     "status": "partial",
-    "test_id": "`settings-multiplayer-retry`",
+    "test_id": "settings-multiplayer-retry",
     "notes": ""
   },
   {
@@ -1126,7 +1126,7 @@
     "source": "`SettingsSheet`",
     "action": "Close multiplayer dialog",
     "status": "partial",
-    "test_id": "`settings-multiplayer-close`",
+    "test_id": "settings-multiplayer-close",
     "notes": ""
   },
   {
@@ -1136,7 +1136,7 @@
     "source": "`SettingsSheet`",
     "action": "Cancel multiplayer action",
     "status": "partial",
-    "test_id": "`settings-multiplayer-cancel`",
+    "test_id": "settings-multiplayer-cancel",
     "notes": ""
   },
   {
@@ -1146,7 +1146,7 @@
     "source": "`Application/LocalDialogueSettingsView.swift`",
     "action": "Enable/disable local AI dialogue",
     "status": "partial",
-    "test_id": "`settings-local-dialogue-enabled`",
+    "test_id": "settings-local-dialogue-enabled",
     "notes": ""
   },
   {
@@ -1156,7 +1156,7 @@
     "source": "`Application/LocalDialogueSettingsView.swift`",
     "action": "Choose local AI model file",
     "status": "partial",
-    "test_id": "`settings-local-dialogue-model`",
+    "test_id": "settings-local-dialogue-model",
     "notes": ""
   },
   {
@@ -1166,7 +1166,7 @@
     "source": "`Application/LocalDialogueSettingsView.swift`",
     "action": "Choose local AI program",
     "status": "partial",
-    "test_id": "`settings-local-dialogue-program`",
+    "test_id": "settings-local-dialogue-program",
     "notes": ""
   },
   {
@@ -1176,7 +1176,7 @@
     "source": "`Application/LocalDialogueSettingsView.swift`",
     "action": "Turn off local AI dialogue",
     "status": "partial",
-    "test_id": "`settings-local-dialogue-disable`",
+    "test_id": "settings-local-dialogue-disable",
     "notes": ""
   },
   {
@@ -1186,7 +1186,7 @@
     "source": "`SettingsSheet`",
     "action": "Subscribe/unsubscribe per event type",
     "status": "partial",
-    "test_id": "`settings-event-subscription`",
+    "test_id": "settings-event-subscription",
     "notes": "One row per event type."
   },
   {
@@ -1196,7 +1196,7 @@
     "source": "`SettingsSheet`",
     "action": "Override severity per event type",
     "status": "partial",
-    "test_id": "`settings-event-severity`",
+    "test_id": "settings-event-severity",
     "notes": ""
   },
   {
@@ -1206,7 +1206,7 @@
     "source": "`EntityDetails.swift` (`PopupCloseButton`)",
     "action": "Close detail panel",
     "status": "partial",
-    "test_id": "`detail-close`",
+    "test_id": "detail-close",
     "notes": ""
   },
   {
@@ -1216,7 +1216,7 @@
     "source": "`Features/WorldViews/EntityDetails.swift`",
     "action": "Shows selected resident/house/building/farm/coop/castle details",
     "status": "partial",
-    "test_id": "`detail-entity`",
+    "test_id": "detail-entity",
     "notes": ""
   },
   {
@@ -1226,7 +1226,7 @@
     "source": "`Features/WorldViews/PersonMoodPresentation.swift`",
     "action": "Shows mood/status indicators",
     "status": "partial",
-    "test_id": "`detail-mood`",
+    "test_id": "detail-mood",
     "notes": ""
   },
   {
@@ -1236,7 +1236,7 @@
     "source": "`Features/WorldViews/RiskSlider.swift`",
     "action": "Adjust risk where permitted",
     "status": "partial",
-    "test_id": "`detail-risk-slider`",
+    "test_id": "detail-risk-slider",
     "notes": ""
   },
   {
@@ -1246,7 +1246,7 @@
     "source": "`Features/WorldViews/FarmPresentation.swift`",
     "action": "Farm-specific details/visuals",
     "status": "partial",
-    "test_id": "`detail-farm`",
+    "test_id": "detail-farm",
     "notes": ""
   },
   {
@@ -1256,7 +1256,7 @@
     "source": "`Features/WorldViews/FairTab.swift`",
     "action": "Fair-specific details/actions",
     "status": "partial",
-    "test_id": "`detail-fair`",
+    "test_id": "detail-fair",
     "notes": ""
   },
   {
@@ -1266,7 +1266,7 @@
     "source": "`WalkMode.swift` / `ContentView`",
     "action": "Enter walk-around mode",
     "status": "partial",
-    "test_id": "`walk-enter`",
+    "test_id": "walk-enter",
     "notes": ""
   },
   {
@@ -1276,7 +1276,7 @@
     "source": "`WalkMode.swift`",
     "action": "Return to map",
     "status": "partial",
-    "test_id": "`walk-back-to-map`",
+    "test_id": "walk-back-to-map",
     "notes": ""
   },
   {
@@ -1286,7 +1286,7 @@
     "source": "`WalkMode.swift`",
     "action": "Leave interior to outside",
     "status": "partial",
-    "test_id": "`walk-go-outside`",
+    "test_id": "walk-go-outside",
     "notes": ""
   },
   {
@@ -1296,7 +1296,7 @@
     "source": "`WalkMode.swift`",
     "action": "Toggle walk camera perspective",
     "status": "partial",
-    "test_id": "`walk-toggle-perspective`",
+    "test_id": "walk-toggle-perspective",
     "notes": ""
   },
   {
@@ -1306,7 +1306,7 @@
     "source": "`WalkMode.swift`",
     "action": "Jump action",
     "status": "partial",
-    "test_id": "`walk-jump`",
+    "test_id": "walk-jump",
     "notes": ""
   },
   {
@@ -1316,7 +1316,7 @@
     "source": "`WalkMode.swift`",
     "action": "Wave action",
     "status": "partial",
-    "test_id": "`walk-wave`",
+    "test_id": "walk-wave",
     "notes": ""
   },
   {
@@ -1326,7 +1326,7 @@
     "source": "`WalkMode.swift`",
     "action": "Adjust walk camera zoom",
     "status": "partial",
-    "test_id": "`walk-zoom`",
+    "test_id": "walk-zoom",
     "notes": ""
   },
   {
@@ -1336,7 +1336,7 @@
     "source": "`WalkBusRoute.swift`",
     "action": "Choose bus ride option",
     "status": "partial",
-    "test_id": "`walk-bus-choose`",
+    "test_id": "walk-bus-choose",
     "notes": ""
   },
   {
@@ -1346,7 +1346,7 @@
     "source": "`WalkBusRoute.swift`",
     "action": "Close bus UI",
     "status": "partial",
-    "test_id": "`walk-bus-close`",
+    "test_id": "walk-bus-close",
     "notes": ""
   },
   {
@@ -1356,7 +1356,7 @@
     "source": "`WalkTrainRoute.swift`",
     "action": "Close train UI",
     "status": "partial",
-    "test_id": "`walk-train-close`",
+    "test_id": "walk-train-close",
     "notes": ""
   },
   {
@@ -1366,7 +1366,7 @@
     "source": "`WalkNewspaperView.swift`",
     "action": "Open newspaper",
     "status": "partial",
-    "test_id": "`walk-newspaper-open`",
+    "test_id": "walk-newspaper-open",
     "notes": ""
   },
   {
@@ -1376,7 +1376,7 @@
     "source": "`WalkNewspaperView.swift`",
     "action": "Close newspaper",
     "status": "partial",
-    "test_id": "`walk-newspaper-close`",
+    "test_id": "walk-newspaper-close",
     "notes": ""
   },
   {
@@ -1386,7 +1386,7 @@
     "source": "`Features/ScavengerHunt/WalkScavengerHuntViews.swift`",
     "action": "Open scavenger hunt UI",
     "status": "partial",
-    "test_id": "`walk-scavenger-open`",
+    "test_id": "walk-scavenger-open",
     "notes": ""
   },
   {
@@ -1396,7 +1396,7 @@
     "source": "`Features/ScavengerHunt/WalkScavengerHuntViews.swift`",
     "action": "Close scavenger hunt UI",
     "status": "partial",
-    "test_id": "`walk-scavenger-close`",
+    "test_id": "walk-scavenger-close",
     "notes": ""
   },
   {
@@ -1406,7 +1406,7 @@
     "source": "`WalkCommerceViews.swift`",
     "action": "Close commerce dialog",
     "status": "partial",
-    "test_id": "`walk-commerce-close`",
+    "test_id": "walk-commerce-close",
     "notes": ""
   },
   {
@@ -1416,7 +1416,7 @@
     "source": "`WalkCommerceViews.swift` (`WalkQuantityPicker`)",
     "action": "Set quantity; quick max",
     "status": "partial",
-    "test_id": "`walk-commerce-quantity`",
+    "test_id": "walk-commerce-quantity",
     "notes": ""
   },
   {
@@ -1426,7 +1426,7 @@
     "source": "`WalkCommerceViews.swift`",
     "action": "Buy selected item",
     "status": "partial",
-    "test_id": "`walk-commerce-buy`",
+    "test_id": "walk-commerce-buy",
     "notes": ""
   },
   {
@@ -1436,7 +1436,7 @@
     "source": "`WalkCommerceViews.swift`",
     "action": "Create empty backpack",
     "status": "partial",
-    "test_id": "`walk-backpack-create`",
+    "test_id": "walk-backpack-create",
     "notes": ""
   },
   {
@@ -1446,7 +1446,7 @@
     "source": "`WalkHouseStorageView.swift`",
     "action": "Close storage dialog",
     "status": "partial",
-    "test_id": "`walk-storage-close`",
+    "test_id": "walk-storage-close",
     "notes": ""
   },
   {
@@ -1456,7 +1456,7 @@
     "source": "`WalkHouseStorageView.swift` (`WalkQuantityPicker`)",
     "action": "Set transfer quantity",
     "status": "partial",
-    "test_id": "`walk-storage-quantity`",
+    "test_id": "walk-storage-quantity",
     "notes": ""
   },
   {
@@ -1466,7 +1466,7 @@
     "source": "`WalkHouseStorageView.swift`",
     "action": "Take item/food from storage",
     "status": "partial",
-    "test_id": "`walk-storage-take`",
+    "test_id": "walk-storage-take",
     "notes": ""
   },
   {
@@ -1476,7 +1476,7 @@
     "source": "`WalkHouseStorageView.swift`",
     "action": "Deposit item/food into storage",
     "status": "partial",
-    "test_id": "`walk-storage-deposit`",
+    "test_id": "walk-storage-deposit",
     "notes": ""
   },
   {
@@ -1486,7 +1486,7 @@
     "source": "`WalkHotelInterior.swift`",
     "action": "Book hotel room",
     "status": "partial",
-    "test_id": "`walk-hotel-book`",
+    "test_id": "walk-hotel-book",
     "notes": ""
   },
   {
@@ -1496,7 +1496,7 @@
     "source": "`WalkHotelInterior.swift`",
     "action": "Choose hotel floor",
     "status": "partial",
-    "test_id": "`walk-hotel-floor`",
+    "test_id": "walk-hotel-floor",
     "notes": ""
   },
   {
@@ -1506,7 +1506,7 @@
     "source": "`WalkCastleInterior.swift`",
     "action": "Leave carriage in castle context",
     "status": "partial",
-    "test_id": "`walk-castle-leave-carriage`",
+    "test_id": "walk-castle-leave-carriage",
     "notes": ""
   },
   {
@@ -1516,7 +1516,7 @@
     "source": "`CastleInterior.swift`",
     "action": "Navigate castle room/stair/door target",
     "status": "partial",
-    "test_id": "`castle-room-navigate`",
+    "test_id": "castle-room-navigate",
     "notes": ""
   },
   {
@@ -1526,7 +1526,7 @@
     "source": "`CastleInterior.swift`",
     "action": "Go to jester location",
     "status": "partial",
-    "test_id": "`castle-jester-go`",
+    "test_id": "castle-jester-go",
     "notes": ""
   },
   {
@@ -1536,7 +1536,7 @@
     "source": "`CastleInterior.swift`",
     "action": "Go to groom location",
     "status": "partial",
-    "test_id": "`castle-groom-go`",
+    "test_id": "castle-groom-go",
     "notes": ""
   },
   {
@@ -1546,7 +1546,7 @@
     "source": "`CastleInterior.swift`",
     "action": "Open queen destination/activity",
     "status": "partial",
-    "test_id": "`castle-queen-activity`",
+    "test_id": "castle-queen-activity",
     "notes": ""
   },
   {
@@ -1556,7 +1556,7 @@
     "source": "`WalkBuildingInterior.swift`",
     "action": "Select crafting item",
     "status": "partial",
-    "test_id": "`walk-crafting-item`",
+    "test_id": "walk-crafting-item",
     "notes": ""
   },
   {
@@ -1566,7 +1566,7 @@
     "source": "`WalkBuildingInterior.swift`",
     "action": "Stop crafting and accept material loss warning",
     "status": "partial",
-    "test_id": "`walk-crafting-stop`",
+    "test_id": "walk-crafting-stop",
     "notes": ""
   },
   {
@@ -1576,7 +1576,7 @@
     "source": "`WalkBuildingInterior.swift`",
     "action": "Close workbench",
     "status": "partial",
-    "test_id": "`walk-crafting-close`",
+    "test_id": "walk-crafting-close",
     "notes": ""
   },
   {
@@ -1586,7 +1586,7 @@
     "source": "`WalkBuildingInterior.swift`",
     "action": "Start/continue crafting action",
     "status": "partial",
-    "test_id": "`walk-workbench-action`",
+    "test_id": "walk-workbench-action",
     "notes": ""
   },
   {
@@ -1596,7 +1596,7 @@
     "source": "`BuildingInterior.swift`, `WorkplaceInterior.swift`",
     "action": "Switch floor in interior",
     "status": "partial",
-    "test_id": "`walk-interior-floor`",
+    "test_id": "walk-interior-floor",
     "notes": ""
   },
   {
@@ -1606,7 +1606,7 @@
     "source": "`BuildingInterior.swift`",
     "action": "Go to previous floor",
     "status": "partial",
-    "test_id": "`walk-floor-prev`",
+    "test_id": "walk-floor-prev",
     "notes": ""
   },
   {
@@ -1616,7 +1616,7 @@
     "source": "`BuildingInterior.swift`",
     "action": "Go to next floor",
     "status": "partial",
-    "test_id": "`walk-floor-next`",
+    "test_id": "walk-floor-next",
     "notes": ""
   },
   {
@@ -1626,7 +1626,7 @@
     "source": "`WorkplaceInterior.swift`",
     "action": "Switch interior/barn view",
     "status": "partial",
-    "test_id": "`walk-interior-view`",
+    "test_id": "walk-interior-view",
     "notes": ""
   },
   {
@@ -1636,7 +1636,7 @@
     "source": "`Features/Map/MeadowInteriorScene.swift`",
     "action": "Switch meadow interior/barn view",
     "status": "partial",
-    "test_id": "`walk-meadow-view`",
+    "test_id": "walk-meadow-view",
     "notes": ""
   },
   {
@@ -1646,7 +1646,7 @@
     "source": "`BuildingInterior.swift`",
     "action": "Reset interior camera/view",
     "status": "partial",
-    "test_id": "`walk-interior-reset`",
+    "test_id": "walk-interior-reset",
     "notes": ""
   },
   {
@@ -1656,7 +1656,7 @@
     "source": "`WalkAroundConversation.swift`",
     "action": "Close conversation",
     "status": "partial",
-    "test_id": "`walk-conversation-close`",
+    "test_id": "walk-conversation-close",
     "notes": ""
   },
   {
@@ -1666,7 +1666,7 @@
     "source": "`WalkAroundConversation.swift`",
     "action": "End conversation politely",
     "status": "partial",
-    "test_id": "`walk-conversation-bye`",
+    "test_id": "walk-conversation-bye",
     "notes": ""
   },
   {
@@ -1676,7 +1676,7 @@
     "source": "`WalkAroundConversation.swift`",
     "action": "Choose gift quantity",
     "status": "partial",
-    "test_id": "`walk-gift-quantity`",
+    "test_id": "walk-gift-quantity",
     "notes": ""
   },
   {
@@ -1686,7 +1686,7 @@
     "source": "`WalkAroundConversation.swift`",
     "action": "Give gift",
     "status": "partial",
-    "test_id": "`walk-gift-give`",
+    "test_id": "walk-gift-give",
     "notes": ""
   },
   {
@@ -1696,7 +1696,7 @@
     "source": "`WalkVisitorSettings.swift`",
     "action": "Set visitor sex/profile",
     "status": "partial",
-    "test_id": "`walk-visitor-sex`",
+    "test_id": "walk-visitor-sex",
     "notes": ""
   },
   {
@@ -1706,7 +1706,7 @@
     "source": "`WalkVisitorSettings.swift`",
     "action": "Set visitor skin",
     "status": "partial",
-    "test_id": "`walk-visitor-skin`",
+    "test_id": "walk-visitor-skin",
     "notes": ""
   },
   {
@@ -1716,7 +1716,7 @@
     "source": "`WalkVisitorSettings.swift`",
     "action": "Set visitor hair color",
     "status": "partial",
-    "test_id": "`walk-visitor-hair`",
+    "test_id": "walk-visitor-hair",
     "notes": ""
   },
   {
@@ -1726,7 +1726,7 @@
     "source": "`WalkVisitorSettings.swift`",
     "action": "Set visitor clothes color",
     "status": "partial",
-    "test_id": "`walk-visitor-clothes`",
+    "test_id": "walk-visitor-clothes",
     "notes": ""
   },
   {
@@ -1736,7 +1736,7 @@
     "source": "`WalkVisitorSettings.swift`",
     "action": "Set walk perspective preference",
     "status": "partial",
-    "test_id": "`walk-visitor-view`",
+    "test_id": "walk-visitor-view",
     "notes": ""
   },
   {
@@ -1746,7 +1746,7 @@
     "source": "`ContentView` / map scene",
     "action": "Map unavailable/loading state",
     "status": "partial",
-    "test_id": "`map-state-loading`",
+    "test_id": "map-state-loading",
     "notes": ""
   },
   {
@@ -1756,7 +1756,7 @@
     "source": "`MapScene` / selection state",
     "action": "Selected entity is visibly highlighted and detail panel opened",
     "status": "partial",
-    "test_id": "`map-selected-entity`",
+    "test_id": "map-selected-entity",
     "notes": "Renderer differs; behavior same."
   },
   {
@@ -1766,7 +1766,7 @@
     "source": "`ContentView`",
     "action": "Follow mode active indicator + stop action",
     "status": "partial",
-    "test_id": "`map-following-worker`",
+    "test_id": "map-following-worker",
     "notes": ""
   },
   {
@@ -1776,7 +1776,7 @@
     "source": "`ContentView`",
     "action": "Follow mode active indicator + stop action",
     "status": "partial",
-    "test_id": "`map-following-queen`",
+    "test_id": "map-following-queen",
     "notes": ""
   },
   {
@@ -1786,7 +1786,7 @@
     "source": "`ContentView` / details",
     "action": "Selecting building opens details/overlay",
     "status": "partial",
-    "test_id": "`map-overlay-building`",
+    "test_id": "map-overlay-building",
     "notes": ""
   },
   {
@@ -1796,7 +1796,7 @@
     "source": "`ContentView`",
     "action": "Meadow/horse overlay shown when meadow selected",
     "status": "partial",
-    "test_id": "`map-overlay-meadow`",
+    "test_id": "map-overlay-meadow",
     "notes": ""
   },
   {
@@ -1806,7 +1806,7 @@
     "source": "`ContentView`",
     "action": "Telephone interaction overlay",
     "status": "partial",
-    "test_id": "`map-overlay-telephone`",
+    "test_id": "map-overlay-telephone",
     "notes": ""
   },
   {
@@ -1816,7 +1816,7 @@
     "source": "`MapScene` interaction",
     "action": "Drag gesture rotates/pans map (platform equivalent)",
     "status": "partial",
-    "test_id": "`map-drag`",
+    "test_id": "map-drag",
     "notes": "Web supports touch/mouse drag."
   },
   {
@@ -1826,7 +1826,7 @@
     "source": "`MapScene` interaction",
     "action": "Zoom gesture changes map zoom",
     "status": "partial",
-    "test_id": "`map-zoom-gesture`",
+    "test_id": "map-zoom-gesture",
     "notes": "Web supports pinch/wheel."
   },
   {
@@ -1836,7 +1836,7 @@
     "source": "`MapScene` interaction",
     "action": "Tap/click selects entity",
     "status": "partial",
-    "test_id": "`map-tap-select`",
+    "test_id": "map-tap-select",
     "notes": ""
   }
 ]

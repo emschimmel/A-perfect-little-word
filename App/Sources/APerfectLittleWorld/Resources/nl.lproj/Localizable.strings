@@ -9,6 +9,8 @@
 "fair.entry.unavailable" = "Veilige toegang is nu niet beschikbaar.";
 "settings.multi.fairWait" = "Wacht tot de kermisbezoekers thuis zijn voordat je verbinding maakt.";
 "settings.multi.fairWalk" = "Verlaat eerst Rondlopen nadat je de kermis hebt bezocht.";
+"fair.net.guestTrip" = "Een verbinding is geweigerd: kermisbezoekers zijn nog onderweg.";
+"fair.net.guestWalk" = "Een verbinding is geweigerd: verlaat eerst Rondlopen na je kermisbezoek.";
 "fair.entry.saveFailed" = "Opslaan mislukt. Je bent niet toegelaten en de betaling is niet bevestigd.";
 "fair.entry.exit" = "De toegang is beëindigd. Je staat buiten de kermis.";
 "fair.entry.exitFailed" = "Geen veilige uitgang gevonden. Walk wordt gesloten.";

@@ -8,8 +8,12 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test e2e/smoke-parity.spec.js",
+    "test:e2e:manifest": "playwright test e2e/ui-parity.generated.spec.js",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:regen": "python3 ../scripts/generate-web-ui-parity-fixture.py && python3 ../scripts/generate-web-ui-parity-tests.py",
+    "test:parity-ids": "python3 ../scripts/check-web-ui-parity-testids.py"
   },
   "dependencies": {
     "three": "^0.180.0"

@@ -45,6 +45,7 @@ If OpenCode CLI flags differ on the server, use `OPENCODE_RUN_ARGS` or `OPENCODE
 - Keep GameCore rules in GameCore; no duplicated rules in WebClient.
 - Keep LAN/local-only/session-lock/save behavior intact.
 - **No hardcoded UI strings in WebClient.** Use existing localization keys (`i18n.t(...)` / project localization files).
+- **Test IDs required:** add `data-testid="<manifest test_id>"` to the real WebClient UI elements for manifest rows you touch/implement. Do not rely on hidden placeholder anchors.
 - Update affected `roles/shared/ui-parity-manifest.md` rows (`web_status`/notes/`test_id`) when web UI changes; do not mark `done` without verification evidence.
 
 ## Verification
