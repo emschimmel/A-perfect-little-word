@@ -67,6 +67,7 @@ extension GameEngine {
         var occupied = blockedCells.union(world.roads).union(world.gatherables.map(\.position))
         occupied.formUnion(world.squareCells)
         occupied.formUnion(world.squareFootpaths ?? [])
+        occupied.formUnion(world.fairSiteClearance)
         if world.squareFootpaths != nil {
             occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
         }

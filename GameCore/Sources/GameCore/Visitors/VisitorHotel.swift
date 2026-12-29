@@ -151,6 +151,7 @@ extension GameEngine {
             return "Hotel save state is invalid."
         }
         var occupied = busOccupiedCells()
+        occupied.formUnion(world.fairSiteClearance)
         if let bus = world.busService { occupied.formUnion(bus.stationFootprint) }
         let roads = Set(world.roads)
         let directions = [(0, -1), (-1, 0), (1, 0), (0, 1)]

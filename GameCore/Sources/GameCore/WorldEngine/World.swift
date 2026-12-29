@@ -805,9 +805,7 @@ public struct World: Codable, Sendable {
         if let hotel { occupied.insert(hotel.position) }
         if let project = firstMarketProject { occupied.insert(project.building.position) }
         for project in allConstructionProjects where project.isNew { occupied.insert(project.building.position) }
-        if let cells = fairSiteReservation?.cells {
-            occupied.formUnion(cells)
-        }
+        occupied.formUnion(fairSiteClearance)
         for building in buildings where building.type == .restaurant {
             if let terrace = restaurantTerracePosition(for: building, occupied: occupied) {
                 occupied.insert(terrace)

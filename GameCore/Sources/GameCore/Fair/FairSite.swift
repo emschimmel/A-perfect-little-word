@@ -5,6 +5,7 @@ import Foundation
 struct FairSite: Codable, Equatable, Sendable {
     static let width = 14
     static let depth = 9
+    static let obstacleMargin = 3
 
     let origin: GridPoint
 
@@ -25,6 +26,20 @@ struct FairSite: Codable, Equatable, Sendable {
     var carouselCenter: GridPoint? {
         guard cells != nil else { return nil }
         return GridPoint(x: origin.x + 11, y: origin.y + 3)
+    }
+
+    static func expanded(_ cells: Set<GridPoint>) -> Set<GridPoint> {
+        var result = cells
+        for point in cells {
+            for dx in -obstacleMargin...obstacleMargin {
+                for dy in -obstacleMargin...obstacleMargin {
+                    let (x, ox) = point.x.addingReportingOverflow(dx)
+                    let (y, oy) = point.y.addingReportingOverflow(dy)
+                    if !ox && !oy { result.insert(GridPoint(x: x, y: y)) }
+                }
+            }
+        }
+        return result
     }
 }
 
@@ -74,6 +89,11 @@ extension World {
               y >= -1499, y + Double(FairSite.depth) <= 1499 else { return nil }
         return site
     }
+
+    var fairSiteClearance: Set<GridPoint> {
+        guard let cells = fairSiteReservation?.cells else { return [] }
+        return FairSite.expanded(cells)
+    }
 }
 
 extension GameEngine {
@@ -84,17 +104,7 @@ extension GameEngine {
         var anchors = includeActors ? busOccupiedCells() : busFixedOccupiedCells()
         anchors.formUnion(world.roads)
         if let service = world.busService { anchors.formUnion(service.stationFootprint) }
-        var blocked = anchors
-        for point in anchors {
-            for dx in -3...3 {
-                for dy in -3...3 {
-                    let (x, ox) = point.x.addingReportingOverflow(dx)
-                    let (y, oy) = point.y.addingReportingOverflow(dy)
-                    if !ox && !oy { blocked.insert(GridPoint(x: x, y: y)) }
-                }
-            }
-        }
-        return blocked
+        return FairSite.expanded(anchors)
     }
 
     func fairSiteAvailability() -> FairSiteAvailability {

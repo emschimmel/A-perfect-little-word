@@ -19,7 +19,7 @@ private struct ImmigrantMarketPurchase {
 extension World {
     func immigrantSite(seed: UInt64, roads: Set<GridPoint>, occupied: Set<GridPoint>,
                        roadBlocked: Set<GridPoint>) -> ImmigrantSite? {
-        let blocked = occupied.union(StarterLayout.waterCells)
+        let blocked = occupied.union(StarterLayout.waterCells).union(fairSiteClearance)
         if let position = StarterLayout.buildingPosition(seed: seed, roads: roads, occupied: blocked) {
             return ImmigrantSite(position: position, roads: roads)
         }
@@ -38,7 +38,7 @@ extension World {
         guard !initialRoads.isEmpty else { return nil }
         var queue = initialRoads
         var cursor = 0
-        let impassable = roadBlocked.union(StarterLayout.waterCells)
+        let impassable = roadBlocked.union(StarterLayout.waterCells).union(fairSiteClearance)
         var visited = roads.union(impassable)
         var previous: [GridPoint: GridPoint] = [:]
         while cursor < queue.count {

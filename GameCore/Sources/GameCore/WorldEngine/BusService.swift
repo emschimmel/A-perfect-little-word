@@ -430,7 +430,7 @@ extension GameEngine {
     @inline(never)
     private func createMissingBusService() {
         let original = world
-        let occupied = busOccupiedCells()
+        let occupied = busOccupiedCells().union(world.fairSiteClearance)
         var roads = Set(world.roads)
         let site: (station: GridPoint, road: GridPoint)
         if let existing = busStationCandidate(roads: roads, occupied: occupied) {

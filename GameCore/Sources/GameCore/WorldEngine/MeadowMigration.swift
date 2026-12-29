@@ -95,6 +95,7 @@ extension GameEngine {
         for road in world.roads { occupied.insert(road) }
         occupied.formUnion(world.squareCells)
         occupied.formUnion(world.squareFootpaths ?? [])
+        occupied.formUnion(world.fairSiteClearance)
         if world.squareFootpaths != nil {
             occupied.formUnion(StarterLayout.castleBuffer(around: world.main.position))
         }
