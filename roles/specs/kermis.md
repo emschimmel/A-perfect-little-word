@@ -16,9 +16,9 @@ remaining implementation choices and dependencies are listed separately.
 GameCore initializes and saves per-edition attraction and food-stall count
 storage when its calendar reaches an edition. Existing saves acquire empty
 counts because rides and fair food service have not yet been implemented.
-Counting operations and overflow-checked totals are available internally, but
-no rides or portions are recorded until those actual actions are connected;
-statistics are not yet exposed in the snapshot or tab.
+Per-edition and cumulative ride-start counts are projected in the snapshot and
+shown in the year-round tab; no visits are recorded until ride actions are
+connected. Food-stall sales remain unavailable until food service is connected.
 
 ## Goal
 

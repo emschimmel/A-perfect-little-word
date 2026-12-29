@@ -309,19 +309,20 @@ the current machine, say so.
 
 For every area of work, not only the front-end, maintain an exact, categorised
 task list in `roles/shared/v1-build-plan.md`. Put a status icon at the start of
-each task, following that plan's legend, and update the relevant item as soon
-as work is completed or its status changes. State separately what is
-implemented, verified, still open or blocked; do not imply visual acceptance
-or a successful check that has not happened.
+each task, following that plan's legend. For routine progress updates, change
+only the `Tijd` value of an existing item. Do not rewrite task text, status
+icons, notes, dependencies, or add/remove/reorder rows as progress. Change
+those fields only when the user explicitly asks for a build-plan edit. State
+separately what is implemented, verified, still open or blocked; do not imply
+visual acceptance or a successful check that has not happened.
 
 For every feature/request, also report an exact build-plan overview in chat as
 a table with at least: item, status (done/partial/open/blocked), rough time
 estimate, and a short note/dependency. After presenting it, immediately execute
 the safe items estimated under 5 minutes (unless blocked by a missing design
 decision or explicit user stop), then report what was completed. Once an item
-is fully done (implemented and reported as verified/validated as required),
-remove it from the active build-plan overview/list; keep only open, partial, and
-blocked items.
+is fully done, leave its build-plan row unchanged unless the user explicitly
+asks to edit the plan.
 
 1. Identify which role owns the change; read that brief, the contract, and the
    relevant decisions.

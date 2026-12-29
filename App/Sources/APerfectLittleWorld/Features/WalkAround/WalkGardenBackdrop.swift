@@ -14,8 +14,7 @@ enum WalkGardenBackdrop {
 
         let offset = SCNNode()
         offset.name = "gardenVillageBackdrop"
-        offset.position = SCNVector3(gardenView.position.x - sourceGarden.position.x, 0,
-                                     gardenView.position.z - sourceGarden.position.z)
+        offset.position = SCNVector3(-sourceGarden.position.x, 0, -sourceGarden.position.z)
         let houseName = "select:house:\(buildingID)"
         for node in Array(village.rootNode.childNodes) {
             let name = node.name ?? ""
