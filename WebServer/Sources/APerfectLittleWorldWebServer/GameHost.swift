@@ -71,15 +71,16 @@ enum WebCommand: Codable, Sendable {
     case addCat(houseID: Int64)
     case removeCat(catID: Int64)
     case renameCat(catID: Int64, name: String)
+    case setBuildingAppearance(id: Int64, wall: String, roof: String?, layout: Int?, houseSkin: Int?)
 
     private enum CodingKeys: String, CodingKey {
-        case type, level, houseID, id, name, coopID, animalID, motherID, enabled, kind, price, farmType
+        case type, level, houseID, id, name, coopID, animalID, motherID, enabled, kind, price, farmType, wall, roof, layout, houseSkin
     }
     private enum Kind: String, Codable {
         case setGeneralRisk, setHouseRisk, renameVillage, renameQueen, renameWorker, renameBuilding,
              renameMeadowHorse, renameCoopAnimal, addCoop, removeCoop, addCoopAnimal, removeCoopAnimal,
              setImmigrationEnabled, setScavengerHuntEnabled, setFairSouvenirPrice, renameFairAttraction, openCastleBridge,
-             setFarmType, addCat, removeCat, renameCat
+             setFarmType, addCat, removeCat, renameCat, setBuildingAppearance
     }
 
     init(from decoder: Decoder) throws {
@@ -106,6 +107,14 @@ enum WebCommand: Codable, Sendable {
         case .addCat: self = .addCat(houseID: try c.decode(Int64.self, forKey: .houseID))
         case .removeCat: self = .removeCat(catID: try c.decode(Int64.self, forKey: .id))
         case .renameCat: self = .renameCat(catID: try c.decode(Int64.self, forKey: .id), name: try c.decode(String.self, forKey: .name))
+        case .setBuildingAppearance:
+            self = .setBuildingAppearance(
+                id: try c.decode(Int64.self, forKey: .id),
+                wall: try c.decode(String.self, forKey: .wall),
+                roof: try c.decodeIfPresent(String.self, forKey: .roof),
+                layout: try c.decodeIfPresent(Int.self, forKey: .layout),
+                houseSkin: try c.decodeIfPresent(Int.self, forKey: .houseSkin)
+            )
         }
     }
 
@@ -133,6 +142,13 @@ enum WebCommand: Codable, Sendable {
         case .addCat(let houseID): try c.encode(Kind.addCat, forKey: .type); try c.encode(houseID, forKey: .houseID)
         case .removeCat(let catID): try c.encode(Kind.removeCat, forKey: .type); try c.encode(catID, forKey: .id)
         case .renameCat(let catID, let name): try c.encode(Kind.renameCat, forKey: .type); try c.encode(catID, forKey: .id); try c.encode(name, forKey: .name)
+        case .setBuildingAppearance(let id, let wall, let roof, let layout, let houseSkin):
+            try c.encode(Kind.setBuildingAppearance, forKey: .type)
+            try c.encode(id, forKey: .id)
+            try c.encode(wall, forKey: .wall)
+            try c.encodeIfPresent(roof, forKey: .roof)
+            try c.encodeIfPresent(layout, forKey: .layout)
+            try c.encodeIfPresent(houseSkin, forKey: .houseSkin)
         }
     }
 }
@@ -404,6 +420,10 @@ final class GameHost: @unchecked Sendable {
             do { try session.engine.removeCat(id: catID) } catch { throw HostError.badRequest(String(describing: error)) }
         case .renameCat(let catID, let name):
             do { try session.engine.renameCat(id: catID, name: name) } catch { throw HostError.badRequest(String(describing: error)) }
+        case .setBuildingAppearance(let id, let wall, let roof, let layout, let houseSkin):
+            guard session.engine.setBuildingAppearance(id: id, wallColorHex: wall, roofColorHex: roof, layoutIndex: layout, houseSkinIndex: houseSkin) else {
+                throw HostError.badRequest("invalid building appearance")
+            }
         }
     }
 

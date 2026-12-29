@@ -29,9 +29,9 @@ export function renderEvents(events, opts = {}) {
     for (const ev of list) {
       const time = fmtTime(ev.minuteOfDay);
       const icon = KIND_ICON[ev.type] || '•';
-      if (asTable) {
+        if (asTable) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(ev.severity ?? '')}</td><td><div class="subtle">${esc(icon)} ${esc(ev.type ?? '')}</div><div>${esc(ev.text || '(geen tekst)')}</div></td>`;
+        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(ev.severity ?? '')}</td><td><div class="subtle">${esc(icon)} ${esc(ev.type ?? '')}</div><div>${esc(ev.text || t('web.noEvents','No events.'))}</div></td>`;
         tEl.append(tr);
       } else {
         const li = document.createElement('li');
@@ -39,7 +39,7 @@ export function renderEvents(events, opts = {}) {
         meta.className = 'meta';
         meta.textContent = `${t('web.day','Day')} ${ev.day ?? '-'} ${time} · ${ev.severity ?? ''} · ${icon} ${ev.type ?? ''}`;
         const text = document.createElement('div');
-        text.textContent = ev.text || '(geen tekst)';
+        text.textContent = ev.text || t('web.noEvents','No events.');
         li.append(meta, text);
         tEl.append(li);
       }

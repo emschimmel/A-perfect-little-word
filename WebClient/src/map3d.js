@@ -92,6 +92,8 @@ export function createMap3D(canvas) {
     const squareCells = snapshot.squareCells || [];
     const footpaths = snapshot.squareFootpaths || [];
     const meadows = snapshot.meadows || [];
+    const coops = snapshot.coops || [];
+    const hotel = snapshot.hotel || null;
     const bus = snapshot.busService || null;
     const castle = snapshot.castle || null;
     const station = snapshot.trainStation || null;
@@ -151,6 +153,11 @@ export function createMap3D(canvas) {
       const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
       box(x, z, 2.2, 0.2, 2.2, 0x8fd06a, { kind: 'meadow', id: m.id, label: m.name || 'meadow' });
     }
+    for (const c of coops) {
+      const p = posOf(c); if (!p) continue;
+      const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
+      box(x, z, 1.4, 0.9, 1.4, 0xf3d38b, { kind: 'coop', id: c.buildingID ?? c.id, label: c.name || 'coop' });
+    }
     if (castle?.position) {
       const p = castle.position; const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
       box(x, z, 2.4, 2.2, 2.4, 0xb08ad4, { kind: 'castle', id: castle.id, label: castle.name || 'castle' });
@@ -158,6 +165,10 @@ export function createMap3D(canvas) {
     if (station?.position) {
       const p = station.position; const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
       box(x, z, 2.0, 1.0, 2.0, 0x8aa7c2, { kind: 'station', id: station.id, label: 'station' });
+    }
+    if (hotel?.position) {
+      const p = hotel.position; const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
+      box(x, z, 2.0, 1.4, 2.0, 0xd9c08a, { kind: 'hotel', id: 'hotel', label: 'hotel' });
     }
     if (bus?.position) {
       const p = bus.position; const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
@@ -170,11 +181,16 @@ export function createMap3D(canvas) {
     }
 
     if (selected) {
-      const lists = { worker: workers, building: buildings, house: houses, animal: animals, gatherable: gatherables, meadow: meadows };
+      const lists = {
+        worker: workers, building: buildings, house: houses, animal: animals,
+        gatherable: gatherables, meadow: meadows,
+        coop: coops.map((c) => ({ ...c, id: c.buildingID ?? c.id }))
+      };
       let obj = (lists[selected.kind] || []).find((x) => String(x.id) === String(selected.id));
       if (selected.kind === 'castle') obj = castle;
       if (selected.kind === 'station') obj = station;
       if (selected.kind === 'bus') obj = bus;
+      if (selected.kind === 'hotel') obj = hotel;
       const p = obj ? posOf(obj) : null;
       if (p) {
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.9, 32), new THREE.MeshBasicMaterial({ color: 0xff5533, side: THREE.DoubleSide }));

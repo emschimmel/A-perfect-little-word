@@ -43,6 +43,7 @@ export function renderWorkers(snapshot, opts = {}) {
     };
     workers.sort((a,b)=>key(a).localeCompare(key(b)) || String(a.name||'').localeCompare(String(b.name||'')));
   }
+  const moodMark = (m) => m === 'happy' ? '🙂' : m === 'angry' ? '☹️' : m === 'neutral' ? '😐' : '';
   const rows = workers.slice(0, 1200).map((w) => {
     const age = (w.age === null || w.age === undefined) ? (w.highestSkillLevel ?? '') : w.age;
     const home = w.homeName || w.houseName || '';
@@ -52,7 +53,9 @@ export function renderWorkers(snapshot, opts = {}) {
     const skills = (w.skills || []).map((sk) => `${sk.skill}:${sk.level}`).join(', ');
     const wp = workplaceName(w);
     const sex = w.sex || '';
-    return `<tr data-kind="worker" data-id="${esc(w.id)}"><td>${esc(w.name || w.id)}</td><td>${esc(sex)}</td><td>${esc(age)}</td><td>${esc(task)}</td><td>${esc(home)}</td><td>${esc(wp)}</td><td>${esc(skills)}</td></tr>`;
+    const mood = moodMark(w.mood);
+    const name = `${mood ? `${mood} ` : ''}${w.name || w.id}`;
+    return `<tr data-kind="worker" data-id="${esc(w.id)}"><td>${esc(name)}</td><td>${esc(sex)}</td><td>${esc(age)}</td><td>${esc(task)}</td><td>${esc(home)}</td><td>${esc(wp)}</td><td>${esc(skills)}</td></tr>`;
   });
   el.peopleBody.innerHTML = row(rows, 7, t('web.noWorkers', 'No workers.'));
 }
@@ -126,12 +129,15 @@ export function renderCastle(snapshot) {
   const s = snapshot || {};
   const c = s.castle || {};
   const q = s.queen || {};
+  const moodMark = q.mood === 'happy' ? '🙂' : q.mood === 'angry' ? '☹️' : q.mood === 'neutral' ? '😐' : '';
+  const moodLabel = q.mood ? t(`ui.mood.${q.mood}`, q.mood) : '-';
   const cards = [
     [t('building.type.castle','Castle'), c.name || '-'],
     [t('web.level','Level'), c.level ?? '-'],
     [t('web.queenRoom','Queen room'), c.queenRoom || '-'],
     [t('web.bridge','Bridge'), c.bridge || '-'],
     [t('castle.queen.label','Queen'), q.name || '-'],
+    [t('web.mood','Mood'), moodMark ? `${moodMark} ${moodLabel}` : '-'],
     [t('web.activity','Activity'), c.queenActivityText || '-'],
     [t('web.queenFood','Queen food'), q.food ?? '-'],
     [t('web.spent','Spent'), q.moneySpentTotal ?? '-'],
