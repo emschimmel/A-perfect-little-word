@@ -44,7 +44,8 @@ const el = {
   housesBody: document.querySelector('#houses-table tbody'),
   overview: document.getElementById('overview'),
   eventsMain: document.getElementById('events-main'),
-  refreshEventsMain: document.getElementById('refresh-events-main')
+  refreshEventsMain: document.getElementById('refresh-events-main'),
+  strictness: document.getElementById('strictness-select')
 };
 
 function t(key, fallback) {
@@ -318,9 +319,14 @@ function applySnapshot(responseOrSnapshot, game = null) {
   const snapshot = responseOrSnapshot.snapshot ?? responseOrSnapshot;
   state.snapshot = snapshot;
   const name = game?.name || snapshot.villageName || 'Dorp';
-  if (state.activeGameID) el.active.textContent = `${name} (${t('label.day', 'Dag')} ${snapshot.day})`;
+  const minutes = Math.floor((snapshot.dayProgress ?? 0) * 24 * 60);
+  const hh = String(Math.floor(minutes / 60) % 24).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
+  if (state.activeGameID) el.active.textContent = `${name} (${t('label.day', 'Dag')} ${snapshot.day} ${hh}:${mm})`;
   el.title.textContent = name;
-  el.meta.textContent = `${t('label.day', 'Dag')} ${snapshot.day} · inwoners ${snapshot.workers?.length ?? 0} · schema ${snapshot.schemaVersion}`;
+  el.meta.textContent = `${t('label.day', 'Dag')} ${snapshot.day} ${hh}:${mm} · inwoners ${snapshot.workers?.length ?? 0} · schema ${snapshot.schemaVersion ?? '-'}`;
+  const strict = snapshot.queen?.strictness;
+  if (strict && el.strictness) el.strictness.value = strict;
   renderSnapshot(snapshot);
   renderTables(snapshot);
 }
