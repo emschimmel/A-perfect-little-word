@@ -49,9 +49,15 @@ import Testing
         let hunterHouseID = try #require(hunter.homeID)
         for index in world.houses.indices {
             world.houses[index].food = world.houses[index].id == hunterHouseID ? 40 : 0
+            world.houses[index].foodInventory = .init(amounts: [
+                .init(kind: .bread, quantity: world.houses[index].food)
+            ])
         }
 
         let engine = GameEngine(world: world)
+        let office = try #require(engine.world.buildings.first { $0.type == .huntingOffice })
+        let start = try #require(engine.world.houses.first { $0.id == hunterHouseID }) .position
+        print("EARLY", start, office.position, engine.residentTravelMinutes(from: start, to: office.position, departingAt: engine.departureMinute) as Any, engine.residentTravelMinutes(from: start, to: office.position, departingAt: Balance.earliestHouseholdDepartureMinute) as Any, engine.departureMinute, engine.world.failure as Any, engine.villageFoodShortage(allowingEarlyDeparturePlanning: true))
         engine.advance(minutes: Balance.earliestHouseholdBreakfastMinute)
         let hunterHouse = try #require(engine.world.houses.first { $0.id == hunterHouseID })
         #expect(engine.world.earlyBreakfastHouseIDs?.contains(hunterHouseID) == true)
