@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { state } from '../state.js';
+import { t } from './format.js';
 
 export function wsSend(payload) {
   if (state.ws && state.ws.readyState === WebSocket.OPEN) {
@@ -10,7 +11,7 @@ export function wsSend(payload) {
 }
 
 export async function sendCommand(command) {
-  if (!state.activeGameID || !state.sessionID) throw new Error('Geen actief spel.');
+  if (!state.activeGameID || !state.sessionID) throw new Error(t('status.noActiveGame','No game open.'));
   if (wsSend({ type: 'command', command })) {
     return { via: 'ws' };
   }

@@ -180,15 +180,15 @@ export function renderDetails(snapshot, selection) {
 
   if (kind === 'gatherable') {
     const g = (s.gatherables || []).find((x) => String(x.id) === String(id));
-    if (!g) return void (box.innerHTML = `<div class="subtle">Gatherable ${esc(id)}.</div>`);
-    box.innerHTML = `<div class="detail-head"><h3>${esc(g.kind || 'gatherable')}</h3><span class="subtle">${esc(t('web.resource','Resource').toLowerCase())}</span></div>
+    if (!g) return void (box.innerHTML = `<div class="subtle">${esc(t('web.resource','Resource'))} ${esc(id)}.</div>`);
+    box.innerHTML = `<div class="detail-head"><h3>${esc(g.kind || t('web.resource','Resource'))}</h3><span class="subtle">${esc(t('web.resource','Resource').toLowerCase())}</span></div>
       <div class="overview-grid">${kv('ID',g.id)}${kv(t('web.kind','Kind'),g.kind||'-')}${kv(t('web.position','Position'),posText(g))}${kv(t('web.tree','Tree'),g.treeKind||'-')}</div>`;
     return;
   }
 
   if (kind === 'castle') {
     const c = s.castle || {};
-    box.innerHTML = `<div class="detail-head"><h3>${esc(c.name || 'Kasteel')}</h3><span class="subtle">${esc(t('building.type.castle','Castle').toLowerCase())}</span></div>
+    box.innerHTML = `<div class="detail-head"><h3>${esc(c.name || t('building.type.castle','Castle'))}</h3><span class="subtle">${esc(t('building.type.castle','Castle').toLowerCase())}</span></div>
       <div class="overview-grid">${kv('ID',c.id)}${kv(t('web.level','Level'),c.level??'-')}${kv(t('web.queenRoom','Queen room'),c.queenRoom??'-')}${kv(t('web.bridge','Bridge'),c.bridge??'-')}${kv(t('web.position','Position'),posText(c))}</div>
       <div class="row" style="margin-top:10px;"><input id="rename-building-name" type="text" data-testid="castle-rename-main" placeholder="${esc(t('label.name','Name'))}" maxlength="40" value="${esc(c.name||'')}" /><button id="rename-building-btn" data-testid="castle-rename">${esc(t('web.rename','Rename'))}</button></div>
       ${appearanceBlock('castle', c)}

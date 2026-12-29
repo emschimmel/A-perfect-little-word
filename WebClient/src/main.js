@@ -15,7 +15,7 @@ const ui = { notices: [], notifications: [], follow: null };
 function setStatus(message, data) {
   const text = typeof message === 'string' ? message : JSON.stringify(message, null, 2);
   el.status.textContent = data ? `${text}\n${JSON.stringify(data, null, 2)}` : text;
-  pushNotice(typeof message === 'string' ? message : 'Status updated');
+  pushNotice(typeof message === 'string' ? message : t('status.updated','Updated'));
 }
 
 function pushNotice(text) {
@@ -180,7 +180,7 @@ async function createGame() {
 }
 
 async function renameGame(game) {
-  const next = prompt(t('prompt.renameGame', 'Nieuwe naam voor spel:'), game.name);
+  const next = prompt(t('prompt.renameGame', 'New game name:'), game.name);
   if (next === null) return;
   const name = next.trim();
   if (!name) return;
@@ -194,7 +194,7 @@ async function renameGame(game) {
 }
 
 async function deleteGame(game) {
-  if (!confirm(`${t('confirm.deleteGame', 'Spel verwijderen? Dit kan niet ongedaan worden.')} (${game.name})`)) return;
+  if (!confirm(`${t('confirm.deleteGame', 'Delete game? This cannot be undone.')} (${game.name})`)) return;
   try {
     await api.deleteGame(game.id);
     if (state.activeGameID === game.id) clearActiveState();
@@ -375,7 +375,7 @@ async function closeGame() {
   if (!state.activeGameID || !state.sessionID) return;
   try {
     if (!wsSend({ type: 'close' })) await api.closeGame(state.activeGameID, state.sessionID);
-    setStatus(t('status.closed', 'Spel opgeslagen en gesloten.'));
+    setStatus(t('status.closed', 'Game saved and closed.'));
   } catch (err) {
     setStatus(`${t('status.closeFailed', 'Close failed')}: ${err.message}`);
   }
@@ -782,9 +782,9 @@ function applyLanguageToStaticUI() {
   set('map-close','map.close','Close');
   set('toggle-walk','label.walkModeSoon','Walk mode (coming soon)');
   set('lbl-map-zoom','map.zoom','Zoom');
-  set('lbl-street-view','web.streetView','Street view');
+  set('lbl-street-view','label.streetView','Street view');
   const overlay=document.getElementById('overlay'); if(overlay) overlay.textContent=t('label.touchHint', overlay.textContent);
-  set('map-state-loading','web.loadingMap','Loading map…');
+  set('map-state-loading','storage.loadingGames','Loading games…');
   set('map-follow-stop','action.stop','Stop');
   set('lbl-notifications','notifications.title','Notifications');
   set('notice-dismiss','action.close','Close');

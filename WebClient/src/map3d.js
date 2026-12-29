@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { t } from './ui/format.js';
 
 export function createMap3D(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -118,7 +119,7 @@ export function createMap3D(canvas) {
     for (const h of houses) {
       const p = posOf(h); if (!p) continue;
       const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
-      box(x, z, 1.6, 1.1, 1.6, 0xedd6ad, { kind: 'house', id: h.id, label: h.name || 'house' });
+      box(x, z, 1.6, 1.1, 1.6, 0xedd6ad, { kind: 'house', id: h.id, label: h.name || t('building.type.house','House') });
     }
     for (const g of gatherables.slice(0, 800)) {
       const p = posOf(g); if (!p) continue;
@@ -126,7 +127,7 @@ export function createMap3D(canvas) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: colorForGatherable(g.kind) }));
       m.position.set(x, 0.18, z);
       root.add(m);
-      mark(m, 'gatherable', g.id, g.kind || 'gatherable');
+      mark(m, 'gatherable', g.id, g.kind || t('web.resource','Resource'));
     }
     for (const a of animals.slice(0, 400)) {
       const p = posOf(a); if (!p) continue;
@@ -134,7 +135,7 @@ export function createMap3D(canvas) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0xb07a4a }));
       m.position.set(x, 0.16, z);
       root.add(m);
-      mark(m, 'animal', a.id, a.name || a.kind || 'animal');
+      mark(m, 'animal', a.id, a.name || a.kind || t('web.animals','Animals'));
     }
     for (const w of workers.slice(0, 500)) {
       const p = posOf(w); if (!p) continue;
@@ -142,7 +143,7 @@ export function createMap3D(canvas) {
       const person = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.25, 4, 8), new THREE.MeshStandardMaterial({ color: w.kind === 'child' ? 0x6fb8ff : 0x335577 }));
       person.position.set(x, 0.25, z);
       root.add(person);
-      mark(person, 'worker', w.id, w.name || 'worker');
+      mark(person, 'worker', w.id, w.name || `${t('worker.title','Worker')} ${w.id}`);
       if (Array.isArray(w.route) && w.route.length) {
         const pts = [new THREE.Vector3(x, 0.3, z), ...w.route.slice(0, 40).map(pt => new THREE.Vector3((pt.x ?? 0) * 2, 0.3, (pt.y ?? 0) * 2))];
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3366cc }));
@@ -152,28 +153,28 @@ export function createMap3D(canvas) {
     for (const m of meadows) {
       const p = posOf(m); if (!p) continue;
       const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
-      box(x, z, 2.2, 0.2, 2.2, 0x8fd06a, { kind: 'meadow', id: m.id, label: m.name || 'meadow' });
+      box(x, z, 2.2, 0.2, 2.2, 0x8fd06a, { kind: 'meadow', id: m.id, label: m.name || t('web.meadow','Meadow') });
     }
     for (const c of coops) {
       const p = posOf(c); if (!p) continue;
       const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
-      box(x, z, 1.4, 0.9, 1.4, 0xf3d38b, { kind: 'coop', id: c.buildingID ?? c.id, label: c.name || 'coop' });
+      box(x, z, 1.4, 0.9, 1.4, 0xf3d38b, { kind: 'coop', id: c.buildingID ?? c.id, label: c.name || t('building.type.coop','Chicken coop') });
     }
     if (castle?.position) {
       const p = castle.position; const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
-      box(x, z, 2.4, 2.2, 2.4, 0xb08ad4, { kind: 'castle', id: castle.id, label: castle.name || 'castle' });
+      box(x, z, 2.4, 2.2, 2.4, 0xb08ad4, { kind: 'castle', id: castle.id, label: castle.name || t('building.type.castle','Castle') });
     }
     if (station?.position) {
       const p = station.position; const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
-      box(x, z, 2.0, 1.0, 2.0, 0x8aa7c2, { kind: 'station', id: station.id, label: 'station' });
+      box(x, z, 2.0, 1.0, 2.0, 0x8aa7c2, { kind: 'station', id: station.id, label: t('web.station','Station') });
     }
     if (hotel?.position) {
       const p = hotel.position; const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
-      box(x, z, 2.0, 1.4, 2.0, 0xd9c08a, { kind: 'hotel', id: 'hotel', label: 'hotel' });
+      box(x, z, 2.0, 1.4, 2.0, 0xd9c08a, { kind: 'hotel', id: 'hotel', label: t('web.hotel','Hotel') });
     }
     if (bus?.position) {
       const p = bus.position; const x = (p.x ?? 0) * 2; const z = (p.y ?? 0) * 2;
-      const b = box(x, z, 0.9, 0.5, 1.4, 0xd9b24c, { kind: 'bus', id: 1, label: 'bus' });
+      const b = box(x, z, 0.9, 0.5, 1.4, 0xd9b24c, { kind: 'bus', id: 1, label: t('web.bus','Bus') });
       b.rotation.y = 0.2;
     }
     if (bus?.route?.length) {
