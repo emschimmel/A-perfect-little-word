@@ -99,6 +99,9 @@
           <button class="tab active" data-tab="map">Kaart</button>
           <button class="tab" data-tab="people">Bewoners</button>
           <button class="tab" data-tab="buildings">Gebouwen</button>
+          <button class="tab" data-tab="animals">Dieren</button>
+          <button class="tab" data-tab="economy">Economie</button>
+          <button class="tab" data-tab="services">Diensten</button>
           <button class="tab" data-tab="events">Events</button>
           <button class="tab" data-tab="overview">Overzicht</button>
         </nav>
@@ -118,16 +121,43 @@
           <div class="panel-block">
             <h2>Bewoners</h2>
             <div class="subtle">Snapshot-data (geen 3D).</div>
-            <div class="table-wrap"><table id="people-table"><thead><tr><th>Naam</th><th>Type</th><th>Leeftijd</th><th>Taak</th><th>Thuis</th></tr></thead><tbody></tbody></table></div>
+            <div class="table-wrap"><table id="people-table"><thead><tr><th>Naam</th><th>Type</th><th>Leeftijd/Niveau</th><th>Taak</th><th>Thuis</th><th>Skills</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
         <section id="tab-buildings" class="tab-panel">
           <div class="panel-block">
             <h2>Gebouwen</h2>
-            <div class="table-wrap"><table id="buildings-table"><thead><tr><th>Naam</th><th>Type</th><th>Niveau</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
+            <div class="table-wrap"><table id="buildings-table"><thead><tr><th>Naam</th><th>Type</th><th>Niveau</th><th>Positie</th><th>Werkers</th><th>Status</th></tr></thead><tbody></tbody></table></div>
             <h2 style="margin-top:16px;">Huizen</h2>
-            <div class="table-wrap"><table id="houses-table"><thead><tr><th>Naam</th><th>Niveau</th><th>Bewoners</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
+            <div class="table-wrap"><table id="houses-table"><thead><tr><th>Naam</th><th>Niveau</th><th>Bewoners</th><th>Budget</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
+          </div>
+        </section>
+
+        <section id="tab-animals" class="tab-panel">
+          <div class="panel-block">
+            <h2>Dieren</h2>
+            <div class="table-wrap"><table id="animals-table"><thead><tr><th>Naam</th><th>Soort</th><th>Thuis</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
+            <h2 style="margin-top:16px;">Kippenhokken</h2>
+            <div class="table-wrap"><table id="coops-table"><thead><tr><th>ID</th><th>Gebouw</th><th>Dieren</th><th>Eieren</th><th>Voer</th></tr></thead><tbody></tbody></table></div>
+            <h2 style="margin-top:16px;">Weilanden</h2>
+            <div class="table-wrap"><table id="meadows-table"><thead><tr><th>Naam</th><th>Paarden</th><th>Namen</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
+          </div>
+        </section>
+
+        <section id="tab-economy" class="tab-panel">
+          <div class="panel-block">
+            <h2>Resources</h2>
+            <div class="table-wrap"><table id="resources-table"><thead><tr><th>Resource</th><th>Aantal</th></tr></thead><tbody></tbody></table></div>
+            <h2 style="margin-top:16px;">Markten</h2>
+            <div class="table-wrap"><table id="markets-table"><thead><tr><th>ID</th><th>Open</th><th>Ongebruikt (dagen)</th><th>Kramen</th></tr></thead><tbody></tbody></table></div>
+          </div>
+        </section>
+
+        <section id="tab-services" class="tab-panel">
+          <div class="panel-block">
+            <h2>Diensten / status</h2>
+            <div id="services" class="overview-grid"></div>
           </div>
         </section>
 
