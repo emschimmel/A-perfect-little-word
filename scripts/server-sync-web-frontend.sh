@@ -306,8 +306,9 @@ else
   if "$OPENCODE_BIN" run --help >/dev/null 2>&1; then
     # shellcheck disable=SC2206
     EXTRA_RUN_ARGS=(${OPENCODE_RUN_ARGS:-})
-    info "Running: $OPENCODE_BIN run ${OPENCODE_RUN_ARGS:-} --file $PROMPT_FILE <prompt-message>"
-    "$OPENCODE_BIN" run "${EXTRA_RUN_ARGS[@]}" --file "$PROMPT_FILE" "${EXTRA_OPENCODE_ARGS[@]}" "Execute the attached server web-frontend sync prompt. Work autonomously and follow the hard rules in the prompt."
+    PROMPT_INSTRUCTION="Read and execute the server web-frontend sync instructions in this file: $PROMPT_FILE. Follow every hard rule in that file. Work autonomously end-to-end: do not ask questions, do not wait for validation, make the smallest safe assumption when ambiguous and continue."
+    info "Running: $OPENCODE_BIN run ${OPENCODE_RUN_ARGS:-} (instruction points to $PROMPT_FILE)"
+    "$OPENCODE_BIN" run "${EXTRA_RUN_ARGS[@]}" "$PROMPT_INSTRUCTION" "${EXTRA_OPENCODE_ARGS[@]}"
   else
     die "Could not confirm '$OPENCODE_BIN run'. Set OPENCODE_RUN_CMD (use {prompt_file}) or use --print-prompt."
   fi
