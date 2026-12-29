@@ -599,9 +599,9 @@ import Testing
         w.minute = 599
         w.people[0].position = home
         w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
-        // D-595: one minute walked on the first edge; turning back takes that minute again.
+        // D-595: the seller has walked half the first edge and must turn back.
         let firstEdge = w.edgeMinutes(from: path.points[0], to: next)
-        w.people[0].journey = .init(purpose: .workplace, points: path.points, remainingOnEdge: firstEdge - 1)
+        w.people[0].journey = .init(purpose: .workplace, points: path.points, remainingOnEdge: firstEdge / 2)
         w.marketDay = .init(buildingID: market.id, closeMinute: 600, offers: [
             .init(sellerID: w.people[0].id, houseID: w.houses[0].id, resource: .wood,
                   remaining: 8, sold: 1, proceeds: 10, price: 10)
@@ -1054,7 +1054,10 @@ import Testing
         w.people[0].position = market.position
         w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1, finished: true)
         var points = [market.position]
-        for n in 0..<400 { points.append(n.isMultiple(of: 2) ? neighbor : market.position) }
+        let edgeMinutes = min(w.edgeMinutes(from: market.position, to: neighbor),
+                              w.edgeMinutes(from: neighbor, to: market.position))
+        let steps = 2 * Int(ceil(Double(Balance.breakfastMinute + 1) / edgeMinutes))
+        for n in 0..<steps { points.append(n.isMultiple(of: 2) ? neighbor : market.position) }
         w.people[0].journey = .init(purpose: .home, points: points)
         w.people[0].carriedUpgradeWood = 8
         w.marketDay = .init(buildingID: market.id, closeMinute: 1000, offers: [
@@ -1124,6 +1127,7 @@ import Testing
         w.minute = 600
         w.people[0].job = .init(kind: .market, buildingID: market.id, skill: 1)
         w.people[0].position = market.position
+        w.people[1].divineSleeping = true
         w.people[2].job = .init(kind: .market, buildingID: market.id, skill: 1)
         w.people[2].position = market.position
         w.marketDay = .init(buildingID: market.id, closeMinute: 900, offers: [
@@ -1142,8 +1146,12 @@ import Testing
         #expect(engine.world.marketDay?.offers[0].proceeds == 10)
         #expect(engine.world.houses[0].food == w.houses[0].food)
         #expect(engine.world.houses[0].budget == w.houses[0].budget)
-        let expectedClose = Balance.dinnerMinute - Int(ceil(try #require(engine.route(market.position, w.houses[1].position)).minutes))
-        #expect(engine.world.marketDay?.closeMinute == expectedClose)
+        let close = try #require(engine.world.marketDay?.closeMinute)
+        let home = w.houses[1].position
+        let travel = try #require(engine.residentTravelMinutes(from: market.position, to: home, departingAt: close))
+        let laterTravel = try #require(engine.residentTravelMinutes(from: market.position, to: home, departingAt: close + 1))
+        #expect(Double(close) + travel <= Double(Balance.dinnerMinute))
+        #expect(Double(close + 1) + laterTravel > Double(Balance.dinnerMinute))
         engine.world.people[0].job?.finished = true
         engine.send(0, to: w.houses[0].position, purpose: .home)
         let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
@@ -1215,6 +1223,7 @@ import Testing
     @Test func soldOutSellerDepartsAndRecalculatesMarketClosing() throws {
         var w = fixture()
         w.coops = []
+        w.people[1].divineSleeping = true
         let market = try #require(w.buildings.first { $0.type == .market })
         w.houses[0].position = GridPoint(x: 15, y: 15)
         // D-595: far enough that the recalculated close still lets the queen

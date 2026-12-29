@@ -12,6 +12,15 @@ import Testing
         world.houses[1].foodInventory = .distributed(20)
         for index in world.houses.indices { world.houses[index].iron += 100 }
         let engine = GameEngine(world: world)
+        let marketIndex = try #require(engine.world.buildings.firstIndex { $0.type == .market })
+        let position = try #require(stride(from: 40, through: 180, by: 10)
+            .map { GridPoint(x: $0, y: 11) }
+            .first { destination in
+                engine.world.houses.allSatisfy {
+                    engine.workplaceNeedsEarlyDeparture(from: $0.position, to: destination)
+                }
+            })
+        engine.world.buildings[marketIndex].position = position
         engine.advance(minutes: Balance.workStartMinute - 1)
         let market = try #require(engine.world.buildings.first { $0.type == .market })
         let sellers = engine.world.people.filter { !$0.isDead && $0.job?.kind == .market }
@@ -55,9 +64,12 @@ import Testing
         }
 
         let engine = GameEngine(world: world)
-        let office = try #require(engine.world.buildings.first { $0.type == .huntingOffice })
-        let start = try #require(engine.world.houses.first { $0.id == hunterHouseID }) .position
-        print("EARLY", start, office.position, engine.residentTravelMinutes(from: start, to: office.position, departingAt: engine.departureMinute) as Any, engine.residentTravelMinutes(from: start, to: office.position, departingAt: Balance.earliestHouseholdDepartureMinute) as Any, engine.departureMinute, engine.world.failure as Any, engine.villageFoodShortage(allowingEarlyDeparturePlanning: true))
+        let office = try #require(engine.world.buildings.firstIndex { $0.type == .huntingOffice })
+        let start = try #require(engine.world.houses.first { $0.id == hunterHouseID }).position
+        let position = try #require(stride(from: 40, through: 180, by: 10)
+            .map { GridPoint(x: $0, y: start.y) }
+            .first { engine.workplaceNeedsEarlyDeparture(from: start, to: $0) })
+        engine.world.buildings[office].position = position
         engine.advance(minutes: Balance.earliestHouseholdBreakfastMinute)
         let hunterHouse = try #require(engine.world.houses.first { $0.id == hunterHouseID })
         #expect(engine.world.earlyBreakfastHouseIDs?.contains(hunterHouseID) == true)

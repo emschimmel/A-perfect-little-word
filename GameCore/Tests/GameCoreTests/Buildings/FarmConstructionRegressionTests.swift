@@ -23,10 +23,11 @@ import Testing
         engine.world.queenWood = 100
         engine.world.queenIron = 100
         engine.world.queenStone = 100
-        engine.world.houses[0].food = 100
+        engine.world.houses[0].food = 20
         engine.world.houses[1].food = 0
         #expect(!engine.newHouseCanFreeSlot())
         #expect(engine.workplaceProductShortage(.farm))
+        #expect(engine.urgentFarmConstruction())
         let project = try #require(engine.prepareConstruction(for: engine.world.people[0]))
         #expect(project.isNew)
         #expect([.farmPlants, .farmAnimals].contains(project.building.type)) // farm type is drawn (D-340)
