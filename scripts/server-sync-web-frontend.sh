@@ -210,6 +210,7 @@ Requirements:
 - Read `roles/shared/ui-parity-manifest.md` before changing web UI. Use it as the parity checklist for App -> WebClient/WebServer.
 - If you change web UI behavior, update affected rows in `roles/shared/ui-parity-manifest.md` (`web_status`/notes/test_id) to reflect reality; do not mark `done` without verification evidence.
 - If App UI changed but the manifest is missing the affected item, add/update the manifest row too.
+- **Localization required (no hardcoded UI strings):** in WebClient use `i18n.t(...)` / existing key-based localization. Do not add new hardcoded user-facing strings. Reuse existing keys from the shared/App localization where possible; if a new key is truly needed, add it consistently to the WebClient i18n catalogs and follow existing project localization naming.
 - Do not create git commits yourself; the sync script handles committing after verification.
 PROMPT
 

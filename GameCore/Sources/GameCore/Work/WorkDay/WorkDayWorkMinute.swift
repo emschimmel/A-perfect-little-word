@@ -399,7 +399,9 @@ extension GameEngine {
             contenders.shuffle(using: &world.rng)
             if let winner = contenders.first { collect(winner, id: id) }
         }
-        for i in world.people.indices where world.people[i].collectedToday >= Balance.objectsPerWorkday && world.people[i].journey == nil && world.people[i].position != nil {
+        for i in world.people.indices where world.people[i].collectedToday >= Balance.objectsPerWorkday &&
+            world.people[i].journey == nil && world.people[i].position != nil &&
+            !isFairResidentBusy(world.people[i].id) {
             if let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {
                 send(i, to: home.position, purpose: .home)
             }

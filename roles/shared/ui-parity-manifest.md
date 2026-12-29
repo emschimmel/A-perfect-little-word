@@ -16,6 +16,11 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
   Game rules remain in GameCore/decision log/specs.
 - **Parity target:** same playable functionality, controls, settings, and visible
   states where applicable (D-908). Visual pixel parity is not required.
+- **Localization rule (required):** for every user-facing text label/button/field/state,
+  record the i18n key in the `label/key` column when one exists (preferred: existing
+  App/shared key). WebClient must use key-based localization (`i18n.t(key)`) and must
+  not hardcode UI strings. If no key exists yet, add a key (do not add hardcoded text)
+  and record it here. Use `n/a` only for non-text/icon-only controls.
 - **Update rule (required):** when a Mac UI change is made in `App/`, update this
   manifest in the same change. When server web-sync updates web UI, update the
   `Web status` / notes for affected rows.
@@ -31,7 +36,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 
 ## Global shell / top bar
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | app.window.main | state | A Perfect Little World | `Application/APerfectLittleWorldApp.swift` (`ContentView`) | Main game window; loads selected game/snapshot | partial | `app-main` | Web has own shell/page. |
 | topbar.clock | state | day/time/season/weather | `Application/APerfectLittleWorldApp.swift` (`VillageClock`) | Shows current day/time/season/weather context | partial | `topbar-clock` | |
@@ -52,7 +57,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 
 ## Game selection / lifecycle
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | game.new.menu | menu | `games.new.menu` | `ContentView` | Open new-game menu | partial | `game-new-menu` | |
 | game.new.difficulty | button | `difficulty.<id>` | `ContentView` | Start new game with selected difficulty | partial | `game-new-difficulty` | |
@@ -66,7 +71,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 
 ## Map controls / overlays
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | map.canvas | state | 3D village map | `Features/Map/MapScene.swift`, `SceneBuilder.swift` | Renders current world snapshot on 3D map | partial | `map-canvas` | Web uses browser 3D renderer. |
 | map.zoom | slider | `map.mapZoom` | `ContentView` | Zoom map in/out | partial | `map-zoom` | |
@@ -92,7 +97,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 
 Source: `Features/WorldViews/VillageTables.swift`.
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | tab.map | tab | `table.title.map` | `VillageTables.swift` | Show map tab | partial | `tab-map` | |
 | tab.workers | tab | `table.title.workers` | `VillageTables.swift` | Show workers/residents table | partial | `tab-workers` | |
@@ -106,7 +111,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 
 ## Workers / residents
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | workers.hide_deceased | toggle | `Verberg overleden personen` | `VillageTables.swift` | Hide/show deceased residents | partial | `workers-hide-deceased` | |
 | workers.sort.workplace | button | `worker.sort.workplaceType` | `VillageTables.swift` | Sort by workplace/type | partial | `workers-sort-workplace` | |
@@ -120,7 +125,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 
 ## Houses / buildings / farms / coops / castle
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | house.rename | field/action | editable house name | `VillageTables.swift` | Rename house when allowed | partial | `house-rename` | |
 | house.risk | slider | `house.card.riskSetting` | `VillageTables.swift` | Adjust house risk when allowed | partial | `house-risk` | |
@@ -153,7 +158,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 
 ## Events
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | events.filter.severity | picker | `Severity filter` | `VillageTables.swift` | Filter events by severity | partial | `events-filter-severity` | |
 | events.filter.type | picker | `Event type` | `VillageTables.swift` | Filter events by type | partial | `events-filter-type` | |
@@ -168,7 +173,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 
 Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | settings.title | state | `settings.sheet.title` | `SettingsSheet` | Settings title shown | partial | `settings-title` | |
 | settings.close | button | close button | `SettingsSheet` (`PopupCloseButton`) | Close settings | partial | `settings-close` | |
@@ -195,7 +200,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 
 ## Details / entity panels
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | detail.close | button | popup close | `EntityDetails.swift` (`PopupCloseButton`) | Close detail panel | partial | `detail-close` | |
 | detail.entity | state | entity details panel | `Features/WorldViews/EntityDetails.swift` | Shows selected resident/house/building/farm/coop/castle details | partial | `detail-entity` | |
@@ -206,7 +211,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 
 ## Walk around / interiors / interactions (functional parity)
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | walk.enter | action | enter walk mode | `WalkMode.swift` / `ContentView` | Enter walk-around mode | partial | `walk-enter` | |
 | walk.back_to_map | button | `walk.control.backToMap` | `WalkMode.swift` | Return to map | partial | `walk-back-to-map` | |
@@ -261,7 +266,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 
 These are map-adjacent elements that can be standardized even when 3D rendering differs.
 
-| id | type | label/key | source (App/) | action / visible state | web_status | test_id | notes |
+| id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | map.state.loading | state | loading/empty map | `ContentView` / map scene | Map unavailable/loading state | partial | `map-state-loading` | |
 | map.state.selected_entity | state | selected entity highlight | `MapScene` / selection state | Selected entity is visibly highlighted and detail panel opened | partial | `map-selected-entity` | Renderer differs; behavior same. |

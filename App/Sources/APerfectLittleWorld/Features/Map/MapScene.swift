@@ -1105,6 +1105,16 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
+        let activeRiders = Set(fairRide == nil
+            ? interactionSnapshot?.fair?.residentRides?.active?.riderIDs ?? []
+            : [])
+        for id in Array(fairResidentRiderPoses.keys) {
+            guard let pose = fairResidentRiderPoses[id] else { continue }
+            if !activeRiders.contains(id) ||
+                root.childNode(withName: "workerID:\(id)", recursively: false) !== pose.worker {
+                fairResidentRiderPoses.removeValue(forKey: id)?.restore()
+            }
+        }
         if time > 0, visualBaseline == nil { visualBaseline = time }
         let elapsed = visualPaused ? 0 : min(1, max(0, time - (visualBaseline ?? time)) * visualSpeed * Double(Balance.minutesPerDay) / Balance.realSecondsPerDay)
         VisualMovement.updateFish(in: root, minute: visualMinute + elapsed)
@@ -1301,10 +1311,6 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         guard anchors.count == ride.riderIDs.count else {
             restoreFairResidentRiderPoses()
             return
-        }
-        let riderIDs = Set(ride.riderIDs)
-        for id in fairResidentRiderPoses.keys.filter({ !riderIDs.contains($0) }) {
-            fairResidentRiderPoses.removeValue(forKey: id)?.restore()
         }
         for (id, anchor) in zip(ride.riderIDs, anchors) {
             guard let worker = root.childNode(withName: "workerID:\(id)", recursively: false) else {

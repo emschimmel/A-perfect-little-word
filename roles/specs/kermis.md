@@ -13,11 +13,17 @@ incomplete. A solo Walk visitor can request admission to a reserved site and
 start either ride; payment and ride starts are saved before confirmation.
 In solo play, eligible residents can visit before or after dinner as a household group;
 children travel with an adult, admission is settled on arrival, and souvenirs
-are selected and purchased separately. A household that becomes available
-later in the evening can still make its daily choice if the return fits before
-closing. Two replacement attendants serve free
+are selected and purchased separately. Unaffordable admission skips a visit;
+invalid household financial state encountered while evaluating admission stops
+the simulation instead of silently discarding the choice. A household that
+becomes available later in the evening can still make its daily choice if the
+return fits before closing. Two replacement attendants serve free
 portions at the stalls; each portion is counted and paid, with the queen covering
 any shortfall. A portion served by 18:00 satisfies that resident's dinner once.
+Residents with a current restaurant staff assignment or stock commitment do
+not leave as fair visitors; a household that could not yet choose can do so
+once it becomes free. A completed gatherer's home-return handler does not
+interrupt their fair visit.
 An admitted solo Walk visitor can request a free portion at a staffed counter;
 the portion and payment are saved before confirmation. Group journeys and their return routes
 survive saving and reloading. Starting or joining LAN waits until groups have
@@ -52,8 +58,11 @@ stall after eating at home, without interrupting restaurant commitments or
 leaving children without an adult. The resident enters free and their household
 receives the per-portion wage; a replacement serves when they are absent (D-921).
 Employees who become available later may still leave when a complete return
-before closing is possible. Staff arrivals and departures are settled before
-customer service in the same game minute.
+before closing is possible. Staff work does not prevent the rest of their
+household from making its separate daily visit choice, provided children remain
+supervised. A staff member can also leave after the children have departed with
+their fair escort. Staff arrivals and departures are settled before customer
+service in the same game minute.
 During a fair week, new construction, immigrant roads and buildings, replenished
 resources, and newly placed meadows, bus stations and hotels avoid the reserved
 site and its existing obstacle margin. This reservation expires outside the fair

@@ -146,6 +146,10 @@ final class WalkBusRideSceneView: SCNView {
         hasher.combine(snapshot.buildings.count)
         hasher.combine(snapshot.houses.count)
         hasher.combine(snapshot.roads.count)
+        for worker in snapshot.workers {
+            hasher.combine(worker.id)
+            hasher.combine(worker.fairSouvenir)
+        }
         hasher.combine(style)
         hasher.combine(language.rawValue)
         return hasher.finalize()

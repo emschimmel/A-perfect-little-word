@@ -171,6 +171,7 @@ final class WalkWindowVillage {
             hash.combine(worker.kind); hash.combine(worker.sex); hash.combine(worker.isTanned)
             hash.combine(worker.homeID); hash.combine(worker.dinnerLocation)
             hash.combine(worker.activity); hash.combine(worker.hasUmbrella)
+            hash.combine(worker.fairSouvenir)
         }
         hash.combine(snapshot.castle.position)
         hash.combine(snapshot.castle.name)

@@ -38,6 +38,10 @@
   dinner, the north gate, return before closing, household affordability, and save/reload during
   each journey phase. Check a household that becomes free after dinner can
   still choose to visit, and cannot depart too late to return before closing.
+  Restaurant staff and stock commitments must prevent an individual from
+  leaving as a visitor; check the household can choose when they are cleared.
+  A gatherer who completed the day's collection can visit without the work
+  return handler interrupting the visit or ride.
   Try starting or joining LAN while a group is away, then
   again after it returns; no train connection may start while the group is away.
 - After entering the fair in solo Walk mode, check that hosting and joining
@@ -54,7 +58,10 @@
   enters free, replaces the attendant only at the stall, and receives each
   portion wage in their household. Verify restaurant reservations and stock
   carriers remain untouched, children retain an adult, replacements resume
-  when the worker leaves, and save/reload works during each stage.
+  when the worker leaves, and save/reload works during each stage. Check the
+  employee's household can visit with a child and escort while they work, and
+  that an employee can depart after the escort and child have left together.
+  An unaccompanied child at home must still prevent the departure.
 - For D-915, check a fair
   visitor's positive mood lasts until 22:00 the following day, or until 22:00
   the second day after the visit if they bought a souvenir. Check both expiry
@@ -66,7 +73,8 @@
 - For D-888/D-916, inspect each souvenir
   on its actual carrier, including a child receiving one from an escort. Check
   village and fair views, the seven-day expiry boundary, multiple purchases,
-  weather changes and save/reload.
+  weather changes and save/reload. Check purchases and expiry also refresh the
+  village visible through building, bus, carriage and train windows.
 - For D-895/D-896, check that each actual free resident portion pays its
   attendant from the fair wallet, with the queen covering any shortfall.
   At and before 18:00 it satisfies dinner exactly once, including after reload;
@@ -322,9 +330,10 @@ bugs that another role can fix without guessing.
 - For D-671/D-739, check road widths and junctions in new and existing villages.
   Follow bus and carriage through straight roads, turns and stops: they must fit
   alongside one another and stay completely off sidewalks and their fixtures.
-  At a destination with equally short road approaches, check that the carriage
-  chooses a road cell without a bus stop when one is available. Also check the
-  unresolved single-approach and passing-vehicle cases.
+  At a destination with multiple reachable road approaches, check that the
+  carriage chooses a road cell without a bus stop when one is available,
+  including the bus station stop, without changing travel time. Also check
+  the unresolved single-approach and passing-vehicle cases.
 - For D-740/D-741, confirm the bus avoids the square and that a missing detour
   gains a connected road without losing a saved journey or its passengers.
 - For D-742/D-743, check a growing feast square, buildings around it, pedestrian
