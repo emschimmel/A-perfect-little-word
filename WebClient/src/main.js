@@ -80,14 +80,19 @@ function esc(s) { return String(s ?? '').replaceAll('&','&amp;').replaceAll('<',
 function renderOverview(snapshot) {
   if (!el.overview) return;
   const s = snapshot || {};
+  const season = typeof s.season === 'string' ? s.season : (s.season?.season ?? '-');
+  const queenMoney = s.queen?.moneyEarnedTotal != null && s.queen?.moneySpentTotal != null
+    ? (s.queen.moneyEarnedTotal - s.queen.moneySpentTotal) : '-';
   const stats = [
     ['Dag', s.day ?? '-'],
-    ['Seizoen', s.season ?? '-'],
+    ['Tijd', (() => { const m=Math.floor((s.dayProgress ?? 0)*1440); return `${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; })()],
+    ['Seizoen', season],
     ['Bevolking', (s.workers || []).length],
     ['Gebouwen', (s.buildings || []).length],
     ['Huizen', (s.houses || []).length],
     ['Dieren', (s.animals || []).length],
-    ['Muntstukken (koningin)', s.queenTreasuryCoins ?? s.coins ?? '-'],
+    ['Muntstukken (koningin)', queenMoney],
+    ['Voedsel (koningin)', s.queen?.food ?? '-'],
     ['Schema', s.schemaVersion ?? '-']
   ];
   el.overview.innerHTML = stats.map(([label,value]) => `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div></div>`).join('');
@@ -100,24 +105,26 @@ function renderTables(snapshot) {
   const houses = s.houses || [];
   if (el.peopleBody) {
     const rows = workers.slice(0, 300).map((w) => {
-      const age = (w.age === null || w.age === undefined) ? '' : w.age;
-      const home = w.houseName || w.homeHouseID || '';
-      const task = w.job || w.currentAction || '';
+      const age = (w.age === null || w.age === undefined) ? (w.highestSkillLevel ?? '') : w.age;
+      const home = w.homeName || w.houseName || '';
+      const task = w.activityText || w.activity || w.job || w.currentAction || '';
       return '<tr><td>' + esc(w.name || w.id) + '</td><td>' + esc(w.kind || '') + '</td><td>' + esc(age) + '</td><td>' + esc(task) + '</td><td>' + esc(home) + '</td></tr>';
     }).join('');
     el.peopleBody.innerHTML = rows || '<tr><td colspan="5" class="subtle">Geen bewoners.</td></tr>';
   }
   if (el.buildingsBody) {
     const rows = buildings.slice(0, 400).map((b) => {
-      const pos = ((b.gridPosition && b.gridPosition.x) ?? '-') + ',' + ((b.gridPosition && b.gridPosition.y) ?? '-');
+      const posObj = b.gridPosition || b.position;
+      const pos = posObj ? `${posObj.x},${posObj.y}` : '-';
       return '<tr><td>' + esc(b.name || b.id) + '</td><td>' + esc(b.type || '') + '</td><td>' + esc(b.level ?? '') + '</td><td>' + esc(pos) + '</td></tr>';
     }).join('');
     el.buildingsBody.innerHTML = rows || '<tr><td colspan="4" class="subtle">Geen gebouwen.</td></tr>';
   }
   if (el.housesBody) {
     const rows = houses.slice(0, 400).map((h) => {
-      const pos = ((h.gridPosition && h.gridPosition.x) ?? '-') + ',' + ((h.gridPosition && h.gridPosition.y) ?? '-');
-      const residents = (h.residentIDs || []).length;
+      const posObj = h.gridPosition || h.position;
+      const pos = posObj ? `${posObj.x},${posObj.y}` : '-';
+      const residents = (h.residentIDs || h.residents || []).length;
       return '<tr><td>' + esc(h.name || h.id) + '</td><td>' + esc(h.level ?? '') + '</td><td>' + esc(residents) + '</td><td>' + esc(pos) + '</td></tr>';
     }).join('');
     el.housesBody.innerHTML = rows || '<tr><td colspan="4" class="subtle">Geen huizen.</td></tr>';
@@ -325,6 +332,14 @@ function applySnapshot(responseOrSnapshot, game = null) {
   if (state.activeGameID) el.active.textContent = `${name} (${t('label.day', 'Dag')} ${snapshot.day} ${hh}:${mm})`;
   el.title.textContent = name;
   el.meta.textContent = `${t('label.day', 'Dag')} ${snapshot.day} ${hh}:${mm} · inwoners ${snapshot.workers?.length ?? 0} · schema ${snapshot.schemaVersion ?? '-'}`;
+  if (typeof snapshot.isPaused === 'boolean') {
+    state.isPaused = snapshot.isPaused;
+    el.togglePause.textContent = state.isPaused ? 'Hervat' : 'Pauze';
+  }
+  if (typeof snapshot.speed === 'number' && Number.isFinite(snapshot.speed)) {
+    state.speed = snapshot.speed;
+    if (el.speed) el.speed.value = String(snapshot.speed);
+  }
   const strict = snapshot.queen?.strictness;
   if (strict && el.strictness) el.strictness.value = strict;
   renderSnapshot(snapshot);
