@@ -97,7 +97,9 @@ Confirmation owner:
   coordinated across participants, including concurrent trains and connection
   loss; stale presentation positions alone are not crossing authorization.
   An App-side geometry prerequisite can examine a proposed route against the
-  current two-track envelope and individual swept train positions. Missing
+  current two-track envelope and individual swept train positions. A candidate
+  must pass continuously through the full corridor; merely touching it before
+  bypassing the tracks is not a crossing. Missing
   site, route, topology or footprint data is unknown, not clearance. This
   standalone calculation does not establish an entrance, prove clearance,
   enforce movement or issue grants; the physical crossing remains unimplemented

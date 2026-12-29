@@ -116,7 +116,14 @@ struct RailCrossingGeometry {
                 sections.append(TrackSection(segmentIndex: index, entry: clipped.0, exit: clipped.1))
             }
         }
-        guard !sections.isEmpty else { return nil }
+        guard let firstSection = sections.first, let lastSection = sections.last,
+              abs(firstSection.entry.y - minY) < 1e-8,
+              abs(lastSection.exit.y - maxY) < 1e-8,
+              zip(sections, sections.dropFirst()).allSatisfy({ previous, next in
+                  next.segmentIndex == previous.segmentIndex + 1 &&
+                      abs(previous.exit.x - next.entry.x) < 1e-8 &&
+                      abs(previous.exit.y - next.entry.y) < 1e-8
+              }) else { return nil }
         trackSections = sections
         self.routeMinX = routeMinX
         self.routeMaxX = routeMaxX
