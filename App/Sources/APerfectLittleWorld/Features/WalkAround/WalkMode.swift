@@ -508,7 +508,7 @@ struct WalkCollision {
             if node.hasActions || !node.animationKeys.isEmpty {
                 blockers.insert("Animated outdoor geometry is not represented over time: \(node.name ?? "<unnamed>")")
             }
-            addBounds(node, castleModel: castleModel)
+            addBounds(node, castleModel: castleModel && node.name != "castleDoorPanel")
             for child in node.childNodes { visit(child, castleModel: castleModel) }
         }
 
@@ -886,7 +886,7 @@ enum WalkBridgePassage {
     static func canEnterCastle(visitor: SCNVector3, castle: GridPoint) -> Bool {
         abs(visitor.x - CGFloat(castle.x)) <= 0.30 &&
             visitor.z >= CGFloat(castle.y) - 0.20 &&
-            visitor.z <= CGFloat(castle.y) + DrawbridgeGeometry.hingeOffset + 0.12
+            visitor.z <= CGFloat(castle.y) + 0.80
     }
 
     static func isOnDeck(visitor: SCNVector3, castle: GridPoint) -> Bool {

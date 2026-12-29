@@ -23,7 +23,14 @@ RESOURCES="$BIN_DIR/App_APerfectLittleWorld.bundle"
 SHARED_RESOURCES="$BIN_DIR/Shared_Shared.bundle"
 [ -d "$RESOURCES" ] || { echo "Missing SwiftPM resource bundle: $RESOURCES" >&2; exit 1; }
 [ -d "$SHARED_RESOURCES" ] || { echo "Missing SwiftPM resource bundle: $SHARED_RESOURCES" >&2; exit 1; }
-[ -f "$SHARED_RESOURCES/game-config.yml" ] || { echo "Missing bundled game-config.yml" >&2; exit 1; }
+if [ -f "$SHARED_RESOURCES/Contents/Resources/game-config.yml" ]; then
+  SHARED_RESOURCE_DIR="Contents/Resources"
+elif [ -f "$SHARED_RESOURCES/game-config.yml" ]; then
+  SHARED_RESOURCE_DIR="."
+else
+  echo "Missing game-config.yml in SwiftPM resource bundle: $SHARED_RESOURCES" >&2
+  exit 1
+fi
 
 APP_PARENT="$(dirname "$APP")"
 mkdir -p "$APP_PARENT"
@@ -46,8 +53,12 @@ mkdir -p "$STAGED_APP/Contents/MacOS" "$STAGED_APP/Contents/Resources"
 cp "$BIN" "$STAGED_APP/Contents/MacOS/$EXE"
 cp -R "$RESOURCES" "$STAGED_APP/Contents/Resources/App_APerfectLittleWorld.bundle"
 # Copy the declared resource only: incremental SwiftPM builds can retain removed files.
-mkdir -p "$STAGED_APP/Contents/Resources/Shared_Shared.bundle"
-cp "$SHARED_RESOURCES/game-config.yml" "$STAGED_APP/Contents/Resources/Shared_Shared.bundle/game-config.yml"
+STAGED_SHARED_RESOURCES="$STAGED_APP/Contents/Resources/Shared_Shared.bundle"
+mkdir -p "$STAGED_SHARED_RESOURCES/$SHARED_RESOURCE_DIR"
+if [ "$SHARED_RESOURCE_DIR" = "Contents/Resources" ]; then
+  cp "$SHARED_RESOURCES/Contents/Info.plist" "$STAGED_SHARED_RESOURCES/Contents/Info.plist"
+fi
+cp "$SHARED_RESOURCES/$SHARED_RESOURCE_DIR/game-config.yml" "$STAGED_SHARED_RESOURCES/$SHARED_RESOURCE_DIR/game-config.yml"
 swift scripts/draw-app-icon.swift "$STAGING/AppIcon.iconset"
 iconutil -c icns "$STAGING/AppIcon.iconset" -o "$STAGED_APP/Contents/Resources/AppIcon.icns"
 cat > "$STAGED_APP/Contents/Info.plist" <<PL

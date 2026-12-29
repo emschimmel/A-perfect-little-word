@@ -87,11 +87,12 @@ enum TelephoneBoothLayout {
                 var adjacent = road
                 adjacent.x += x
                 adjacent.y += y
+                let location = TelephoneBoothPosition(road: road, offsetX: x, offsetY: y)
                 if !roads.contains(adjacent) && !occupied.contains(adjacent) &&
-                    !lamps.contains(.init(road: road, offsetX: x, offsetY: y)) &&
-                    !busStops.contains(.init(road: road, offsetX: x, offsetY: y)) &&
+                    !lamps.contains(location) && !busStops.contains(location) &&
+                    !MeadowAccess.obstructs(location, in: snapshot) &&
                     avoidsFixedScenery(road: road, dx: x, dy: y, castle: snapshot.castle.position) {
-                    return TelephoneBoothPosition(road: road, offsetX: x, offsetY: y)
+                    return location
                 }
             }
             return nil

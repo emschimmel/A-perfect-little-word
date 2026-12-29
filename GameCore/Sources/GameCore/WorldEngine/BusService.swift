@@ -557,9 +557,58 @@ extension GameEngine {
         world.busService = service
     }
 
+    private func widenTrainStationApproachWhenIdle() {
+        guard let station = world.trainStation, let service = world.busService,
+              service.phase == .parked, service.secondBus?.phase == .parked,
+              let southEdge = world.squareCells.map(\.y).max() else { return }
+        let (distance, overflow) = station.position.y.subtractingReportingOverflow(southEdge)
+        let roads = Set(world.roads)
+        guard !overflow, distance > 1, distance - 1 <= roads.count else { return }
+        let rows = (southEdge + 1)..<station.position.y
+        let column = station.position.x
+        guard world.people.allSatisfy({ $0.residentBusTrip == nil && $0.plannedBusDeparture == nil }),
+              (world.remoteVisitorBusActions ?? []).isEmpty else { return }
+        if case .bus = world.visitorAction { return }
+
+        let occupied = busOccupiedCells().union(service.stationFootprint)
+        var candidates: [Set<GridPoint>] = []
+        if rows.allSatisfy({ roads.contains(GridPoint(x: column, y: $0)) }) {
+            for offset in [-1, 1] {
+                let (adjacent, overflow) = column.addingReportingOverflow(offset)
+                guard !overflow else { continue }
+                if rows.allSatisfy({ roads.contains(GridPoint(x: adjacent, y: $0)) }) { return }
+                candidates.append(Set(rows.map { GridPoint(x: adjacent, y: $0) }).subtracting(roads))
+            }
+        } else if let added = RoadWideningLayout.stationApproach(
+            station: station.position, square: Set(world.squareCells), roads: roads, occupied: occupied
+        ) {
+            candidates.append(added)
+        }
+        for added in candidates {
+            guard !added.isEmpty, added.isDisjoint(with: occupied),
+                  !RoadWideningLayout.addsPavedBlock(roads: roads, added: added),
+                  let widened = RoadWideningMigration.prepare(
+                    world, expandedRoads: roads.union(added), reserved: service.stationFootprint
+                  ) else { continue }
+            let staged = GameEngine(projecting: widened)
+            staged.world.busService?.stops.removeAll { stop in
+                guard let location = staged.busOffset(stop.road, stop.offsetX, stop.offsetY) else { return false }
+                return added.contains(location)
+            }
+            staged.synchronizeBusStops()
+            guard staged.world.failure == nil, Set(staged.world.roads) == roads.union(added),
+                  let updated = staged.world.busService,
+                  staged.validBusService(updated),
+                  let second = updated.forVehicle(1), staged.validBusService(second) else { continue }
+            world = staged.world
+            return
+        }
+    }
+
     func advanceBusMinute() {
         residentBusStopWindows = []
         guard world.busService != nil else { return }
+        widenTrainStationApproachWhenIdle()
         reconcileVisitorBusDestination()
         synchronizeBusStops()
         guard world.failure == nil else { return }

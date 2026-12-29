@@ -20,6 +20,7 @@ import Testing
             openMinute: 960
             closeMinute: 1320
             souvenirInitialPrice: 10
+            admissionPrice: 100
         """
         func load(_ yaml: String) throws -> FairCalendarConfig {
             try GameConfig.loadFairCalendar(yaml: yaml, minutesPerDay: 1440, daysPerSeason: 20)

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A Perfect Little World (LAN)</title>
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">A Perfect Little World</p>
+            <h1>LAN Server</h1>
+            <p class="subtle">Lokale webfrontend (scaffold). Mac-app blijft leidend op macOS.</p>
+          </div>
+        </header>
+
+        <section class="panel">
+          <div class="row">
+            <button id="refresh-games" class="secondary">Vernieuwen</button>
+            <button id="new-game">Nieuw spel</button>
+          </div>
+          <div id="games" class="games"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Actief spel</h2>
+          <div id="active-game" class="subtle">Geen spel geopend.</div>
+          <div class="row">
+            <button id="close-game" class="secondary" disabled>Opslaan & sluiten</button>
+            <button id="refresh-snapshot" class="secondary" disabled>Snapshot verversen</button>
+          </div>
+          <div class="row">
+            <button id="advance-1" class="secondary" disabled>+1 min</button>
+            <button id="advance-60" class="secondary" disabled>+1 uur</button>
+            <button id="advance-day" class="secondary" disabled>+1 dag</button>
+          </div>
+          <div class="row">
+            <label class="subtle" for="speed">Snelheid</label>
+            <select id="speed" disabled>
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1x</option>
+              <option value="2">2x</option>
+              <option value="5">5x</option>
+            </select>
+            <button id="toggle-pause" class="secondary" disabled>Pauze</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Instellingen (browser)</h2>
+          <label class="subtle" for="language-select">Taal</label>
+          <select id="language-select"></select>
+          <label class="subtle" for="sound-select" style="display:block;margin-top:10px;">Geluid</label>
+          <select id="sound-select"><option value="on">Aan</option><option value="off">Uit</option></select>
+          <label class="subtle" for="strictness-select" style="display:block;margin-top:10px;">Koningin strengheid (spel)</label>
+          <select id="strictness-select">
+            <option value="friendly">friendly</option>
+            <option value="normal">normal</option>
+            <option value="strict">strict</option>
+            <option value="veryStrict">veryStrict</option>
+          </select>
+          <div class="subtle" style="margin-top:8px;">Taal/geluid: per browser. Strengheid: per geopend spel.</div>
+        </section>
+
+        <section class="panel">
+          <h2>Events</h2>
+          <div class="row">
+            <button id="refresh-events" class="secondary">Events verversen</button>
+          </div>
+          <ul id="events" class="events"></ul>
+        </section>
+
+        <section class="panel">
+          <h2>Status</h2>
+          <pre id="status">Klaar.</pre>
+        </section>
+      </aside>
+
+      <main id="main">
+        <div id="topbar">
+          <div id="snapshot-title">3D kaart (scaffold)</div>
+          <div id="snapshot-meta" class="subtle">Open een spel om een snapshot te laden.</div>
+        </div>
+        <div id="scene-wrap">
+          <canvas id="scene"></canvas>
+          <div id="overlay" class="subtle">Touch: slepen om te draaien, pinch/scroll om te zoomen.</div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

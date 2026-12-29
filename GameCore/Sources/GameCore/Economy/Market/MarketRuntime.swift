@@ -20,8 +20,16 @@ extension GameEngine {
     func advanceMarketMinute() {
         guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         refreshMarketStalls(force: false)
-        if world.minute == Balance.workStartMinute {
-            for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) where !world.people[i].isDead && world.people[i].job == nil {
+        if world.minute >= Balance.workStartMinute, world.minute < Balance.dinnerMinute {
+            for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) where
+                !world.people[i].isDead && world.people[i].job == nil &&
+                world.people[i].journey == nil && world.people[i].position == nil &&
+                world.people[i].divineSleeping != true && !hasOngoingSpecialWork(world.people[i]) &&
+                !returningVisitorOrder(world.people[i]) &&
+                !world.people.contains(where: {
+                    !$0.isDead && $0.homeID == world.people[i].homeID &&
+                        $0.job?.kind == .market && $0.shoppedToday
+                }) {
                 beginFoodErrand(i)
             }
         }
@@ -291,8 +299,12 @@ extension GameEngine {
                 let waitingForBus = person.plannedBusDeparture.map {
                     $0.day == world.day && $0.workplaceID == day.buildingID && $0.minute >= world.minute
                 } ?? false
+                let waitingForDeparture = world.minute < departureMinute &&
+                    !earlyDepartureResidentIDs().contains(person.id) &&
+                    person.position == nil && person.journey == nil &&
+                    person.visitorReturningHome != true
                 let failedDeparture = !waitingForBus && person.residentBusTrip == nil &&
-                    person.journey == nil && person.position != market?.position
+                    !waitingForDeparture && person.journey == nil && person.position != market?.position
                 let closing = feast || deferred || world.minute >= day.closeMinute
                 guard failedDeparture || closing else { return nil }
                 return (i, person.journey?.purpose == .workplace)
@@ -314,7 +326,8 @@ extension GameEngine {
             }
             // A seller without a position or journey is still inside their home.
             guard let position = world.people[i].position ??
-                    (feast && world.people[i].journey == nil ? home.position : nil) else {
+                    ((feast || world.minute <= departureMinute) && world.people[i].journey == nil
+                        ? home.position : nil) else {
                 world.simulationError = "Cannot return interrupted market seller \(world.people[i].id) home"
                 return
             }

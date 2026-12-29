@@ -159,6 +159,7 @@ private struct HuntRewardPresentation {
     let questID: ID
     let kind: VisitorItemKind
     let quantity: Int
+    let craftedSubtype: CraftedProductSubtype?
 }
 
 private struct WalkBusSelection {
@@ -913,7 +914,11 @@ struct ContentView: View {
     private func presentNextHuntReward() {
         guard searchReward == nil, controller.persistenceError == nil,
               let pending = snapshot.scavengerHuntPendingRewards.first else { return }
-        let reward = HuntRewardPresentation(questID: pending.questID, kind: pending.kind, quantity: pending.quantity)
+        let subtype = pending.items.first?.craftedSubtype
+        let reward = HuntRewardPresentation(
+            questID: pending.questID, kind: pending.kind, quantity: pending.quantity,
+            craftedSubtype: pending.items.allSatisfy { $0.craftedSubtype == subtype } ? subtype : nil
+        )
         let generation = controller.gameGeneration
         searchReward = reward
         let token = UUID()
@@ -1350,7 +1355,9 @@ struct ContentView: View {
                     HStack {
                         Image(systemName: WalkScavengerItemIcon.symbol(reward.kind))
                         Text(AppLocalization.format("hunt.reward.amount", language: preferences.language,
-                            reward.quantity, WalkCommerceText.item(reward.kind, language: preferences.language)))
+                            reward.quantity, reward.craftedSubtype.map {
+                                WalkCommerceText.crafted($0, language: preferences.language)
+                            } ?? WalkCommerceText.item(reward.kind, language: preferences.language)))
                     }
                 }
                 .padding(18)
@@ -1584,7 +1591,6 @@ struct ContentView: View {
             !hasPopup && trainTravel == nil && visitedVillageAvailable &&
             (activeVillageContext.isLocal || visitedVillageSnapshot != nil)
         return VStack(alignment: .leading, spacing: 8) {
-            villageStockStrip
             ZStack(alignment: .topTrailing) {
                 MapScene(snapshot: activeSnapshot, style: visualStyle, preferences: preferences,
                          selection: Binding(get: { selection }, set: {
@@ -3463,46 +3469,6 @@ struct ContentView: View {
         }
     }
 
-
-    private var villageStockStrip: some View {
-        let resources = visitedVillageAvailable ? activeSnapshot.resourceTotals : []
-        return HStack(alignment: .center, spacing: 10) {
-            Text(preferences.text("map.villageStock"))
-                .font(.caption.bold())
-                .foregroundStyle(.secondary)
-            ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    if resources.isEmpty {
-                        Text(detailText("Not available", preferences))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    ForEach(Array(resources.enumerated()), id: \.offset) { _, resource in
-                        HStack(spacing: 4) {
-                            Text(resourceIcon(resource.resource)).accessibilityHidden(true)
-                            Text(preferences.text(resource.resource.rawValue))
-                            Text(resource.amount, format: .number).monospacedDigit().bold()
-                        }
-                        .font(.caption)
-                        .padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(Color.accentColor.opacity(0.08), in: Capsule())
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func resourceIcon(_ kind: ResourceKind) -> String {
-        switch kind {
-        case .wood: "🪵"
-        case .iron: "⛓️"
-        case .stone: "🪨"
-        case .food: "🍞"
-        case .luxury: "💎"
-        }
-    }
 
     private func stopFollowing() {
         followWorkerID = nil

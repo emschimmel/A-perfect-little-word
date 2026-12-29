@@ -594,11 +594,13 @@ struct WalkCastleInteriorLayer: View {
         ZStack(alignment: .topLeading) {
             if walk.isRidingCarriage {
                 WalkCarriageRideScene(snapshot: snapshot, style: style, language: language,
+                                      fieldOfView: fieldOfView,
                                       visitorAppearance: preferences.walkInteractionAppearance,
                                       visitorLook: walk.avatarLook)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .overlay {
+                    .overlay(alignment: .bottomTrailing) {
                         carriageExitPopup
+                            .padding(12)
                     }
             } else {
                 WalkCastleInteriorScene(snapshot: snapshot, style: style, room: room,

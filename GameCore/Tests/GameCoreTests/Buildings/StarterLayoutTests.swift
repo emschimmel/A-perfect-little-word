@@ -170,14 +170,14 @@ import Testing
         legacy.squareCells = StarterLayout.sorted(StarterLayout.squareCells)
         legacy.squareFootpaths = nil
         legacy.busService = nil
+        legacy.trainStation = nil
         let originalRoads = Set(legacy.roads)
 
         let engine = GameEngine(world: legacy)
 
         let service = try #require(engine.world.busService)
         #expect(engine.world.failure == nil)
-        #expect(service.stops.count == engine.world.houses.count +
-            engine.world.buildings.filter { $0.type == .school }.count)
+        #expect(Set(service.stops.map(\.buildingID)) == Set(engine.world.busStopTargets.map(\.id)))
         let route = try BusRoute.plan(station: service.station,
             stops: service.stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
             roads: Set(engine.world.roads).union([service.station]),

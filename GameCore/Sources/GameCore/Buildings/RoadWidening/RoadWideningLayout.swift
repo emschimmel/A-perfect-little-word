@@ -3,6 +3,76 @@ import Foundation
 /// Deterministic two-cell road footprint. Saved roads remain part of the
 /// footprint; each segment gets one parallel lane.
 enum RoadWideningLayout {
+    /// Find a conservative widening for a bent existing station approach.
+    /// A failed search leaves the saved layout unchanged.
+    static func stationApproach(station: GridPoint, square: Set<GridPoint>,
+                                roads: Set<GridPoint>, occupied: Set<GridPoint>) -> Set<GridPoint>? {
+        guard let southEdge = square.map(\.y).max(), station.y > southEdge else { return nil }
+        let directions = [(0, -1), (-1, 0), (1, 0), (0, 1)]
+        func offset(_ point: GridPoint, _ dx: Int, _ dy: Int) -> GridPoint? {
+            let (x, ox) = point.x.addingReportingOverflow(dx)
+            let (y, oy) = point.y.addingReportingOverflow(dy)
+            return ox || oy ? nil : GridPoint(x: x, y: y)
+        }
+        func usable(_ point: GridPoint) -> Bool {
+            roads.contains(point) && !square.contains(point) &&
+                point.y > southEdge && point.y <= station.y
+        }
+        let starts = directions.compactMap { offset(station, $0.0, $0.1) }.filter(usable)
+        var queue = starts
+        var visited = Set(starts)
+        var parent: [GridPoint: GridPoint] = [:]
+        var cursor = 0
+        var end: GridPoint?
+        while cursor < queue.count {
+            let point = queue[cursor]
+            cursor += 1
+            if directions.contains(where: {
+                offset(point, $0.0, $0.1).map(square.contains) ?? false
+            }) {
+                end = point
+                break
+            }
+            for (dx, dy) in directions {
+                guard let next = offset(point, dx, dy), usable(next),
+                      visited.insert(next).inserted else { continue }
+                parent[next] = point
+                queue.append(next)
+            }
+        }
+        guard var point = end else { return nil }
+        var path = [point]
+        while let previous = parent[point] {
+            point = previous
+            path.append(point)
+        }
+        guard path.count > 1 else { return nil }
+        path.reverse()
+        var widened = roads
+        for (start, end) in zip(path, path.dropFirst()) {
+            let dx = end.x - start.x, dy = end.y - start.y
+            let sides = [(-dy, dx), (dy, -dx)]
+            let candidates = sides.enumerated().compactMap { index, side -> (Int, Set<GridPoint>)? in
+                guard let a = offset(start, side.0, side.1),
+                      let b = offset(end, side.0, side.1) else { return nil }
+                return (index, Set([a, b]).subtracting(widened))
+            }.sorted {
+                $0.1.count == $1.1.count ? $0.0 < $1.0 : $0.1.count < $1.1.count
+            }
+            var placed = false
+            for (_, added) in candidates {
+                guard added.isDisjoint(with: occupied),
+                      !addsPavedBlock(roads: widened, added: added) else { continue }
+                widened.formUnion(added)
+                placed = true
+                break
+            }
+            guard placed else { return nil }
+        }
+        let added = widened.subtracting(roads)
+        return added.isEmpty ? nil : added
+    }
+
     static func addsPavedBlock(roads: Set<GridPoint>, added: Set<GridPoint>) -> Bool {
         let all = roads.union(added)
         for point in added.subtracting(roads) {

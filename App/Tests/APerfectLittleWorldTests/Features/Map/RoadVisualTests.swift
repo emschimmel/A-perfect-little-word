@@ -126,7 +126,7 @@ struct RoadVisualTests {
     func moatApproachRendersAboveOverlappingPavement() throws {
         var snapshot = GameEngine(seed: 12).snapshot
         var approach = snapshot.castle.position
-        approach.y += 1
+        approach.y += 2
         var road = approach
         road.y += 1
         snapshot.roads = [approach, road]
@@ -263,7 +263,7 @@ struct RoadVisualTests {
         #expect(positions[2].y > Double(route[2].y))
 
         let sample = WorkerRouteInterpolator.sample(
-            positions: positions, progress: 0, stepMinutes: [4, 4], elapsedRealSeconds: 0.4166666667,
+            positions: positions, progress: 0, stepMinutes: [4, 4], elapsedRealSeconds: 1.25,
             speed: 1, isPaused: false, isDelayed: false)
         #expect(abs((sample?.position.x ?? .infinity) -
             (positions[0].x + (positions[1].x - positions[0].x) * 0.5)) < 0.000001)

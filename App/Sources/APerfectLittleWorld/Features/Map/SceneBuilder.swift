@@ -14,7 +14,8 @@ enum SeasonalScenery {
 }
 
 struct SceneBuilder {
-    private static let castleMoatRadius: Float = 1.45
+    private static let castleMoatRadius: Float = 1.75
+    private static let castleMoatRadiusX: Float = 1.85
     let snapshot: WorldSnapshot
     let style: VisualStyle
     var telephoneBoothPositions: [TelephoneBoothPosition]? = nil
@@ -53,13 +54,14 @@ struct SceneBuilder {
         let pondZ = castleZ + 12
         let pondOpeningRadiusX: Float = 3.2
         let pondOpeningRadiusZ: Float = 1.8
-        let radius = Self.castleMoatRadius
+        let radiusX = Self.castleMoatRadiusX
+        let radiusZ = Self.castleMoatRadius
         let extent: Float = 1500
         for (width, depth, x, z): (Float, Float, Float, Float) in [
-            (extent - radius, extent * 2, castleX - (extent + radius) / 2, castleZ),
-            (extent - radius, extent * 2, castleX + (extent + radius) / 2, castleZ),
-            (radius * 2, extent - radius, castleX, castleZ - (extent + radius) / 2),
-            (radius * 2, extent - radius, castleX, castleZ + (extent + radius) / 2)
+            (extent - radiusX, extent * 2, castleX - (extent + radiusX) / 2, castleZ),
+            (extent - radiusX, extent * 2, castleX + (extent + radiusX) / 2, castleZ),
+            (radiusX * 2, extent - radiusZ, castleX, castleZ - (extent + radiusZ) / 2),
+            (radiusX * 2, extent - radiusZ, castleX, castleZ + (extent + radiusZ) / 2)
         ] {
             let minX = x - width / 2, maxX = x + width / 2
             let minZ = z - depth / 2, maxZ = z + depth / 2
@@ -73,17 +75,17 @@ struct SceneBuilder {
                 box(root, CGFloat(width), 0.1, CGFloat(depth), x, -0.07, z, ground).name = "ground"
             }
         }
-        groundAroundWater(root, minX: castleX - radius, maxX: castleX + radius,
-                          minZ: castleZ - radius, maxZ: castleZ + radius,
-                          pondX: castleX, pondZ: castleZ, radiusX: radius, radiusZ: radius,
+        groundAroundWater(root, minX: castleX - radiusX, maxX: castleX + radiusX,
+                          minZ: castleZ - radiusZ, maxZ: castleZ + radiusZ,
+                          pondX: castleX, pondZ: castleZ, radiusX: radiusX, radiusZ: radiusZ,
                           color: ground)
-        box(root, CGFloat(radius * 2), 0.1, CGFloat(radius * 2), castleX, -0.19, castleZ, ground).name = "moatGround"
+        box(root, CGFloat(radiusX * 2), 0.1, CGFloat(radiusZ * 2), castleX, -0.19, castleZ, ground).name = "moatGround"
         let square = Set(snapshot.squareCells)
         let roadCells = Set(snapshot.roads)
         func isNearMoat(_ cell: GridPoint) -> Bool {
             let dx = abs(Float(cell.x) - castleX)
             let dz = abs(Float(cell.y) - castleZ)
-            return hypot(max(0, dx - 0.5), max(0, dz - 0.5)) < Self.castleMoatRadius
+            return hypot(max(0, dx - 0.5) / radiusX, max(0, dz - 0.5) / radiusZ) < 1
         }
         let sidewalkCells = Set(snapshot.roads.filter { !square.contains($0) && !isNearMoat($0) })
         let ordinaryRoads = Set(roadCells.filter { !square.contains($0) && !isNearMoat($0) })
@@ -146,15 +148,17 @@ struct SceneBuilder {
         box(bridge, DrawbridgeGeometry.deckWidth, DrawbridgeGeometry.deckThickness, deckLength,
             0, 0, Float(deckLength / 2), Palette.color("#a77a4e"))
         bridge.eulerAngles.x = DrawbridgeGeometry.angle(for: snapshot.castle.bridge)
-        bridgeLever(root, x: castleX + 0.34, y: 0.25, z: castleZ + 0.32,
+        bridgeLever(root, x: castleX + 0.58, y: 0.25, z: castleZ + 0.55,
                     side: "castle", bridgeOpen: snapshot.castle.bridge == .opening ||
                         snapshot.castle.bridge == .open)
-        bridgeLever(root, x: castleX + 0.33, y: 0, z: castleZ + 1.58,
+        bridgeLever(root, x: castleX + 0.58, y: 0,
+                    z: castleZ + Float(DrawbridgeGeometry.bankOffset + 0.08),
                     side: "bank", bridgeOpen: snapshot.castle.bridge == .opening ||
                         snapshot.castle.bridge == .open)
         // A flat approach crosses the hilltop from the door to the hinge.
         let approachColor = Palette.color(snapshot.season.hasSnowCover ? "#e5e9e7" : "#c5a77d")
-        box(root, 0.21, 0.008, 0.315, castleX, 0.254, castleZ + 0.4025, approachColor).name = "castleHillPath"
+        box(root, DrawbridgeGeometry.deckWidth, 0.008, 0.42,
+            castleX, 0.254, castleZ + 0.75, approachColor).name = "castleHillPath"
         // Keep this decorative pond anchored to the fixed castle position.
         // Gatherable replenishment and later village growth must not move it;
         // it remains presentation-only geometry, with no gameplay obstacle.
@@ -252,6 +256,12 @@ struct SceneBuilder {
                                      snapshot.gatherables.map(\.position) + snapshot.meadows.map(\.position) +
                                      (snapshot.trainStation.map { [$0.position] } ?? []) +
                                      [snapshot.castle.position])
+        for meadow in snapshot.meadows {
+            let (approachY, overflow) = meadow.position.y.addingReportingOverflow(1)
+            if !overflow {
+                decorationOccupied.insert(GridPoint(x: meadow.position.x, y: approachY))
+            }
+        }
         if let hotel = snapshot.hotel { decorationOccupied.insert(hotel.position) }
         for booth in boothPositions {
             var adjacent = booth.road
@@ -294,11 +304,11 @@ struct SceneBuilder {
             carriage.position = SCNVector3(Float(position.x), 0, Float(position.y))
             let model = RoyalCarriageVisual.make()
             model.name = "carriageDirection"
-            model.scale = SCNVector3(1.5, 1.5, 1.5)
+            model.scale = SCNVector3(1, 1, 1)
             carriage.addChildNode(model)
             let selectable = SCNNode()
             selectable.name = "select:__queen__"
-            selectable.scale = SCNVector3(1.5, 1.5, 1.5)
+            selectable.scale = SCNVector3(1, 1, 1)
             let hitArea = SCNCylinder(radius: 0.48, height: 0.9)
             hitArea.firstMaterial?.diffuse.contents = Palette.color("#d8ad40")
             hitArea.firstMaterial?.transparency = 0.001
@@ -1182,15 +1192,16 @@ struct SceneBuilder {
         node.position = SCNVector3(Float(cell.x), 0.01, Float(cell.y))
         root.addChildNode(node)
         let stripWidth: Float = 1 / 32
-        let radius = Self.castleMoatRadius
+        let radiusX = Self.castleMoatRadiusX
+        let radiusZ = Self.castleMoatRadius
         for index in 0..<32 {
             let left = Float(cell.x) - 0.5 + Float(index) * stripWidth
             let right = left + stripWidth
             let nearestX = max(0, max(left - castleX, castleX - right))
-            let excluded = sqrt(max(0, radius * radius - nearestX * nearestX))
+            let excluded = radiusZ * sqrt(max(0, 1 - (nearestX / radiusX) * (nearestX / radiusX)))
             let bottom = Float(cell.y) - 0.5
             let top = bottom + 1
-            let intervals = nearestX < radius
+            let intervals = nearestX < radiusX
                 ? [(bottom, min(top, castleZ - excluded)), (max(bottom, castleZ + excluded), top)]
                 : [(bottom, top)]
             for (start, end) in intervals where end > start {
@@ -1232,23 +1243,28 @@ struct SceneBuilder {
     private func castleMoat(_ root: SCNNode, x: Float, z: Float) {
         let water = cylinder(root, CGFloat(Self.castleMoatRadius), 0.025, x, -0.095, z, Palette.color("#528fa0"))
         water.name = "castleMoatWater"
+        water.scale.x = CGFloat(Self.castleMoatRadiusX / Self.castleMoatRadius)
         let bank = SCNNode(geometry: SCNTube(innerRadius: CGFloat(Self.castleMoatRadius) - 0.02,
                                              outerRadius: CGFloat(Self.castleMoatRadius), height: 0.14))
         bank.name = "ground"
         bank.geometry?.firstMaterial?.diffuse.contents = Palette.color("#806d50")
         bank.position = SCNVector3(x, -0.09, z)
+        bank.scale.x = CGFloat(Self.castleMoatRadiusX / Self.castleMoatRadius)
         root.addChildNode(bank)
-        // The circular top also supports the outer edges of both tower bases.
+        // The front edge meets the bridge hinge while the top supports the towers.
         let hill = SCNCone(topRadius: 0.86, bottomRadius: 0.96, height: 0.27)
         hill.firstMaterial?.diffuse.contents = Palette.color(snapshot.season.hasSnowCover ? "#dce9df" : "#85ae68")
         let hillNode = SCNNode(geometry: hill)
         hillNode.name = "castleHill"
-        hillNode.position = SCNVector3(x, 0.115, z)
+        hillNode.position = SCNVector3(x, 0.115, z - 0.2)
+        hillNode.scale.x = 1.52
+        hillNode.scale.z = 1.33
         root.addChildNode(hillNode)
         for side: Float in [-1, 1] {
             let crocodile = SCNNode()
             crocodile.name = "decorativeMoatCrocodile"
-            crocodile.position = SCNVector3(x + side * 1.14, -0.092, z - 0.2)
+            crocodile.position = SCNVector3(x + side * 1.48, -0.092,
+                                           z + (side < 0 ? 0.50 : -0.55))
             crocodile.eulerAngles.y = CGFloat(side) * 0.45
             root.addChildNode(crocodile)
             let body = SCNNode(geometry: SCNSphere(radius: 0.09))
@@ -1410,7 +1426,8 @@ struct SceneBuilder {
                                        centersBySide: [[CGFloat]]? = nil,
                                        windowColor: NSColor? = nil,
                                        finish: Palette.WallFinish? = nil,
-                                       floors: Int = 1) {
+                                       floors: Int = 1,
+                                       frontPassage: (width: CGFloat, height: CGFloat)? = nil) {
         func part(_ node: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat,
                   _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, facade: Bool = false) {
             let geometry = SCNBox(width: w, height: h, length: d, chamferRadius: 0)
@@ -1423,7 +1440,21 @@ struct SceneBuilder {
                                    centerX: x, centerY: y, finish: finish, color: wall)
             }
         }
-        part(parent, width - thickness * 2, height, depth - thickness * 2, 0, height / 2, 0)
+        let coreWidth = width - thickness * 2
+        if let passage = frontPassage {
+            let sideWidth = (coreWidth - passage.width) / 2
+            let openingHeight = min(height, passage.height)
+            for side: CGFloat in [-1, 1] {
+                part(parent, sideWidth, openingHeight, depth - thickness * 2,
+                     side * (passage.width + sideWidth) / 2, openingHeight / 2, 0)
+            }
+            if height > openingHeight {
+                part(parent, coreWidth, height - openingHeight, depth - thickness * 2,
+                     0, (height + openingHeight) / 2, 0)
+            }
+        } else {
+            part(parent, coreWidth, height, depth - thickness * 2, 0, height / 2, 0)
+        }
         for side in 0..<4 {
             let facade = SCNNode()
             facade.name = "windowedFacade:\(side)"
@@ -1433,6 +1464,19 @@ struct SceneBuilder {
             facade.position = SCNVector3(sin(CGFloat(side) * .pi / 2) * (outward - thickness / 2),
                                          0, cos(CGFloat(side) * .pi / 2) * (outward - thickness / 2))
             parent.addChildNode(facade)
+            if side == 0, let passage = frontPassage {
+                let sideWidth = (span - passage.width) / 2
+                let openingHeight = min(height, passage.height)
+                for direction: CGFloat in [-1, 1] {
+                    part(facade, sideWidth, openingHeight, thickness,
+                         direction * (passage.width + sideWidth) / 2, openingHeight / 2, 0, facade: true)
+                }
+                if height > openingHeight {
+                    part(facade, span, height - openingHeight, thickness,
+                         0, (height + openingHeight) / 2, 0, facade: true)
+                }
+                continue
+            }
             let centers = centersBySide?[side] ?? (side.isMultiple(of: 2) ? [-0.37, 0.37] : [-0.22, 0.22])
             let floorCount = max(1, floors)
             let floorHeight = height / CGFloat(floorCount)
@@ -2690,17 +2734,46 @@ struct SceneBuilder {
         }
     }
     private func castle(_ root: SCNNode, x: Float, z: Float, light: Double) {
-        let group = SCNNode(); group.name = "select:__castle__"; group.position = SCNVector3(x, 0.25, z); group.scale = SCNVector3(0.34, 0.34, 0.34); root.addChildNode(group)
+        let group = SCNNode(); group.name = "select:__castle__"; group.position = SCNVector3(x, 0.25, z); group.scale = SCNVector3(0.5, 0.45, 0.45); root.addChildNode(group)
         let wall = Palette.color(snapshot.castle.appearance.wallColorHex)
         let roofColor = snapshot.castle.appearance.roofColorHex.map { Palette.color($0) }
+        let body = SCNNode()
+        body.name = "castleMainBody"
+        body.position.z = -0.5
+        group.addChildNode(body)
         // Two visible floors (ground + first floor), towers above.
-        fourSidedBuildingBody(group, width: 3.4, depth: 2.4, wall: wall, light: light,
-                              height: 1.65, bottom: 0.95)
-        fourSidedBuildingBody(group, width: 3.2, depth: 2.2, wall: wall, light: light,
-                              height: 3.1, bottom: 2.2)
-        // Floor line
-        box(group, 3.45, 0.08, 2.45, 0, 1.65, 0, wall.blended(withFraction: 0.18, of: .black) ?? wall)
-        box(group, 0.75, 1.2, 0.1, 0, 0.6, 1.24, Palette.color("#6f4d39")).name = "castleEntrance"
+        fourSidedBuildingBody(body, width: 3.4, depth: 3.4, wall: wall, light: light,
+                              height: 1.65, bottom: 0.95, frontPassage: (1.8, 2.1))
+        fourSidedBuildingBody(body, width: 3.2, depth: 3.2, wall: wall, light: light,
+                              height: 3.1, bottom: 2.2, frontPassage: (1.8, 2.1))
+        // Keep the decorative floor line clear of the carriage passage.
+        for side: Float in [-1, 1] {
+            box(body, 0.825, 0.08, 3.45, side * 1.3125, 1.65, 0,
+                wall.blended(withFraction: 0.18, of: .black) ?? wall)
+        }
+        for side: Float in [-1, 1] {
+            box(group, 0.12, 2.1, 0.1, side * 0.96, 1.05, 1.24,
+                Palette.color("#6f4d39")).name = "castleEntrance"
+            let door = SCNNode()
+            door.name = side < 0 ? "castleDoor:left" : "castleDoor:right"
+            door.position = SCNVector3(side * 0.90, 0, 1.25)
+            group.addChildNode(door)
+            box(door, 0.90, 1.85, 0.08, -side * 0.45, 0.925, 0,
+                Palette.color("#6f4d39")).name = "castleDoorPanel"
+            for height: Float in [0.35, 1.40] {
+                box(door, 0.85, 0.06, 0.02, -side * 0.45, height, 0.05,
+                    Palette.color("#49372c"))
+            }
+            insetWindow(group, x: CGFloat(side) * 1.25, y: 1.07, z: 1.21,
+                        width: 0.23, height: 0.25,
+                        color: Palette.color(light < 0.1 ? "#ffdc7f" : "#b4dce6"),
+                        barColor: Palette.color("#76543d"), lit: light < 0.1)
+            insetWindow(group, x: CGFloat(side) * 1.25, y: 2.32, z: 1.11,
+                        width: 0.23, height: 0.25,
+                        color: Palette.color(light < 0.1 ? "#ffdc7f" : "#b4dce6"),
+                        barColor: Palette.color("#76543d"), lit: light < 0.1)
+        }
+        box(group, 2.04, 0.12, 0.1, 0, 2.16, 1.24, Palette.color("#6f4d39")).name = "castleEntrance"
         nameplate(group, name: snapshot.castle.name, x: 0, y: 3.25, z: 1.62, width: 1.7, height: 0.38)
         let entranceTarget = SCNNode(geometry: SCNPlane(width: 1.6, height: 2.4))
         entranceTarget.name = "castleEntranceTarget"
@@ -2741,9 +2814,12 @@ struct SceneBuilder {
             box(group, 0.6, 0.32, 0.03, side * 1.85 + 0.28, 5.1, 0.55, Palette.color("#c65c63"))
         }
         if let roofColor {
-            roof(group, radius: 2.25, height: 0.9, x: 0, y: 3.3, z: 0, color: roofColor)
+            let mainRoof = SCNNode()
+            mainRoof.scale.z = 1.3
+            body.addChildNode(mainRoof)
+            roof(mainRoof, radius: 2.25, height: 0.9, x: 0, y: 3.3, z: 0, color: roofColor)
             if snapshot.season.hasSnowCover {
-                roof(group, radius: 2.27, height: 0.92, x: 0, y: 3.33, z: 0, color: Palette.color("#f0f7f7"))
+                roof(mainRoof, radius: 2.27, height: 0.92, x: 0, y: 3.33, z: 0, color: Palette.color("#f0f7f7"))
             }
         }
         let index = snapshot.castle.appearance.layoutIndex
@@ -2751,9 +2827,9 @@ struct SceneBuilder {
         switch index {
         case 1:
             for side: Float in [-1, 1] {
-                box(group, 0.24, 1.1, 0.24, side * 0.62, 0.55, 1.4, wall)
+                box(group, 0.24, 2.1, 0.24, side * 1.08, 1.05, 1.4, wall)
             }
-            if let layoutRoof { box(group, 1.55, 0.18, 0.65, 0, 1.2, 1.35, layoutRoof) }
+            if let layoutRoof { box(group, 2.4, 0.18, 0.65, 0, 2.2, 1.35, layoutRoof) }
         case 2:
             cylinder(group, 0.52, 2.0, -1.65, 1.0, -0.7, wall)
             if let layoutRoof { roof(group, radius: 0.65, height: 0.85, x: -1.65, y: 2.42, z: -0.7, color: layoutRoof, segments: 12) }
@@ -2762,15 +2838,15 @@ struct SceneBuilder {
             if let layoutRoof { roof(group, radius: 0.8, height: 0.6, x: 0, y: 3.1, z: 0, color: layoutRoof) }
         case 4:
             for side: Float in [-1, 1] {
-                box(group, 0.42, 0.5, 0.3, side * 0.85, 1.75, 1.13, wall)
-                if let layoutRoof { box(group, 0.5, 0.1, 0.4, side * 0.85, 2.05, 1.15, layoutRoof) }
+                box(group, 0.42, 0.5, 0.3, side * 1.15, 1.75, 1.13, wall)
+                if let layoutRoof { box(group, 0.5, 0.1, 0.4, side * 1.15, 2.05, 1.15, layoutRoof) }
             }
         case 5:
-            box(group, 1.35, 0.15, 0.5, 0, 1.3, 1.25, wall)
+            box(group, 2.2, 0.15, 0.5, 0, 2.25, 1.25, wall)
             for side: Float in [-1, 1] {
-                box(group, 0.13, 0.45, 0.13, side * 0.6, 1.55, 1.43, wall)
+                box(group, 0.13, 0.45, 0.13, side * 1.0, 2.5, 1.43, wall)
             }
-            box(group, 1.3, 0.1, 0.13, 0, 1.8, 1.43, wall)
+            box(group, 2.1, 0.1, 0.13, 0, 2.75, 1.43, wall)
         default: break
         }
         if index > 0 {

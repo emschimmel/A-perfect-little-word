@@ -121,6 +121,8 @@ time_and_calendar:
     days: 7
     openMinute: 960
     closeMinute: 1320
+    # D-865/D-878: dagelijkse entree per bezoeker.
+    admissionPrice: 100
     # D-886: startprijs per afzonderlijk instelbaar souvenir.
     souvenirInitialPrice: 10
 

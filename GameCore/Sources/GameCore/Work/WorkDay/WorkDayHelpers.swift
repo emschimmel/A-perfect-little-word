@@ -85,6 +85,21 @@ extension GameEngine {
         return missingFood > 0 && house.budget / price < missingFood
     }
 
+    private func eligibleMarketSellers(for houseID: ID) -> [World.Person] {
+        world.people.filter { person in
+            !person.isDead && person.kind == .adult && person.homeID == houseID &&
+                person.pregnancyDueDay == nil && person.divineSleeping != true &&
+                !hasOngoingSpecialWork(person) && !returningMarketSeller(person) &&
+                !returningVisitorOrder(person)
+        }.sorted {
+            let a = max(skill($0, .hunting), skill($0, .farming))
+            let b = max(skill($1, .hunting), skill($1, .farming))
+            if a != b { return a < b }
+            let ta = skill($0, .trading), tb = skill($1, .trading)
+            return ta == tb ? $0.id < $1.id : ta > tb
+        }
+    }
+
     // D-405/D-431: reserve an actual seller before scheduling school or work
     // when food is needed or a household must earn money to buy it.
     func neededFoodSellerIDs() -> Set<ID> {
@@ -116,21 +131,120 @@ extension GameEngine {
                   outward <= Double(Balance.workStartMinute - departure),
                   marketCommonReturnDeparture(from: market.position, homes: [house.position],
                                               earliest: Balance.workStartMinute) != nil else { continue }
-            let eligible = world.people.filter { person in
-                !person.isDead && person.kind == .adult && person.homeID == house.id &&
-                    person.pregnancyDueDay == nil && person.divineSleeping != true &&
-                    !hasOngoingSpecialWork(person) && !returningMarketSeller(person) &&
-                    !returningVisitorOrder(person)
-            }.sorted {
-                let a = max(skill($0, .hunting), skill($0, .farming))
-                let b = max(skill($1, .hunting), skill($1, .farming))
-                if a != b { return a < b }
-                let ta = skill($0, .trading), tb = skill($1, .trading)
-                return ta == tb ? $0.id < $1.id : ta > tb
+            guard let seller = eligibleMarketSellers(for: house.id).first else { continue }
+            if needsFoodMoney && house.food < householdDailyFoodNeed(house) {
+                let foodAvailable = world.houses.indices.contains {
+                    $0 != index && reachableMarketFoodOfferAmount($0) > 0
+                }
+                if !foodAvailable {
+                    let (candidates, _) = autonomousWorkCandidates(
+                        person: seller, houseIndex: index, isSeller: false, hungry: true,
+                        foodShortage: true, decisionStrictness: { .friendly },
+                        earlyDepartureMinute: departure,
+                        isBlocked: { _, building in
+                            self.world.people.filter {
+                                !$0.isDead && self.hasOngoingSpecialWork($0) &&
+                                    $0.job?.buildingID == building.id && $0.job?.finished == false
+                            }.count >= Balance.workerCapacity(level: building.level)
+                        }
+                    )
+                    if candidates.contains(where: {
+                        [.hunting, .plant, .farm].contains($0.kind) && !$0.blocked
+                    }) { continue }
+                }
             }
-            if let seller = eligible.first { sellers.insert(seller.id) }
+            sellers.insert(seller.id)
         }
         return sellers
+    }
+
+    /// Reserve sellers for surplus inputs needed to build the first farm.
+    /// Food sellers remain first and a household still supplies at most one.
+    func neededFarmMaterialSellerIDs(excluding foodSellers: Set<ID>) -> Set<ID> {
+        guard let missing = firstFarmMaterialShortfall() else { return [] }
+        var sellers = Set<ID>()
+        var needed: [ResourceKind: Int] = [.wood: missing.wood, .iron: missing.iron, .stone: missing.stone]
+        for index in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
+            let house = world.houses[index]
+            guard !world.people.contains(where: { $0.homeID == house.id && foodSellers.contains($0.id) }),
+                  let (resource, amount) = marketOfferResource(index), (needed[resource] ?? 0) > 0,
+                  let market = closestMarket(to: house.position) else { continue }
+            let departure = morningDepartureMinute(for: house.id)
+            guard let outward = residentTravelMinutes(from: house.position, to: market.position,
+                                                       departingAt: departure),
+                  outward <= Double(Balance.workStartMinute - departure),
+                  marketCommonReturnDeparture(from: market.position, homes: [house.position],
+                                              earliest: Balance.workStartMinute) != nil else { continue }
+            guard let seller = eligibleMarketSellers(for: house.id).first else { continue }
+            sellers.insert(seller.id)
+            needed[resource] = max(0, (needed[resource] ?? 0) - amount)
+        }
+        return sellers
+    }
+
+    func neededFarmMaterialGatherers(excluding reserved: Set<ID>) -> [ID: World.WorkKind] {
+        guard world.buildings.contains(where: { $0.type == .market }),
+              let missing = firstFarmMaterialShortfall() else { return [:] }
+        var result: [ID: World.WorkKind] = [:]
+        for (resource, kind, amount) in [(ResourceKind.wood, World.WorkKind.wood, missing.wood),
+                                         (.iron, .iron, missing.iron), (.stone, .stone, missing.stone)] {
+            guard amount > 0 else { continue }
+            var offered = 0
+            for index in world.houses.indices {
+                guard world.people.contains(where: {
+                    reserved.contains($0.id) && $0.homeID == world.houses[index].id
+                }), let offer = marketOfferResource(index), offer.0 == resource else { continue }
+                offered += min(Int.max - offered, offer.1)
+            }
+            var availableToQueen = offered
+            for house in world.houses.sorted(by: { $0.id < $1.id }) {
+                guard house.food >= householdDailyFoodNeed(house),
+                      house.budget >= Balance.basicMarketPrice,
+                      world.people.contains(where: {
+                          !$0.isDead && $0.kind == .adult && $0.homeID == house.id
+                      }) else { continue }
+                let shortfall = upgradeShortfall(house)
+                let demand: Int
+                switch resource {
+                case .wood: demand = shortfall?.wood ?? 0
+                case .iron: demand = shortfall?.iron ?? 0
+                case .stone: demand = craftStoneShortfall(house)
+                default: demand = 0
+                }
+                availableToQueen -= min(availableToQueen, demand)
+            }
+            guard availableToQueen < amount else { continue }
+            for person in world.people.sorted(by: { $0.id < $1.id }) {
+                guard !reserved.contains(person.id), result[person.id] == nil,
+                      !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
+                      person.divineSleeping != true, !hasOngoingSpecialWork(person),
+                      !returningMarketSeller(person), !returningVisitorOrder(person),
+                      let h = world.houses.firstIndex(where: { $0.id == person.homeID }),
+                      householdHasAdultLearningFood(world.houses[h]) else { continue }
+                let house = world.houses[h]
+                if offered == 0, (upgradeShortfall(house)?.bricks ?? 0) > 0,
+                   !world.people.contains(where: {
+                       !$0.isDead && $0.homeID == house.id &&
+                           skill($0, .stoneWorking) >= Balance.brickCraftMinimumSkill
+                   }) {
+                    continue
+                }
+                let (candidates, _) = autonomousWorkCandidates(
+                    person: person, houseIndex: h, isSeller: false, hungry: false,
+                    decisionStrictness: { .friendly },
+                    earlyDepartureMinute: morningDepartureMinute(for: world.houses[h].id),
+                    isBlocked: { _, building in
+                        self.world.people.filter {
+                            !$0.isDead && self.hasOngoingSpecialWork($0) &&
+                                $0.job?.buildingID == building.id && $0.job?.finished == false
+                        }.count >= Balance.workerCapacity(level: building.level)
+                    })
+                guard candidates.contains(where: { $0.kind == kind && !$0.blocked }) else { continue }
+                result[person.id] = kind
+                return result
+            }
+        }
+        return result
     }
 
     func reachableMarketFoodOfferAmount(

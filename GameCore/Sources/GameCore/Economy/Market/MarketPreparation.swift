@@ -233,6 +233,19 @@ extension GameEngine {
             if missing.iron > 0, h.iron > 0 { return (.iron, h.iron) }
             if missing.stone > 0, h.stone > 0 { return (.stone, h.stone) }
         }
+        let target = h.food >= need ? upgradeRequirements(h) : nil
+        let wood = max(0, h.wood - (target?.wood ?? 0))
+        let iron = max(0, h.iron - (target?.iron ?? 0))
+        let stone = max(0, h.stone - craftStoneReserve(h))
+        let anotherHouseNeedsFood = world.houses.contains {
+            $0.id != h.id && $0.food < householdDailyFoodNeed($0)
+        }
+        if h.food >= need, !(h.food > reserve && anotherHouseNeedsFood),
+           let missing = firstFarmMaterialShortfall() {
+            if missing.wood > 0, wood > 0 { return (.wood, wood) }
+            if missing.iron > 0, iron > 0 { return (.iron, iron) }
+            if missing.stone > 0, stone > 0 { return (.stone, stone) }
+        }
         if h.food > reserve {
             guard let stock = houseFoodInventory(at: house),
                   let amount = stock.maximumWholeTransfer(upTo: h.food - reserve) else {
@@ -250,14 +263,10 @@ extension GameEngine {
         }
         if let item = h.farmItems?.first { return (.luxury, h.farmItems!.filter { $0 == item }.count) }
         // D-387: survival takes priority over reserving raw upgrade stock.
-        let target = h.food >= need ? upgradeRequirements(h) : nil
-        let wood = max(0, h.wood - (target?.wood ?? 0))
-        let iron = max(0, h.iron - (target?.iron ?? 0))
         let bricks = max(0, h.bricks - (target?.bricks ?? 0))
         if bricks > 0 { return (.luxury, bricks) }
         if wood > 0 { return (.wood, wood) }
         if iron > 0 { return (.iron, iron) }
-        let stone = max(0, h.stone - craftStoneReserve(h))
         if stone > 0 { return (.stone, stone) }
         if h.nails > 0 { return (.luxury, h.nails) }
         if let item = (h.identifiedGoods ?? []).first(where: { $0.quantity > 0 }) {

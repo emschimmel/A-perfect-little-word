@@ -9,6 +9,25 @@ struct SidewalkLocation: Hashable {
 
 typealias TelephoneBoothPosition = SidewalkLocation
 
+enum MeadowAccess {
+    static let horseRadius: CGFloat = 0.24
+    static let gateOffset: CGFloat = 0.66
+    static let approachOffset: CGFloat = 1.10
+
+    static func obstructs(_ location: SidewalkLocation, in snapshot: WorldSnapshot) -> Bool {
+        let x = Double(location.road.x) + Double(location.offsetX) * PedestrianRouteProjection.sidewalkOffset
+        let y = Double(location.road.y) + Double(location.offsetY) * PedestrianRouteProjection.sidewalkOffset
+        // The largest sidewalk fixture has a 0.065 half-width; retain a small clearance.
+        let clearance = Double(horseRadius) + 0.065 + 0.01
+        return snapshot.meadows.contains { meadow in
+            let dx = x - Double(meadow.position.x)
+            let dy = y - Double(meadow.position.y)
+            return abs(dx) <= clearance &&
+                dy >= Double(gateOffset) - clearance && dy <= Double(approachOffset) + clearance
+        }
+    }
+}
+
 enum BusStationLayout {
     static func footprint(in snapshot: WorldSnapshot) -> Set<GridPoint> {
         guard let bus = snapshot.busService else { return [] }
@@ -46,7 +65,7 @@ enum StreetLampLayout {
                     adjacent.y += dy
                     let location = SidewalkLocation(road: road, offsetX: dx, offsetY: dy)
                     return roads.contains(adjacent) || clearance.contains(adjacent) || stationFootprint.contains(adjacent) ||
-                        busStops.contains(location) ? nil : location
+                        busStops.contains(location) || MeadowAccess.obstructs(location, in: snapshot) ? nil : location
                 }
             }
 

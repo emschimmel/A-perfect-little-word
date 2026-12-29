@@ -31,5 +31,6 @@ enum TimeRulesApplier {
         Balance.fairOpenMinute = config.openMinute
         Balance.fairCloseMinute = config.closeMinute
         Balance.fairSouvenirInitialPrice = config.souvenirInitialPrice
+        Balance.fairAdmissionPrice = config.admissionPrice
     }
 }

@@ -33,7 +33,8 @@ The project is developed on two Macs and shared through a **private git remote**
 
 The app supports macOS **14 or newer** (D-27). The runtime remains local-only,
 with opt-in local-network multiplayer as a proposed exception in
-[`roles/specs/multiplayer.md`](roles/specs/multiplayer.md) (D-764). There is no
+[`roles/specs/multiplayer.md`](roles/specs/multiplayer.md) (D-764) and an
+opt-in local-network web frontend alongside the macOS app (D-908). There is no
 internet matchmaking or cloud storage. Git is only for moving source code.
 Saves and databases stay local to each machine and are never committed.
 
@@ -94,11 +95,12 @@ decision log; sub-agents must not invent or silently decide game rules.
    simulation owns game logic; persistence owns the database; the front-end owns
    SwiftUI; QA owns tests. Do not put game logic in the UI, and do not let
    `GameCore` import SwiftUI or SQLite.
-5. **No internet or cloud runtime.** The only planned runtime-network exception
-   is opt-in local-network multiplayer in
-   [`roles/specs/multiplayer.md`](roles/specs/multiplayer.md) (D-764). No
+5. **No internet or cloud runtime.** Runtime-network exceptions are local-only
+   and opt-in: proposed local-network multiplayer in
+   [`roles/specs/multiplayer.md`](roles/specs/multiplayer.md) (D-764), and a
+   local-network web frontend alongside the preserved macOS app (D-908). No
    analytics, telemetry, third-party APIs, internet matchmaking or cloud saves.
-   Do not implement networking until its open rules are decided.
+   Do not implement these modes until their open rules are decided.
 6. **Never store secrets.** No API keys, tokens, credentials, certificates, or
    `.env` files in the repo.
 7. **Do not install Xcode, add package dependencies, or change the deployment
@@ -315,7 +317,8 @@ blocked items.
 
 - One development Mac for building and verification (D-469); private git remote
   (D-26); minimum macOS 14 (D-27). No internet or cloud runtime; proposed LAN
-  multiplayer is opt-in and saves stay local to each machine.
+  multiplayer and the LAN web frontend (D-908) are opt-in local exceptions, and
+  saves stay local to each machine.
 - One day = 5 real minutes; pause stops time; speed only changes how fast days
   pass, not what happens in a day.
 - Breakfast ends at 06:30 and residents must return home by the 18:00 evening
@@ -379,7 +382,8 @@ blocked items.
   player settings (D-54/D-58). Strictness defaults to friendly; D-90 defines
   relative interventions. D-92 defines household child limits, relocation and
   extreme-strictness consequences; D-398 and D-389 settle triggers and birth-rule interactions.
-- D-204–D-209 specify a complete local event history, Dutch/English settings,
+- D-204–D-209 specify a complete local event history, language settings (all
+  languages with translation files, D-909; not limited to Dutch/English),
   per-type severity and subscriptions, filters, and dismissible two-second
   side notifications. The current engine↔UI contract is v41; risk settings are
   represented in the snapshot under D-417–D-425, and generated thematic building

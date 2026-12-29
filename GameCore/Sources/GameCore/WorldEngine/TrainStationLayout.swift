@@ -1,6 +1,8 @@
 import Foundation
 
 enum TrainStationLayout {
+    static let distanceFromSquare = 9
+
     struct Site {
         var position: GridPoint
         var roadExtension: Set<GridPoint>
@@ -20,7 +22,7 @@ enum TrainStationLayout {
         guard let southEdge = squareCells.map(\.y).max(),
               let westEdge = squareCells.map(\.x).min(),
               let eastEdge = squareCells.map(\.x).max() else { return nil }
-        let (stationY, overflow) = southEdge.addingReportingOverflow(9)
+        let (stationY, overflow) = southEdge.addingReportingOverflow(distanceFromSquare)
         let (firstRoadY, firstOverflow) = southEdge.addingReportingOverflow(1)
         guard !overflow, !firstOverflow else { return nil }
 

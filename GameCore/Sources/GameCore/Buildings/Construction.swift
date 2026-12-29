@@ -390,6 +390,24 @@ extension GameEngine {
         return output > max(WorkRules.ObjectKind.plant.fullDayYield, WorkRules.ObjectKind.wildAnimal.fullDayYield)
     }
 
+    /// D-910: make the first farm's missing inputs available before the
+    /// village has to rely exclusively on gathering. Household reserves and
+    /// immediate food needs retain their existing priority.
+    func firstFarmMaterialShortfall() -> (wood: Int, iron: Int, stone: Int)? {
+        guard workplaceBuildings(.farm).isEmpty,
+              !world.allConstructionProjects.contains(where: {
+                  $0.isNew && WorkplaceGroup.farm.buildingTypes.contains($0.building.type)
+              }),
+              let builderSkill = world.people.filter({
+                  !$0.isDead && $0.kind == .adult && $0.pregnancyDueDay == nil
+              }).map({ skill($0, .buildingEfficiency) }).max(),
+              builderSkill >= Balance.minimumWorkSkill else { return nil }
+        let cost = projectMaterials(level: Balance.starterLevel, skill: builderSkill)
+        return (max(0, cost.0 - world.queenWood),
+                max(0, cost.1 - world.queenIron),
+                max(0, cost.2 - world.queenStone))
+    }
+
     func prepareConstruction(for worker: World.Person, housingOnly: Bool = false,
                              farmOnly: Bool = false) -> World.ConstructionProject? {
         guard let home = world.houses.first(where: { $0.id == worker.homeID }) else { return nil }
@@ -490,6 +508,31 @@ extension GameEngine {
             let project = World.ConstructionProject(building: building, isNew: false, targetLevel: target, payerHouseID: home.id, wood: costs.0, iron: costs.1, masonry: costs.2)
             if startConstructionProject(project) { emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)]); return .project(project) }
         }
+        // A household without an available builder can still fund its own
+        // upgrade when another resident can reach and perform the work.
+        for house in world.houses.sorted(by: { $0.id < $1.id }) where house.id != home.id {
+            guard householdWantsUpgrade(house), house.level < Balance.maximumHouseLevel,
+                  house.food >= householdDailyFoodNeed(house),
+                  world.constructionProject(id: house.id) == nil, reachable(house.position),
+                  !world.people.contains(where: {
+                      !$0.isDead && $0.kind == .adult && $0.homeID == house.id &&
+                          $0.pregnancyDueDay == nil && $0.divineSleeping != true &&
+                          !hasOngoingSpecialWork($0) &&
+                          skill($0, .buildingEfficiency) >= Balance.minimumWorkSkill
+                  }) else { continue }
+            let target = house.level + 1
+            let costs = houseUpgradeMaterials(level: target, skill: level)
+            let building = World.Building(id: house.id, name: house.name, type: .house,
+                                          position: house.position, level: house.level)
+            let project = World.ConstructionProject(building: building, isNew: false,
+                targetLevel: target, payerHouseID: house.id, wood: costs.0,
+                iron: costs.1, masonry: costs.2)
+            if startConstructionProject(project) {
+                emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building) +
+                     [EventFact(key: "targetLevel", text: nil, number: target, entityID: nil)])
+                return .project(project)
+            }
+        }
         return .continueToVillage
     }
 
@@ -542,6 +585,12 @@ extension GameEngine {
                 workplaceBuildings($0).isEmpty && workplaceProductShortage($0)
         })
         var needed = WorkplaceCapacity.needed(world.workplaceDemandStreaks ?? []).union(missing)
+        // D-910: plan the first farm even when gathering currently meets food
+        // needs. prepareHousingConstruction has already handled own upgrades.
+        let firstFarmNeeded = firstFarmMaterialShortfall() != nil
+        if firstFarmNeeded {
+            needed.insert(.farm)
+        }
         // D-724: restaurant can be built when someone reaches Cooking level 10.
         if canCookRestaurant && workplaceBuildings(.restaurant).isEmpty {
             needed.insert(.restaurant)
@@ -553,10 +602,19 @@ extension GameEngine {
         }
         // D-788: prefer the first restaurant among otherwise eligible workplaces.
         var groups = workplaceGroupsInOrder(needed)
+        if firstFarmNeeded, let index = groups.firstIndex(of: .farm) {
+            groups.remove(at: index)
+            groups.append(.farm)
+        }
         if canCookRestaurant, workplaceBuildings(.restaurant).isEmpty,
            let index = groups.firstIndex(of: .restaurant) {
             groups.remove(at: index)
             groups.insert(.restaurant, at: 0)
+        }
+        if firstFarmNeeded, let farm = groups.firstIndex(of: .farm),
+           let restaurant = groups.firstIndex(of: .restaurant), farm > restaurant {
+            groups.remove(at: farm)
+            groups.insert(.farm, at: restaurant)
         }
         // D-828: when mood/desire is high, prioritize restaurant among eligible groups.
         if canCookRestaurant, restaurantBuildDesireScore() >= 2,

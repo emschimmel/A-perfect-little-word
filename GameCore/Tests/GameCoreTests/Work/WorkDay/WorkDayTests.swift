@@ -7,10 +7,19 @@ import Testing
         var world = World(seed: 12)
         world.firstMarketEligibleDay = nil
         world.buildings.removeAll { $0.type == .market }
-        world.people[0].skills = [.init(skill: .woodGathering, level: 1)]
-        world.people[1].skills = [.init(skill: .ironGathering, level: 1)]
-        world.people[2].skills = [.init(skill: .stoneGathering, level: 1)]
-        world.people[3].skills = [.init(skill: .hunting, level: 1)]
+        for (type, position) in [
+            (BuildingType.ironGathererOffice, GridPoint(x: 11, y: 11)),
+            (.stoneGathererOffice, GridPoint(x: 14, y: 11)),
+            (.huntingOffice, GridPoint(x: 15, y: 12))
+        ] {
+            if let index = world.buildings.firstIndex(where: { $0.type == type }) {
+                world.buildings[index].position = position
+            }
+        }
+        world.people[0].skills = [.init(skill: .woodGathering, level: 2)]
+        world.people[1].skills = [.init(skill: .ironGathering, level: 2)]
+        world.people[2].skills = [.init(skill: .stoneGathering, level: 2)]
+        world.people[3].skills = [.init(skill: .hunting, level: 2)]
         let engine = GameEngine(world: world)
         engine.advance(minutes: Balance.breakfastMinute)
         let foodAfterBreakfast = engine.world.houses.reduce(0) { $0 + $1.food }
@@ -48,7 +57,6 @@ import Testing
     @Test func craftAndFarmUseInputsAndDelivery() {
         var world = World(seed: 5)
         for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
-        for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.buildings = []
         world.gatherables = []
         world.people[0].skills = [SkillLevel(skill: .woodWorking, level: 1)]
@@ -69,7 +77,8 @@ import Testing
         #expect(engine.world.people[1].job?.kind == .farm)
         engine.advance(minutes: Balance.dinnerMinute - Balance.breakfastMinute)
         #expect(engine.world.houses[0].goods == 10)
-        #expect(engine.world.houses[0].food == 20)
+        #expect(engine.world.buildings.first { $0.type == .farmPlants }?.farmProductionAmount == 70)
+        #expect(engine.world.houses[0].food == 30 - 20 + 70)
     }
 
     @Test func wagePriorityAndFullPortions() {
@@ -194,13 +203,9 @@ import Testing
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         #expect(try encoder.encode(engine.world) == encoder.encode(restored.world))
-        // A collected egg (seeded animal stream) adds food independently of the wage logic under test.
         let houseID = world.houses[0].id
-        let collectedEggs = engine.world.events.filter {
-            $0.kind == .coopLifecycle && $0.facts.contains { $0.text == "collected" } &&
-                $0.facts.contains { $0.key == "house" && $0.entityID == houseID }
-        }.count
-        #expect(engine.world.houses[0].food == 30 + collectedEggs * Balance.eggFood)
+        #expect(engine.world.foodWagePaidIDs?.contains(world.people[0].id) == true)
+        #expect(engine.world.foodWageCredits?.first { $0.houseID == houseID }?.amount == Balance.foodWage)
         #expect(engine.world.queenFood == 65)
     }
 
@@ -239,8 +244,11 @@ import Testing
         e.advance(minutes: Balance.breakfastMinute)
         #expect(e.world.people[0].job?.kind == .craftStone)
         #expect(e.world.houses[0].stone == 0)
-        let expected = try #require(e.world.people[0].job?.output)
+        let plannedOutput = try #require(e.world.people[0].job?.output)
+        #expect(plannedOutput > 0)
         e.advance(minutes: Balance.dinnerMinute - e.world.minute)
+        let expected = try #require(e.world.people[0].productionToday?.first { $0.resource == .luxury }?.amount)
+        #expect(expected > 0)
         #expect(e.world.houses[0].bricks == 15 + expected)
         e.world.houses[0].food = 30
         let needed = try #require(e.upgradeRequirements(e.world.houses[0])).bricks
@@ -254,13 +262,21 @@ import Testing
         w.houses[1].level = 3; w.houses[1].riskLevel = 6; w.generalRiskLevel = 6
         w.buildings.append(.init(id: w.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
         w.houses[0].food = 0; w.houses[1].food = 100
+        w.houses[1].budget = 0
         w.houses[0].iron = 20
         w.people[0].skills = [.init(skill: .farming, level: 1)]
         w.people[1].skills = [.init(skill: .stoneWorking, level: 6)]
         w.people[2].skills = [.init(skill: .hunting, level: 10), .init(skill: .teaching, level: 10)]
         w.people[3].skills = []
-        // Keep this learning-priority fixture within the current walking window.
-        w.houses[1].position = GridPoint(x: 3, y: -1)
+        // A separate seller lets both the teacher and learner attend school.
+        var seller = w.people[3]
+        seller.id = w.nextID
+        w.nextID += 1
+        seller.skills = [.init(skill: .trading, level: 10)]
+        w.people.append(seller)
+        if let school = w.buildings.firstIndex(where: { $0.type == .school }) {
+            w.buildings[school].position = GridPoint(x: 14, y: 11)
+        }
         let e = GameEngine(world: w)
         e.assignJobs()
         #expect(e.world.people[2...3].contains { $0.job?.studySkill == .stoneWorking })
@@ -271,13 +287,11 @@ import Testing
         for seed in UInt64(1)...12 {
             var w = World(seed: seed)
             w.houses[1].level = 3; w.houses[1].riskLevel = 6; w.generalRiskLevel = 6
-            w.buildings.append(.init(id: w.nextID, name: "Market", type: .market, position: GridPoint(x: 4, y: 4)))
-            w.nextID += 1
             w.houses[0].food = 100; w.houses[1].food = 100
+            w.houses.indices.forEach { w.houses[$0].budget = 0 }
             w.people[0].skills = [.init(skill: .teaching, level: 10), .init(skill: .stoneWorking, level: 6), .init(skill: .farming, level: 1)]
             w.people[1].skills = [.init(skill: .stoneWorking, level: 6)]
             w.people[2].skills = [.init(skill: .farming, level: 1)]; w.people[3].skills = []
-            w.houses[1].position = GridPoint(x: 3, y: -1)
             let a = GameEngine(world: w)
             let b = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w)))
             a.assignJobs(); b.assignJobs()
@@ -291,12 +305,14 @@ import Testing
 
     @Test func woodGathererPrioritizesOwnUpgradeOverVillageBuild() {
         var w = World(seed: 55)
+        w.buildings.removeAll { $0.type == .school }
         w.houses[0].food = 100; w.houses[0].wood = 0
         w.people[0].skills = [.init(skill: .woodGathering, level: 1), .init(skill: .buildingEfficiency, level: 5)]
         w.people[0].skills.append(.init(skill: .farming, level: 1))
         w.queenWood = 100; w.queenIron = 100; w.queenStone = 100
-        // The gathering office must be reachable for this work-priority check.
-        w.houses[0].position = GridPoint(x: 6, y: -1)
+        if let office = w.buildings.firstIndex(where: { $0.type == .woodGathererOffice }) {
+            w.buildings[office].position = GridPoint(x: 11, y: 11)
+        }
         let e = GameEngine(world: w)
         e.assignJobs()
         #expect(e.world.people[0].job?.kind == .wood)

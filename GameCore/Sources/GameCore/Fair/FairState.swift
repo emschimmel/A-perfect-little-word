@@ -1,3 +1,4 @@
+import Foundation
 import Shared
 
 /// The initial assortment (D-885).
@@ -7,6 +8,31 @@ public enum FairSouvenirKind: String, Codable, CaseIterable, Sendable {
 
 public enum FairSouvenirPriceError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, invalidPrice
+}
+
+enum FairVisitor: Equatable {
+    case local
+    case remote(playerID: String, requestID: UUID, day: Int)
+}
+
+enum FairVisitorAdmissionError: Error, Equatable {
+    case gameOver, simulationFailed, fairClosed, invalidVisitor, staleRequest, requestConflict, walletOverflow
+}
+
+enum FairVisitorAdmissionResult: String, Codable, Equatable, Sendable {
+    case charged, alreadyPaid
+}
+
+private struct FairRemoteVisitorAdmission: Codable, Sendable {
+    let playerID: String
+    let day: Int
+}
+
+private struct FairRemoteAdmissionReceipt: Codable, Sendable {
+    let requestID: UUID
+    let playerID: String
+    let day: Int
+    let result: FairVisitorAdmissionResult
 }
 
 /// Prices are saved per game and changed independently (D-886–D-891).
@@ -59,11 +85,15 @@ struct FairState: Codable, Sendable {
     /// Only editions actually reached by this simulation are recorded.
     var editionStartDays: [Int] = []
     var souvenirPrices = FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
+    var localVisitorAdmissionDay: Int?
+    private var remoteVisitorAdmissions: [FairRemoteVisitorAdmission] = []
+    private var remoteAdmissionReceipts: [FairRemoteAdmissionReceipt] = []
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case wallet, editionStartDays, souvenirPrices
+        case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
+        case remoteAdmissionReceipts
     }
 
     init(from decoder: Decoder) throws {
@@ -73,6 +103,13 @@ struct FairState: Codable, Sendable {
         souvenirPrices = container.contains(.souvenirPrices)
             ? try container.decode(FairSouvenirPrices.self, forKey: .souvenirPrices)
             : FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
+        localVisitorAdmissionDay = try container.decodeIfPresent(Int.self, forKey: .localVisitorAdmissionDay)
+        remoteVisitorAdmissions = try container.decodeIfPresent(
+            [FairRemoteVisitorAdmission].self, forKey: .remoteVisitorAdmissions
+        ) ?? []
+        remoteAdmissionReceipts = try container.decodeIfPresent(
+            [FairRemoteAdmissionReceipt].self, forKey: .remoteAdmissionReceipts
+        ) ?? []
         guard wallet >= 0 else {
             throw DecodingError.dataCorruptedError(forKey: .wallet, in: container,
                 debugDescription: "Fair wallet cannot be negative.")
@@ -83,6 +120,19 @@ struct FairState: Codable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .editionStartDays, in: container,
                 debugDescription: "Fair edition start days must be positive, unique and sorted.")
         }
+        let playerIDs = remoteVisitorAdmissions.map(\.playerID)
+        guard localVisitorAdmissionDay.map({ $0 > 0 }) ?? true,
+              remoteVisitorAdmissions.allSatisfy({
+                  $0.day > 0 && Self.validPlayerID($0.playerID)
+              }), playerIDs == playerIDs.sorted(), Set(playerIDs).count == playerIDs.count else {
+            throw DecodingError.dataCorruptedError(forKey: .remoteVisitorAdmissions, in: container,
+                debugDescription: "Fair visitor admissions must have valid days and unique sorted player IDs.")
+        }
+        guard remoteAdmissionReceipts.allSatisfy({ $0.day > 0 && Self.validPlayerID($0.playerID) }),
+              Set(remoteAdmissionReceipts.map(\.requestID)).count == remoteAdmissionReceipts.count else {
+            throw DecodingError.dataCorruptedError(forKey: .remoteAdmissionReceipts, in: container,
+                debugDescription: "Fair admission receipts must have valid days, player IDs and unique request IDs.")
+        }
     }
 
     mutating func beginEditionIfNeeded(day: Int) {
@@ -91,9 +141,79 @@ struct FairState: Codable, Sendable {
         editionStartDays.append(start)
         editionStartDays.sort()
     }
+
+    private static func validPlayerID(_ playerID: String) -> Bool {
+        !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && playerID.count <= 128
+    }
+
+    func replayedAdmission(_ visitor: FairVisitor)
+        -> Result<FairVisitorAdmissionResult, FairVisitorAdmissionError>? {
+        guard case let .remote(playerID, requestID, day) = visitor else { return nil }
+        guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
+        guard day > 0 else { return .failure(.staleRequest) }
+        guard let receipt = remoteAdmissionReceipts.first(where: { $0.requestID == requestID }) else {
+            return nil
+        }
+        guard receipt.playerID == playerID, receipt.day == day else { return .failure(.requestConflict) }
+        return .success(receipt.result)
+    }
+
+    mutating func recordVisitorAdmission(_ visitor: FairVisitor, day: Int)
+        -> Result<FairVisitorAdmissionResult, FairVisitorAdmissionError> {
+        if let replay = replayedAdmission(visitor) { return replay }
+        let index: Int?
+        switch visitor {
+        case .local:
+            if localVisitorAdmissionDay == day { return .success(.alreadyPaid) }
+            index = nil
+        case .remote(let playerID, let requestID, let requestDay):
+            guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
+            guard requestDay == day, day > 0 else { return .failure(.staleRequest) }
+            index = remoteVisitorAdmissions.firstIndex { $0.playerID == playerID }
+            if let index, remoteVisitorAdmissions[index].day == day {
+                remoteAdmissionReceipts.append(.init(requestID: requestID, playerID: playerID,
+                                                     day: day, result: .alreadyPaid))
+                return .success(.alreadyPaid)
+            }
+        }
+        let (newWallet, overflow) = wallet.addingReportingOverflow(Balance.fairAdmissionPrice)
+        guard !overflow else { return .failure(.walletOverflow) }
+        wallet = newWallet
+        switch visitor {
+        case .local:
+            localVisitorAdmissionDay = day
+        case .remote(let playerID, let requestID, _):
+            let admission = FairRemoteVisitorAdmission(playerID: playerID, day: day)
+            if let index {
+                remoteVisitorAdmissions[index] = admission
+            } else {
+                remoteVisitorAdmissions.append(admission)
+                remoteVisitorAdmissions.sort { $0.playerID < $1.playerID }
+            }
+            remoteAdmissionReceipts.append(.init(requestID: requestID, playerID: playerID,
+                                                 day: day, result: .charged))
+        }
+        return .success(.charged)
+    }
 }
 
 extension GameEngine {
+    /// Call only after the visitor's entrance and, for LAN, request are validated.
+    func recordFairVisitorAdmission(_ visitor: FairVisitor)
+        -> Result<FairVisitorAdmissionResult, FairVisitorAdmissionError> {
+        if let replay = world.fairState?.replayedAdmission(visitor) { return replay }
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        if case let .remote(_, _, day) = visitor, day != world.day { return .failure(.staleRequest) }
+        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute) else {
+            return .failure(.fairClosed)
+        }
+        var fair = world.fairState ?? FairState()
+        let result = fair.recordVisitorAdmission(visitor, day: world.day)
+        if case .success = result { world.fairState = fair }
+        return result
+    }
+
     /// Current game prices, also projected in the snapshot.
     public var fairSouvenirPrices: FairSouvenirPrices {
         world.fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)

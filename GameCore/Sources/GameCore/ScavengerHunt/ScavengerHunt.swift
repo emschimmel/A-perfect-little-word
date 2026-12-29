@@ -79,7 +79,7 @@ public struct ScavengerHuntPendingReward: Codable, Equatable, Sendable {
     public let questID: ID
     public let kind: VisitorItemKind
     public let quantity: Int
-    let items: [VisitorItem]
+    public let items: [VisitorItem]
 }
 
 /// Reasons a daily generation was blocked, including legacy values retained
@@ -727,7 +727,11 @@ extension GameEngine {
               quantity > 0 else { return .failure(.invalidReward) }
         guard let count = ID(exactly: quantity), world.nextID > 0,
               world.nextID <= ID.max - count else { return .failure(.idExhausted) }
-        let granted = (0..<quantity).map { VisitorItem(id: world.nextID + ID($0), kind: kind) }
+        let subtypes = CraftedProductSubtype.allCases.filter { $0.itemKind == kind }
+        let subtype = subtypes.count > 1 ? subtypes[Int.random(in: subtypes.indices, using: &rng)] : subtypes.first
+        let granted = (0..<quantity).map {
+            VisitorItem(id: world.nextID + ID($0), kind: kind, craftedSubtype: subtype)
+        }
         let questID = day.quests[questIndex].id
         day.quests[questIndex].rewardKind = kind
         day.quests[questIndex].rewardQuantity = quantity

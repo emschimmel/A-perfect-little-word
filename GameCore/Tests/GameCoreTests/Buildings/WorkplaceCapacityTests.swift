@@ -419,9 +419,12 @@ import Testing
     private func choiceEngine() -> GameEngine {
         let e = engine()
         e.world.buildings.removeAll { ![BuildingType.woodGathererOffice, .ironGathererOffice, .huntingOffice].contains($0.type) }
+        if let iron = e.world.buildings.firstIndex(where: { $0.type == .ironGathererOffice }) {
+            e.world.buildings[iron].position = GridPoint(x: 11, y: 11)
+        }
         e.world.houses.indices.forEach { e.world.houses[$0].food = 100; e.world.houses[$0].level = Balance.maximumHouseLevel }
         e.world.people[0].skills = [.init(skill: .woodGathering, level: 10)]
-        e.world.people[1].skills = [.init(skill: .woodGathering, level: 9), .init(skill: .ironGathering, level: 1)]
+        e.world.people[1].skills = [.init(skill: .woodGathering, level: 9), .init(skill: .ironGathering, level: 2)]
         e.world.people[2].isDead = true; e.world.people[3].isDead = true
         return e
     }
@@ -539,6 +542,7 @@ import Testing
     @Test func actualMorningAndDayEndContinueAcrossReload() throws {
         let e = choiceEngine()
         e.world.queenWood = 0
+        e.world.houses.indices.forEach { e.world.houses[$0].budget = 0 }
         let schoolID = e.world.nextID
         e.world.buildings.append(.init(id: schoolID, name: "School", type: .school, position: StarterLayout.school))
         e.world.nextID += 1

@@ -191,7 +191,9 @@ Examples shown in the panel:
   - **Doe-opdracht:** 100 food.
 - When a reward is earned, a popup appears in the middle of the screen for
   **2 real seconds** with text in the trend of: `Goed gedaan, je hebt ...` plus
-  the reward icon and amount below it (D-627/D-628).
+  the reward icon and amount below it (D-627/D-628). For a specific crafted
+  product, the popup names that product; the completed-quest summary retains
+  the general category.
 - After the popup disappears, the quest is crossed out in the panel.
 - The reward is then added to the backpack immediately.
 - Simultaneously earned rewards are presented in earned order, one popup at a
@@ -254,7 +256,9 @@ Examples shown in the panel:
   `pickaxe`, `gun`, `fence`, `grindingStone`, `furniture`, `woodDecoration`,
   `ironDecoration`, `stoneDecoration`. The first four are gathered resources;
   the rest are the named v1 crafted goods. Quest-only search objects are not
-  rewards (D-628).
+  rewards (D-628). When a selected category has multiple specific crafted
+  products, the saved seeded RNG chooses a product within that category;
+  this does not change the probability of choosing the category.
 - **Reward/progression implementation note:** the fixed 4-in-game-hour
   workbench baseline/reference context and 4-gatherable-source rule are decided
   (D-626–D-628/D-636). Use the

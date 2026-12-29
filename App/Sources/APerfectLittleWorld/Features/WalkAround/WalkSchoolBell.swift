@@ -182,6 +182,34 @@ enum WalkSchoolBell {
     }
 }
 
+enum WalkSchoolBellCamera {
+    static func position(target: SCNVector3, schoolYaw: CGFloat, visitorEye: SCNVector3,
+                         collision: WalkCollision?) -> SCNVector3 {
+        let angles: [CGFloat] = [0, .pi / 4, -.pi / 4, .pi / 2, -.pi / 2,
+                                 3 * .pi / 4, -3 * .pi / 4, .pi]
+        var bestDirection = SCNVector3Zero
+        var bestDistance: CGFloat = 0
+        for offset in angles {
+            let yaw = schoolYaw + offset
+            let direction = SCNVector3(sin(yaw), 0, cos(yaw))
+            let distance = collision?.clearDistance(from: target, direction: direction, maximum: 1.2) ?? 1.2
+            if distance > bestDistance {
+                bestDistance = distance
+                bestDirection = direction
+            }
+            if bestDistance >= 1.19 { break }
+        }
+        if bestDistance >= 0.3 {
+            return SCNVector3(target.x + bestDirection.x * bestDistance, target.y + 0.12,
+                              target.z + bestDirection.z * bestDistance)
+        }
+        if hypot(visitorEye.x - target.x, visitorEye.z - target.z) >= 0.1 {
+            return visitorEye
+        }
+        return SCNVector3(target.x, target.y + 0.5, target.z)
+    }
+}
+
 /// Scene-only bell animation. Presentation changes are restored before rebinding
 /// to refreshed scene nodes, when the walk ends, or when the interaction cancels.
 @MainActor

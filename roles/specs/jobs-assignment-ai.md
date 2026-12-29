@@ -35,6 +35,12 @@ Define how workers choose or are assigned jobs.
 - Workers seek to earn money, support their household, pursue their craft and
   improve their workplace. Crafters anticipate sales and communicate with
   others about supplies and gathering (D-81).
+- Do not leave a resident waiting for market goods to become available; choose
+  other feasible work, gathering or study instead (D-912).
+- Working residents may take an hour out during the day, including a market
+  visit, if they return to work. School/learning and restaurant work are
+  excluded (D-913). The treatment of the time away under existing whole-day
+  construction and production rules remains open.
 - Prioritize survival first, then support for the household, then village needs
   such as education. Households only study when they have enough food (D-414);
   adult study requires two days of household food at low risk, decreasing

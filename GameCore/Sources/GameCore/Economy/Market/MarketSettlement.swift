@@ -454,17 +454,19 @@ extension GameEngine {
             $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
         }
         let wantsTool = householdToolDemand(for: world.people[i]).map { tool in
-            day.offers.contains { $0.tool == tool && $0.houseID != world.houses[h].id && $0.remaining > 0 && $0.price <= world.houses[h].budget }
+            day.offers.contains { $0.tool == tool && $0.houseID != world.houses[h].id && $0.remaining > 0 &&
+                $0.price <= world.houses[h].budget && sellerPresent($0, market: market) }
         } ?? false
         let house = world.houses[h]
         let wantsFood = house.food < need * Balance.marketFoodReserveDays &&
             day.offers.contains {
                 $0.houseID != house.id && $0.resource == .food &&
-                    $0.remaining > 0 && $0.price <= house.budget
+                    $0.remaining > 0 && $0.price <= house.budget && sellerPresent($0, market: market)
             }
         let shortfall = upgradeShortfall(house)
         let wantsMaterials = day.offers.contains { offer in
-            guard offer.houseID != house.id, offer.remaining > 0, offer.price <= house.budget else { return false }
+            guard offer.houseID != house.id, offer.remaining > 0, offer.price <= house.budget,
+                  sellerPresent(offer, market: market) else { return false }
             switch offer.resource {
             case .wood: return (shortfall?.wood ?? 0) > 0
             case .iron: return (shortfall?.iron ?? 0) > 0
@@ -642,6 +644,10 @@ extension GameEngine {
             let missingFood = max(0, need * Balance.marketFoodReserveDays - world.houses[h].food - incomingHouseholdFood())
             let foodPrice = day.offers.filter { $0.resource == .food && $0.houseID != world.houses[h].id && $0.remaining > 0 && sellerPresent($0, market: market) }.map(\.price).min() ?? world.lastFoodPrice ?? Balance.basicMarketPrice
             buyBuildingMaterials(reserve: missingFood * foodPrice)
+        }
+        if world.people[i].job?.kind == .market,
+           day.offers.indices.contains(where: { day.offers[$0].sold > previousSales[$0] }) {
+            world.people[i].shoppedToday = true
         }
         for index in day.offers.indices where day.offers[index].sold > previousSales[index] {
             emitTrade(day.offers[index], quantity: day.offers[index].sold - previousSales[index], buyer: world.people[i], market: market)

@@ -269,7 +269,7 @@ import Testing
         #expect(engine.world.queenMarketTrip?.phase == .planned)
     }
 
-    @Test func visitTurnsHomeAtFirstNodeAfterMarketDeadlineChangesMidEdge() throws {
+    @Test func visitTurnsHomeAtFirstNodeWhereMarketDeadlineRequiresIt() throws {
         let engine = GameEngine(seed: 55)
         let home = engine.world.main.position
         let house = try #require(engine.world.houses.first {
@@ -294,7 +294,9 @@ import Testing
         engine.advanceQueenVisit()
         #expect(engine.world.queenVisitTrip?.phase == .returning)
         #expect(engine.world.queenVisitTrip?.position == next)
-        #expect(engine.world.queenVisitTrip?.journey?.points.first == next)
+        let returnJourney = try #require(engine.world.queenVisitTrip?.journey)
+        #expect(returnJourney.points.first == path.points[2])
+        #expect(returnJourney.points[returnJourney.next - 1] == next)
     }
 
     @Test func laterMarketClosingReopensInitiallyImpossibleTripAndInterruptsVisit() throws {
@@ -303,6 +305,7 @@ import Testing
         let house = try #require(engine.world.houses.first)
         let market = World.Building(id: 801, name: "Market", type: .market, position: house.position)
         engine.world.buildings.append(market)
+        engine.migrateBusService()
         let outward = Int(ceil(try #require(engine.route(home, market.position)).minutes))
         let back = Int(ceil(try #require(engine.route(house.position, home)).minutes))
         engine.world.minute = 600
@@ -351,6 +354,7 @@ import Testing
         let home = engine.world.main.position
         let market = World.Building(id: 801, name: "Market", type: .market, position: house.position)
         engine.world.buildings.append(market)
+        engine.migrateBusService()
         let travel = Int(ceil(try #require(engine.route(home, market.position)).minutes))
         let departure = 600 + Balance.bridgeTransitionMinutes
         engine.world.minute = 600

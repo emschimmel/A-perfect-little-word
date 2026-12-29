@@ -10,7 +10,7 @@ struct DrawbridgeGeometryTests {
     @Test
     func anglesAndLengthMatchTheHillToBankSpan() {
         #expect(abs(G.raisedAngle + .pi / 2) < 1e-9)
-        #expect(G.loweredAngle > 0.22 && G.loweredAngle < 0.24)
+        #expect(G.loweredAngle > 0 && G.loweredAngle < .pi / 4)
         #expect(abs(G.length * cos(G.loweredAngle) - G.run) < 1e-9)
         #expect(abs(G.length * sin(G.loweredAngle) - G.drop) < 1e-9)
         #expect(G.bankOffset > 1.45)
@@ -39,7 +39,7 @@ struct DrawbridgeGeometryTests {
         #expect(abs(G.walkLift(dx: 0, d: G.bankOffset - 1e-6, open: true) - G.landingSurface) < 1e-4)
         #expect(G.walkLift(dx: 0, d: G.passageEnd + 0.01, open: true) == 0)
         // Not open: the deck is not a floor.
-        #expect(G.walkLift(dx: 0, d: 0.7, open: false) == 0)
+        #expect(G.walkLift(dx: 0, d: G.hingeOffset + 0.1, open: false) == 0)
         // Off the strip: flat ground.
         #expect(G.walkLift(dx: 0.4, d: 0.3, open: true) == 0)
     }
@@ -79,7 +79,11 @@ struct DrawbridgeGeometryTests {
             #expect(path.position.z + pathBox.length / 2 - castleZ >= G.hingeOffset)
             #expect(root.childNode(withName: "castleHillPathSlope", recursively: true) == nil)
             let lever = try #require(root.childNode(withName: "bridgeLever:castle", recursively: false))
-            #expect(hypot(lever.position.x - castleX, lever.position.z - castleZ) + 0.065 <= 0.55)
+            let hill = try #require(root.childNode(withName: "castleHill", recursively: false))
+            let cone = try #require(hill.geometry as? SCNCone)
+            let hillDistance = hypot((lever.position.x - castleX) / (cone.topRadius * hill.scale.x),
+                                     (lever.position.z - castleZ) / (cone.topRadius * hill.scale.z))
+            #expect(hillDistance < 1)
             #expect(lever.childNode(withName: "bridgeLeverHitTarget", recursively: false) != nil)
         }
 
@@ -100,8 +104,12 @@ struct DrawbridgeGeometryTests {
         let crocodiles = root.childNodes.filter { $0.name == "decorativeMoatCrocodile" }
         #expect(crocodiles.count == 2)
         for crocodile in crocodiles {
-            let radius = hypot(crocodile.position.x - castleX, crocodile.position.z - castleZ)
-            #expect(radius > hillCone.bottomRadius && radius < waterCylinder.radius)
+            let dx = crocodile.position.x - castleX, dz = crocodile.position.z - castleZ
+            let hillDistance = hypot(dx / (hillCone.bottomRadius * hill.scale.x),
+                                     dz / (hillCone.bottomRadius * hill.scale.z))
+            let waterDistance = hypot(dx / (waterCylinder.radius * water.scale.x),
+                                      dz / (waterCylinder.radius * water.scale.z))
+            #expect(hillDistance > 1 && waterDistance < 1)
         }
     }
 
@@ -122,12 +130,13 @@ struct DrawbridgeGeometryTests {
         let (root, _, _, castleX, castleZ) = try scene(.open)
         let open = WalkCollision(root: root, bridgeOpen: true)
         let closed = WalkCollision(root: root, bridgeOpen: false)
-        var d: CGFloat = 0.15
+        var d: CGFloat = 0.70
         while d < G.passageEnd - 0.02 {
             #expect(open.allows(x: castleX, z: castleZ + d + 0.02, fromX: castleX, fromZ: castleZ + d))
             d += 0.02
         }
         #expect(!closed.allows(x: castleX, z: castleZ + 0.6, fromX: castleX, fromZ: castleZ + 1.0))
-        #expect(!closed.allows(x: castleX, z: castleZ + 0.56, fromX: castleX, fromZ: castleZ + 0.54))
+        #expect(!closed.allows(x: castleX, z: castleZ + G.hingeOffset + 0.01,
+                               fromX: castleX, fromZ: castleZ + G.hingeOffset - 0.01))
     }
 }

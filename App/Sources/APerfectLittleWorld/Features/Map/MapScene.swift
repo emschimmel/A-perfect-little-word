@@ -403,6 +403,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let roads: [GridPoint]; let squareCells: [GridPoint]
         let houseCount: Int; let buildingCount: Int
         let busStops: [BusStopView]
+        let meadowPositions: [GridPoint]
     }
     private var lastLampLayoutKey: LampLayoutKey?
     private var lampPositions: [SidewalkLocation] = []
@@ -681,7 +682,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let booths = Set(interactionTelephoneBooths)
         let lampKey = LampLayoutKey(roads: snapshot.roads, squareCells: snapshot.squareCells,
                                     houseCount: snapshot.houses.count, buildingCount: snapshot.buildings.count,
-                                    busStops: snapshot.busService?.stops ?? [])
+                                    busStops: snapshot.busService?.stops ?? [],
+                                    meadowPositions: snapshot.meadows.map(\.position))
         if lampKey != lastLampLayoutKey {
             lampPositions = StreetLampLayout.positions(in: snapshot)
             lastLampLayoutKey = lampKey
@@ -1039,7 +1041,15 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 x -= Double(service.station.y - service.stationRoad.y) * 0.5
                 z += Double(service.station.x - service.stationRoad.x) * 0.5
             }
-            node.position = SCNVector3(Float(x), name == "bus" || name == "bus:1" ? 0.03 : 0, Float(z))
+            var lift: CGFloat = name == "bus" || name == "bus:1" ? 0.03 : 0
+            if name == "carriage", let castle = interactionSnapshot?.castle {
+                let dx = CGFloat(x) - CGFloat(castle.position.x)
+                let d = CGFloat(z) - CGFloat(castle.position.y)
+                if abs(dx) <= DrawbridgeGeometry.deckWidth / 2, d >= 0, d <= DrawbridgeGeometry.passageEnd {
+                    lift = DrawbridgeGeometry.walkLift(dx: 0, d: max(0.08, d), open: castle.bridge == .open)
+                }
+            }
+            node.position = SCNVector3(Float(x), Float(lift), Float(z))
             if name.hasPrefix("workerID:") {
                 var gait = walkingGaits[name] ?? WalkingGait(position: pose)
                 let distance = hypot(pose.x - gait.position.x, pose.y - gait.position.y)
@@ -1603,8 +1613,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             }
             var node: SCNNode? = hit.node
             var hotelEntranceHit = false
+            var castleEntranceHit = false
             while let current = node {
                 if current.name == "hotelEntrance" { hotelEntranceHit = true }
+                if current.name == "castleEntranceTarget" ||
+                    current.name?.hasPrefix("castleDoor:") == true {
+                    castleEntranceHit = true
+                }
                 if current.name == "select:__hotel__", let root = scene?.rootNode {
                     let point = root.convertPosition(hit.worldCoordinates, from: nil)
                     guard hotelEntranceHit,
@@ -1678,6 +1693,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 }
                 if let name = current.name, let id = walkBuildingID(from: name) {
                     if id == castleBuildingID {
+                        guard castleEntranceHit else {
+                            onWalkEntranceFailure?()
+                            return
+                        }
                         guard castleBridge == .open else {
                             onWalkCastleEntryFailure?(.bridgeNotOpen)
                             return
@@ -1965,15 +1984,17 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             if journey.route.isEmpty {
                 guard now >= journey.nextAttempt else { continue }
                 let collision = WalkCollision(root: root, bridgeOpen: castleBridge == .open,
-                                              visitorRadius: 0.24, ignoredMeadowHorseID: id)
+                                              visitorRadius: MeadowAccess.horseRadius, ignoredMeadowHorseID: id)
                 var route = collision.allows(x: journey.home.x, z: journey.home.z,
                                              fromX: horse.position.x, fromZ: horse.position.z)
                     ? [horse.position, journey.home]
                     : collision.route(from: horse.position, to: journey.home)
                 if route == nil,
                    let meadow = interactionSnapshot?.meadows.first(where: { $0.horseIDs.contains(id) }) {
-                    let gate = SCNVector3(CGFloat(meadow.position.x), 0, CGFloat(meadow.position.y) + 0.66)
-                    let approach = SCNVector3(gate.x, 0, gate.z + 0.44)
+                    let gate = SCNVector3(CGFloat(meadow.position.x), 0,
+                                          CGFloat(meadow.position.y) + MeadowAccess.gateOffset)
+                    let approach = SCNVector3(gate.x, 0,
+                                              CGFloat(meadow.position.y) + MeadowAccess.approachOffset)
                     if collision.allows(x: gate.x, z: gate.z, fromX: approach.x, fromZ: approach.z),
                        collision.allows(x: journey.home.x, z: journey.home.z, fromX: gate.x, fromZ: gate.z) {
                         let approachRoute = collision.allows(x: approach.x, z: approach.z,
@@ -2050,7 +2071,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                                  bridgeEscapeAllowed: bridgeEscapeAvailable)
         }
         return WalkCollision(root: root, bridgeOpen: bridgeOpen,
-                             visitorRadius: 0.24, ignoredMeadowHorseID: horseID,
+                             visitorRadius: MeadowAccess.horseRadius, ignoredMeadowHorseID: horseID,
                              bridgeEscapeAllowed: bridgeEscapeAvailable)
     }
 
@@ -2857,10 +2878,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if let run = schoolBellRun, let root = scene?.rootNode,
            let school = root.childNode(withName: "select:building:\(run.schoolID)", recursively: false) {
             let target = school.convertPosition(SCNVector3(0.3, 0.57, 1.2), to: root)
-            let back = SCNVector3(sin(school.eulerAngles.y), 0, cos(school.eulerAngles.y))
-            let distance = walkCollision?.clearDistance(from: target, direction: back, maximum: 1.2) ?? 1.2
-            camera.position = SCNVector3(target.x + back.x * distance, target.y + 0.12,
-                                         target.z + back.z * distance)
+            let eye = SCNVector3(walkPosition.x, walkPosition.y + walkGroundLift, walkPosition.z)
+            camera.position = WalkSchoolBellCamera.position(target: target, schoolYaw: school.eulerAngles.y,
+                                                             visitorEye: eye, collision: walkCollision)
             camera.look(at: target)
             walkAvatar?.isHidden = true
             return

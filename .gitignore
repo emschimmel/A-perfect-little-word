@@ -15,3 +15,10 @@ backups/
 /.scratch-e1/*
 /.skill-tests-*
 /scripts/*/*.txt
+
+# WebClient (LAN web frontend)
+WebClient/node_modules/
+WebClient/dist/
+WebClient/.vite/
+WebClient/src/i18n/
+WebClient/src/config/

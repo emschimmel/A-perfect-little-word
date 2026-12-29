@@ -66,6 +66,9 @@ Purpose: make gameplay manageable by splitting rules into small, element-specifi
   stop (D-820/D-821), and two-village host-left rail layout (D-826);
   synchronization, authority, rail travel and shared-sleep decisions remain
   open.
+- `lan-web-frontend.md` — local-network web frontend alongside the macOS app
+  (D-908/D-909). Separate-play browser access on LAN; exclusive game lock,
+  server-side saves, and 3D web map required; implementation details open.
 - `market.md` — buying/selling visibility and rules. Decided (D-388)
 - `school-playground.md` — school hours, playground after school. Decided (D-394/D-481)
 - `events-log.md` — decided event catalog, localization, settings and notifications

@@ -565,6 +565,10 @@ struct BuildingInteriorBuilder {
             figure(root, person: person, index: index,
                    diningIndex: diners.firstIndex(where: { $0.id == person.id }))
         }
+        for index in diners.indices.prefix(Self.diningSeats.count) {
+            let seat = Self.diningSeats[index]
+            addDinnerFood(to: root, x: seat.x, z: index < 3 ? -2.45 : -1.75)
+        }
         if floor == 0 && QueenNavigationDestination.isInside(id, in: snapshot) {
             Self.addVisitingQueen(to: root)
         }
@@ -1118,6 +1122,21 @@ struct BuildingInteriorBuilder {
         box(group, "doorHandle", 0.1, 0.1, 0.1, 0.45, 0.8, 0.23, "#f4d79a")
         DoorSign.add(to: group, destination: .exit, height: 2.26)
     }
+
+    private func addDinnerFood(to root: SCNNode, x: Float, z: Float) {
+        let food = SCNNode()
+        food.name = "dinnerFood"
+        food.position = SCNVector3(x, 0.94, z)
+        root.addChildNode(food)
+        for (index, color) in ["#bb7851", "#83a65e", "#e7c77f"].enumerated() {
+            let piece = SCNNode(geometry: SCNSphere(radius: 0.075))
+            piece.geometry?.firstMaterial?.diffuse.contents = Palette.color(color)
+            piece.scale = SCNVector3(1, 0.55, 0.8)
+            piece.position = SCNVector3(Float(index - 1) * 0.075, 0.04, 0)
+            food.addChildNode(piece)
+        }
+    }
+
     private func figure(_ root: SCNNode, person: WorkerView, index: Int, diningIndex: Int? = nil) {
         let group = SCNNode(); group.name = "occupant:\(person.id):\(person.activity.rawValue)"
         let scale = WorkerFigureAppearance.interiorAdultScale * WorkerFigureAppearance.childScale(for: person)
@@ -1186,7 +1205,25 @@ struct BuildingInteriorBuilder {
         let skin = WorkerFigureAppearance.skinHex(for: person)
         box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, clothing)
         for x: Float in [-0.28, 0.28] {
-            let arm = box(group, "arm", 0.13, 0.54, 0.14, x, 0.42, 0, clothing)
+            let eating = seatedHeight != nil && x > 0
+            let armParent: SCNNode
+            if eating {
+                let shoulder = SCNNode()
+                shoulder.name = "dinnerShoulder"
+                shoulder.position = SCNVector3(x, 0.68, 0)
+                group.addChildNode(shoulder)
+                let movement = SCNAction.repeatForever(.sequence([
+                    .rotateTo(x: -1.65, y: 0, z: 0, duration: 1.0),
+                    .rotateTo(x: -0.45, y: 0, z: 0, duration: 1.0)
+                ]))
+                movement.speed = CGFloat(snapshot.speed)
+                shoulder.runAction(movement, forKey: "eating")
+                armParent = shoulder
+            } else {
+                armParent = group
+            }
+            let arm = box(armParent, "arm", 0.13, 0.54, 0.14,
+                          eating ? 0 : x, eating ? -0.26 : 0.42, 0, clothing)
             if isSchool && floor == -1 && person.activity == .playing {
                 let angle: CGFloat = x < 0 ? 0.45 : -0.45
                 let wave = SCNAction.sequence([

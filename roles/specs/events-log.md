@@ -75,8 +75,9 @@ the decision log before being added.
 
 ## Language and settings
 
-- Provide a settings menu with Dutch and English; initialize from the Mac's
-  preferred language when supported, otherwise English (D-205).
+- Provide a settings menu with every language that has a translation file in
+  the app bundle (D-909; not limited to Dutch and English). Initialize from the
+  Mac's preferred language when supported, otherwise English.
 - Translate the entire game UI, event types, severity labels, event messages,
   dates/numbers and visible notifications. Preserve player/entity names
   unchanged. Store language-neutral event types and structured facts, not only

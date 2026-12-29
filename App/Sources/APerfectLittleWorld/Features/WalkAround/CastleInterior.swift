@@ -686,7 +686,17 @@ struct CastleInteriorBuilder {
                                z: -1.0, clothes: "#9772bf", crown: true)
             queen.name = "queen"
             if room == .throneRoom && queenIsSittingOnThrone {
-                seatOnThrone(queen)
+                seatQueen(queen, at: SCNVector3(0, 0.5, -2.6))
+            } else if room == .diningHall && snapshot.castle.queenActivityText == "Eating" {
+                seatQueen(queen, at: SCNVector3(0, 0.34, -0.1))
+                queen.eulerAngles.y = .pi
+                animateQueenMeal(queen)
+                let food = SCNNode(geometry: SCNSphere(radius: 0.13))
+                food.name = "queenMeal"
+                food.geometry?.firstMaterial?.diffuse.contents = Palette.color("#bd875a")
+                food.scale = SCNVector3(1, 0.45, 0.8)
+                food.position = SCNVector3(0, 1.15, -0.85)
+                root.addChildNode(food)
             } else if room == .bedroom && isSleepTime {
                 queen.position = SCNVector3(0, 0.93, -1.5)
                 queen.eulerAngles.x = -.pi / 2
@@ -839,9 +849,8 @@ struct CastleInteriorBuilder {
             break
         }
     }
-    private func seatOnThrone(_ queen: SCNNode) {
-        // The throne seat is centred at z -2.55 with its top at y 0.70.
-        queen.position = SCNVector3(0, 0.5, -2.6)
+    private func seatQueen(_ queen: SCNNode, at position: SCNVector3) {
+        queen.position = position
         for side: Float in [-1, 1] {
             if let leg = queen.childNode(withName: side < 0 ? "leg:-1" : "leg:1", recursively: false) {
                 leg.position = SCNVector3(side * 0.11, 0.14, 0.26)
@@ -855,6 +864,27 @@ struct CastleInteriorBuilder {
                 arm.eulerAngles.z = CGFloat(side) * -0.4
             }
         }
+    }
+
+    private func animateQueenMeal(_ queen: SCNNode) {
+        guard let arm = queen.childNode(withName: "arm:1", recursively: false),
+              let hand = queen.childNode(withName: "hand:1", recursively: false) else { return }
+        let shoulder = SCNNode()
+        shoulder.position = SCNVector3(0.27, 0.70, 0)
+        queen.addChildNode(shoulder)
+        arm.removeFromParentNode()
+        arm.position = SCNVector3(0, -0.22, 0)
+        arm.eulerAngles = SCNVector3Zero
+        shoulder.addChildNode(arm)
+        hand.removeFromParentNode()
+        hand.position = SCNVector3(0, -0.27, 0)
+        arm.addChildNode(hand)
+        let movement = SCNAction.repeatForever(.sequence([
+            .rotateTo(x: -1.65, y: 0, z: 0, duration: 1.0),
+            .rotateTo(x: -0.45, y: 0, z: 0, duration: 1.0)
+        ]))
+        movement.speed = CGFloat(snapshot.speed)
+        shoulder.runAction(movement)
     }
     @discardableResult private func box(_ parent: SCNNode, _ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ x: Float, _ y: Float, _ z: Float, _ hex: String) -> SCNNode {
         let node = SCNNode(geometry: SCNBox(width: w, height: h, length: d, chamferRadius: 0.04))
@@ -1122,7 +1152,7 @@ struct CastleInteriorBuilder {
                 root.addChildNode(node)
             }
         }
-        if snapshot.castle.carriagePosition == snapshot.castle.position {
+        if WalkCarriageRideState.isParked(snapshot.castle) {
             let carriage = RoyalCarriageVisual.make()
             carriage.name = "courtyardCarriage"
             carriage.scale = SCNVector3(2.7, 2.7, 2.7)
@@ -1237,6 +1267,7 @@ struct CastleInteriorBuilder {
             box(group, 0.13, 0.45, 0.15, side * 0.27, 0.48, 0, clothes).name = side < 0 ? "arm:-1" : "arm:1"
             box(group, 0.14, 0.27, 0.18, side * 0.11, 0.14, 0, "#64564e").name = side < 0 ? "leg:-1" : "leg:1"
             let hand = SCNNode(geometry: SCNSphere(radius: 0.075))
+            hand.name = side < 0 ? "hand:-1" : "hand:1"
             hand.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c9a6")
             hand.position = SCNVector3(side * 0.27, 0.24, 0); group.addChildNode(hand)
             box(group, 0.16, 0.09, 0.25, side * 0.11, 0.05, 0.05, "#4a3e3a").name = side < 0 ? "shoe:-1" : "shoe:1"

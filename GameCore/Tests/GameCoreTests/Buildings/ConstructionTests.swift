@@ -35,7 +35,7 @@ import Testing
         world.workplaceDemandStreaks = [.init(group: .wood, days: 2)]
     }
 
-    @Test func riskChoosesFasterNewHouseWhenBothOptionsReady() throws {
+    @Test func residentChoosesOwnUpgradeWhenNewHouseIsFaster() throws {
         var w = World(seed: 8)
         w.houses[0].wood = 20; w.houses[0].iron = 10; w.houses[0].bricks = 10
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
@@ -44,8 +44,9 @@ import Testing
         let e = GameEngine(world: w)
         #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
         let project = try #require(e.prepareConstruction(for: e.world.people[0]))
-        #expect(project.isNew && project.building.type == .house)
-        #expect(e.world.houses[0].wood == 40)
+        #expect(!project.isNew && project.building.id == w.houses[0].id)
+        #expect(project.payerHouseID == w.houses[0].id)
+        #expect(e.world.houses[0].wood == 40 - project.wood)
     }
 
     @Test func riskChoosesAffordableUpgradeWhenNewHouseCannotBePaid() throws {
@@ -79,8 +80,9 @@ import Testing
         #expect(e.setGeneralRisk(6)); #expect(e.setHouseholdRisk(houseID: w.houses[0].id, 6))
         let estimate = e.housingCompletionEstimates(home: e.world.houses[0], builder: e.world.people[0])
         #expect(estimate.newHouse < estimate.upgrade)
-        #expect(e.prepareConstruction(for: e.world.people[0]) == nil)
-        #expect(e.world.houses[0].wood == 100) // Wait for the faster house.
+        let project = e.prepareConstruction(for: e.world.people[0])
+        #expect(project?.building.id == w.houses[0].id && project?.isNew == false)
+        #expect(e.world.houses[0].wood == 100 - (project?.wood ?? 0))
     }
 
     @Test func maxRiskAssignsBuilderAheadOfTeacherAndMarket() throws {
@@ -182,6 +184,7 @@ import Testing
     @Test func highRiskCanBuildAndResumeMasonryForHousing() throws {
         // D-595: seed 13's new-building site is within 30 walking minutes of both houses.
         var w = World(seed: 13)
+        w.buildings.removeAll { $0.type == .school }
         w.houses[0].level = 3
         w.queenWood = 30; w.queenIron = 15; w.queenStone = 15
         w.people[0].skills.append(.init(skill: .stoneWorking, level: Balance.brickCraftMinimumSkill))
@@ -240,7 +243,9 @@ import Testing
         // D-595: seed 13's new-building site is within 30 walking minutes of both houses.
         var w = World(seed: 13)
         w.firstMarketEligibleDay = nil
+        w.buildings.removeAll { $0.type == .school }
         w.queenWood = 10; w.queenIron = 5; w.queenStone = 5
+        needWoodWorkplace(&w)
         let e = GameEngine(world: w)
         e.advance(minutes: Balance.breakfastMinute)
         #expect(e.world.people.contains { $0.job?.kind == .builder })

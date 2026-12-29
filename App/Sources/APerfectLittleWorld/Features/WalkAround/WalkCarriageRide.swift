@@ -52,6 +52,7 @@ struct WalkCarriageRideScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
     let style: VisualStyle
     let language: Preferences.Language
+    let fieldOfView: Double
     let visitorAppearance: WalkInteractionAppearance
     let visitorLook: WalkAvatar.Look
     @Environment(\.lanInterior) private var lanInterior
@@ -62,6 +63,7 @@ struct WalkCarriageRideScene: NSViewRepresentable {
         view.antialiasingMode = .multisampling4X
         view.isPlaying = true
         view.apply(snapshot: snapshot, style: style, language: language,
+                   fieldOfView: fieldOfView,
                    visitorAppearance: visitorAppearance, visitorLook: visitorLook,
                    lanInterior: lanInterior)
         return view
@@ -69,6 +71,7 @@ struct WalkCarriageRideScene: NSViewRepresentable {
 
     func updateNSView(_ view: WalkCarriageRideSceneView, context: Context) {
         view.apply(snapshot: snapshot, style: style, language: language,
+                   fieldOfView: fieldOfView,
                    visitorAppearance: visitorAppearance, visitorLook: visitorLook,
                    lanInterior: lanInterior)
     }
@@ -83,8 +86,19 @@ final class WalkCarriageRideSceneView: SCNView {
     private weak var environment: SCNNode?
     private var sceneState: WalkCarriageSceneState?
     private let interiorPresence = LANInteriorPresence()
+    private var lookDrag = WalkInteriorLookDrag()
+    private var yaw: CGFloat = 0
+    private var pitch: CGFloat = -0.11
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        WalkInputFocus.afterAttachment(self) { _ in true }
+    }
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language,
+               fieldOfView: Double,
                visitorAppearance: WalkInteractionAppearance, visitorLook: WalkAvatar.Look,
                lanInterior: LANInteriorEnvironment?) {
         let next = WalkCarriageSceneState(
@@ -96,7 +110,11 @@ final class WalkCarriageRideSceneView: SCNView {
             sceneState = WalkCarriageSceneState(map: next.map, rider: next.rider, hasScene: true)
         }
         guard let environment else { return }
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
         positionEnvironment(environment, for: snapshot.castle)
+        pointOfView?.camera?.fieldOfView = CGFloat(min(85, max(35, fieldOfView)))
+        SCNTransaction.commit()
         SceneKitPresentationSupport.setPaused(snapshot.isPaused || snapshot.isGameOver, on: scene)
         if lanInterior == nil {
             interiorPresence.stop()
@@ -109,21 +127,45 @@ final class WalkCarriageRideSceneView: SCNView {
     }
 
     func stop() {
+        lookDrag.cancel()
         interiorPresence.stop()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        lookDrag.begin(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        rotate(lookDrag.move(to: convert(event.locationInWindow, from: nil)))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        rotate(lookDrag.end(at: convert(event.locationInWindow, from: nil)).rotation)
+    }
+
+    private func rotate(_ delta: (yaw: CGFloat, pitch: CGFloat)) {
+        yaw -= delta.yaw
+        pitch = min(1.45, max(-1.45, pitch + delta.pitch))
+        pointOfView?.eulerAngles = SCNVector3(pitch, yaw, 0)
     }
 
     private func rebuild(snapshot: WorldSnapshot, style: VisualStyle, language: Preferences.Language,
                          visitorAppearance: WalkInteractionAppearance, visitorLook: WalkAvatar.Look) {
-        let mapScene = SceneBuilder(snapshot: snapshot, style: style, language: language).build()
+        let parked = WalkCarriageRideState.isParked(snapshot.castle)
+        let outsideScene = parked
+            ? CastleInteriorBuilder(snapshot: snapshot, style: style, room: .throneRoom,
+                                    language: language, showingCourtyard: true, isWalkMode: true).build()
+            : SceneBuilder(snapshot: snapshot, style: style, language: language).build()
         let rideScene = SCNScene()
         _ = Palette.configureLighting(scene: rideScene, snapshot: snapshot, style: style)
-        rideScene.background.contents = mapScene.background.contents
+        rideScene.background.contents = outsideScene.background.contents
 
         let movingWorld = SCNNode()
         movingWorld.name = "carriageRideWorld"
-        for node in Array(mapScene.rootNode.childNodes) {
+        for node in Array(outsideScene.rootNode.childNodes) {
             switch node.name {
-            case "mapCamera", "weather", "carriage", "queen":
+            case "mapCamera", "mapAmbientLight", "mapSunLight", "weather",
+                 "carriage", "courtyardCarriage", "queen":
                 continue
             default:
                 SceneKitPresentationSupport.removeNode(node)
@@ -137,6 +179,15 @@ final class WalkCarriageRideSceneView: SCNView {
         if WalkCarriageRideState.queenIsAboard(snapshot.castle) {
             addQueenPassenger(to: rideScene.rootNode, name: snapshot.queen.name)
         }
+        let horses = snapshot.castle.stable?.horses.filter { $0.location == .carriage } ?? []
+        for (index, horseView) in horses.prefix(2).enumerated() {
+            let horse = RoyalCarriageVisual.makeHorse()
+            horse.name = "rideHorse:\(horseView.id)"
+            horse.scale = SCNVector3(2.7, 2.7, 2.7)
+            horse.eulerAngles.y = .pi
+            horse.position = SCNVector3(index == 0 ? -0.54 : 0.54, 0, -2.0)
+            rideScene.rootNode.addChildNode(horse)
+        }
 
         let camera = SCNCamera()
         camera.fieldOfView = 70
@@ -146,7 +197,7 @@ final class WalkCarriageRideSceneView: SCNView {
         cameraNode.name = "carriageRideCamera"
         cameraNode.camera = camera
         cameraNode.position = SCNVector3(0, 1.48, 0.08)
-        cameraNode.look(at: SCNVector3(0, 1.25, -2))
+        cameraNode.eulerAngles = SCNVector3(pitch, yaw, 0)
         rideScene.rootNode.addChildNode(cameraNode)
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
@@ -173,6 +224,12 @@ final class WalkCarriageRideSceneView: SCNView {
     private var visitorLook = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
 
     private func positionEnvironment(_ node: SCNNode, for castle: CastleView) {
+        if WalkCarriageRideState.isParked(castle) {
+            node.scale = SCNVector3(1, 1, 1)
+            node.eulerAngles.y = .pi
+            node.position = SCNVector3(0, 0.22, 0.644)
+            return
+        }
         let position = WalkCarriageRideState.mapPosition(castle)
         let route = castle.carriageRoute ?? []
         let heading: CGFloat
@@ -216,11 +273,14 @@ final class WalkCarriageRideSceneView: SCNView {
         for side: CGFloat in [-1, 1] {
             box("rideSideLowPanel", 0.08, 0.30, 1.48, side * 0.52, 1.04, 0.02, "#704c2b")
             box("rideSideHighPanel", 0.08, 0.32, 1.48, side * 0.52, 1.94, 0.02, "#704c2b")
-            box("rideFrontPost", 0.16, 0.70, 0.08, side * 0.44, 1.30, -0.70, "#704c2b")
+            box("rideFrontPost", 0.16, 1.08, 0.08, side * 0.44, 1.48, -0.70, "#704c2b")
+            for z: CGFloat in [-0.70, 0.74] {
+                box("rideSidePost", 0.08, 1.16, 0.08, side * 0.52, 1.50, z, "#704c2b")
+            }
         }
         box("rideFrontLowPanel", 0.72, 0.20, 0.08, 0, 1.02, -0.70, "#704c2b")
         box("rideFrontHighPanel", 1.04, 0.26, 0.08, 0, 1.96, -0.70, "#704c2b")
-        box("rideRearPanel", 1.04, 0.70, 0.08, 0, 1.30, 0.74, "#704c2b")
+        box("rideRearPanel", 1.04, 1.16, 0.08, 0, 1.50, 0.74, "#704c2b")
 
         for side: CGFloat in [-1, 1] {
             let glass = SCNPlane(width: 1.18, height: 0.48)
@@ -232,7 +292,8 @@ final class WalkCarriageRideSceneView: SCNView {
             pane.position = SCNVector3(side * 0.475, 1.48, 0.02)
             pane.eulerAngles.y = side < 0 ? .pi / 2 : -.pi / 2
             root.addChildNode(pane)
-            box("rideWindowSill", 0.12, 0.06, 0.90, side * 0.47, 1.25, 0.02, "#c8a05a")
+            box("rideWindowSill", 0.10, 0.06, 1.36, side * 0.52, 1.22, 0.02, "#c8a05a")
+            box("rideWindowLintel", 0.10, 0.06, 1.36, side * 0.52, 1.78, 0.02, "#c8a05a")
         }
         let frontGlass = SCNPlane(width: 0.72, height: 0.48)
         let frontGlassMaterial = material("#9fd7e5", transparency: 0.20)
@@ -273,6 +334,12 @@ final class WalkCarriageRideSceneView: SCNView {
         head.geometry?.firstMaterial?.diffuse.contents = Palette.color("#efc19c")
         head.position.y = 0.42
         figure.addChildNode(head)
+        for side: CGFloat in [-1, 1] {
+            let eye = SCNNode(geometry: SCNSphere(radius: 0.012))
+            eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#332722")
+            eye.position = SCNVector3(side * 0.026, 0.43, 0.07)
+            figure.addChildNode(eye)
+        }
         let crown = SCNNode(geometry: SCNCone(topRadius: 0.025, bottomRadius: 0.085, height: 0.09))
         crown.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f0c84f")
         crown.position.y = 0.51
@@ -285,6 +352,11 @@ final class WalkCarriageRideSceneView: SCNView {
         var hash = Hasher()
         hash.combine(style.rawValue)
         hash.combine(language.rawValue)
+        if WalkCarriageRideState.isParked(snapshot.castle) {
+            hash.combine(WalkSceneFingerprint.castle(snapshot: snapshot, place: "courtyard",
+                                                    title: language.rawValue, style: style))
+            return hash.finalize()
+        }
         hash.combine(snapshot.season)
         hash.combine(Int(snapshot.dayProgress * 24))
         hash.combine(snapshot.roads)
@@ -308,6 +380,7 @@ final class WalkCarriageRideSceneView: SCNView {
         var hash = Hasher()
         hash.combine(WalkCarriageRideState.queenIsAboard(snapshot.castle))
         hash.combine(snapshot.queen.name)
+        hash.combine(snapshot.castle.stable?.horses.filter { $0.location == .carriage })
         return hash.finalize()
     }
 }

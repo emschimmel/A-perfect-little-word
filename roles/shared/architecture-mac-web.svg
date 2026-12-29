@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="690" viewBox="0 0 1500 690" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+  <defs>
+    <style>
+      .title{font-size:30px;font-weight:800;fill:#111827}
+      .sub{font-size:15px;fill:#4b5563}
+      .col{font-size:22px;font-weight:800}
+      .box{rx:14;ry:14;stroke-width:2}
+      .blue{fill:#eef6ff;stroke:#2563eb}
+      .green{fill:#effaf3;stroke:#1f9d55}
+      .gray{fill:#f8fafc;stroke:#64748b}
+      .shared{fill:#fff7db;stroke:#d97706;stroke-width:3}
+      .sharedInner{fill:#fffdf2;stroke:#d97706;stroke-width:1.5}
+      .label{font-size:17px;font-weight:800;fill:#111827}
+      .small{font-size:13px;fill:#374151}
+      .tiny{font-size:12px;fill:#4b5563}
+      .arrowBlue{stroke:#2563eb;stroke-width:2.5;fill:none;marker-end:url(#ab)}
+      .arrowGreen{stroke:#1f9d55;stroke-width:2.5;fill:none;marker-end:url(#ag)}
+      .arrow{stroke:#64748b;stroke-width:2;fill:none;marker-end:url(#a)}
+      .note{font-size:12px;fill:#6b7280;font-style:italic}
+    </style>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
+    <marker id="ab" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/></marker>
+    <marker id="ag" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#1f9d55"/></marker>
+  </defs>
+  <rect width="1500" height="690" fill="#fbfbfc"/>
+  <text x="750" y="42" text-anchor="middle" class="title">A Perfect Little World — Architectuur</text>
+  <text x="750" y="66" text-anchor="middle" class="sub">Mac-versie en Web/LAN-versie: 2 frontends/hosts op dezelfde gedeelde engine</text>
+
+  <!-- Left -->
+  <text x="245" y="108" text-anchor="middle" class="col" fill="#1d4ed8">Mac-frontend</text>
+  <rect x="60" y="130" width="370" height="92" class="box blue"/>
+  <text x="245" y="158" text-anchor="middle" class="label">macOS App (SwiftUI + SceneKit)</text>
+  <text x="245" y="179" text-anchor="middle" class="small">Package: App/ (APerfectLittleWorld)</text>
+  <text x="245" y="198" text-anchor="middle" class="small">Map, views, walk-around, instellingen (UI-only)</text>
+  <text x="245" y="214" text-anchor="middle" class="tiny">Geen spelregels / geen SQL in UI</text>
+  <line x1="245" y1="222" x2="245" y2="255" class="arrowBlue"/>
+  <rect x="60" y="255" width="370" height="78" class="box blue"/>
+  <text x="245" y="283" text-anchor="middle" class="label">GameController / App-compositie</text>
+  <text x="245" y="303" text-anchor="middle" class="small">Package: App/ (APerfectLittleWorld executable)</text>
+  <text x="245" y="321" text-anchor="middle" class="tiny">Lokale orkestratie, klok, save/load, UI-state</text>
+
+  <!-- Right -->
+  <text x="1255" y="108" text-anchor="middle" class="col" fill="#166534">Web/LAN-frontend (D-908)</text>
+  <rect x="1070" y="130" width="370" height="92" class="box green"/>
+  <text x="1255" y="158" text-anchor="middle" class="label">Browser (iPad/iPhone/Mac Safari)</text>
+  <text x="1255" y="179" text-anchor="middle" class="small">Package/map: WebClient/ (npm/Vite + JS)</text>
+  <text x="1255" y="198" text-anchor="middle" class="small">UI-only: snapshot tonen, commando's sturen</text>
+  <text x="1255" y="214" text-anchor="middle" class="tiny">Touch/muis/trackpad</text>
+  <line x1="1255" y1="222" x2="1255" y2="255" class="arrowGreen"/>
+  <text x="1115" y="244" class="note">HTTP JSON /api + WebSocket</text>
+  <rect x="1070" y="255" width="370" height="92" class="box green"/>
+  <text x="1255" y="283" text-anchor="middle" class="label">WebServer (Swift, poort 8700)</text>
+  <text x="1255" y="303" text-anchor="middle" class="small">Package: WebServer/ (APerfectLittleWorldWebServer)</text>
+  <text x="1255" y="321" text-anchor="middle" class="small">GameHost + sessie/lock + API endpoints</text>
+  <text x="1255" y="338" text-anchor="middle" class="tiny">LAN-only host op Mac/Linux (nginx optioneel)</text>
+
+  <!-- Shared core -->
+  <rect x="470" y="130" width="560" height="400" class="box shared"/>
+  <text x="750" y="162" text-anchor="middle" class="col" fill="#92400e">Gedeelde kern (zelfde code)</text>
+
+  <rect x="505" y="185" width="490" height="108" class="box sharedInner"/>
+  <text x="750" y="214" text-anchor="middle" class="label">GameCore (Swift, pure simulatie)</text>
+  <text x="750" y="235" text-anchor="middle" class="small">Package: GameCore/</text>
+  <text x="750" y="255" text-anchor="middle" class="small">World / GameEngine / regels / balans / snapshots</text>
+  <text x="750" y="274" text-anchor="middle" class="small">Deterministisch • schemaVersion 84 • geen SwiftUI/SQLite</text>
+
+  <rect x="505" y="315" width="490" height="90" class="box sharedInner"/>
+  <text x="750" y="341" text-anchor="middle" class="label">Persistence (Swift, SQLite3)</text>
+  <text x="750" y="361" text-anchor="middle" class="small">Package: Persistence/</text>
+  <text x="750" y="381" text-anchor="middle" class="small">GameStore: save/load/migraties/backups/recovery</text>
+
+  <rect x="505" y="425" width="490" height="86" class="box sharedInner"/>
+  <text x="750" y="451" text-anchor="middle" class="label">Gedeelde brondata</text>
+  <text x="750" y="471" text-anchor="middle" class="small">Shared/ + App/Resources/*.lproj/Localizable.strings</text>
+  <text x="750" y="491" text-anchor="middle" class="small">game-config.yml + localizations → export naar WebClient/src/ (generated)</text>
+
+  <!-- arrows to core -->
+  <line x1="430" y1="295" x2="505" y2="295" class="arrowBlue"/>
+  <line x1="1070" y1="300" x2="995" y2="300" class="arrowGreen"/>
+  <text x="448" y="286" class="note">gebruikt</text>
+  <text x="1008" y="286" class="note">gebruikt</text>
+
+  <!-- saves -->
+  <line x1="640" y1="405" x2="420" y2="490" class="arrow"/>
+  <line x1="860" y1="405" x2="1080" y2="490" class="arrow"/>
+  <rect x="120" y="490" width="310" height="72" class="box gray"/>
+  <text x="275" y="518" text-anchor="middle" class="label">Lokale saves (Mac)</text>
+  <text x="275" y="538" text-anchor="middle" class="small">Buiten repo (Application Support)</text>
+  <text x="275" y="554" text-anchor="middle" class="tiny">Geen package — lokale data, nooit in git/cloud</text>
+
+  <rect x="1070" y="490" width="310" height="72" class="box gray"/>
+  <text x="1225" y="518" text-anchor="middle" class="label">Lokale saves (Linux/Mac host)</text>
+  <text x="1225" y="538" text-anchor="middle" class="small">Buiten repo (host user-data map)</text>
+  <text x="1225" y="554" text-anchor="middle" class="tiny">Geen package — lokale data, nooit in git/cloud</text>
+
+  <!-- conclusion -->
+  <rect x="120" y="600" width="1260" height="62" rx="14" ry="14" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="750" y="628" text-anchor="middle" style="font-size:18px;font-weight:800;fill:#166534">1 gedeelde spel-engine + 1 gedeelde persistence, 2 verschillende frontends/hosts</text>
+  <text x="750" y="650" text-anchor="middle" class="small" fill="#166534">Alleen UI/transport verschilt (SwiftUI/SceneKit lokaal vs Browser/HTTP+WebSocket). Spelregels en opslag worden niet gedupliceerd.</text>
+</svg>

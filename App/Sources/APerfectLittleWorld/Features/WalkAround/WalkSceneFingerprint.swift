@@ -116,9 +116,11 @@ struct WalkSceneFingerprint: Hashable {
         let position: GridPoint
         let bridge: String
         let queenRoom: String
+        let queenActivity: String
         let queenTargetBuildingID: ID?
         let queenPosition: GridPoint?
         let carriagePosition: GridPoint?
+        let carriageIsParked: Bool
         let appearance: BuildingAppearance
         let rooms: [String]
         let jesterRoom: String?
@@ -132,9 +134,11 @@ struct WalkSceneFingerprint: Hashable {
             position = value.position
             bridge = value.bridge.rawValue
             queenRoom = value.queenRoom.rawValue
+            queenActivity = value.queenActivityText
             queenTargetBuildingID = value.queenTargetBuildingID
             queenPosition = value.queenPosition
             carriagePosition = value.carriagePosition
+            carriageIsParked = WalkCarriageRideState.isParked(value)
             appearance = value.appearance
             rooms = value.rooms.map {
                 "\($0.room.rawValue):\($0.staff.map { "\($0.role.rawValue)=\($0.count)" }.joined(separator: ",")):\($0.chestCount)"

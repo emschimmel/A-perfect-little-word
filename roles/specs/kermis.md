@@ -7,9 +7,11 @@ the currently bundled partial rule set applies only the fair values at startup.
 Invalid fair timing stops the simulation and reports a configuration
 error; its diagnostic is logged. The year-round tab displays the wallet and
 edits the three saved souvenir prices; it clearly marks unavailable statistics.
-Interactive validation remains open. The terrain, attendance, rides and
-transactions remain open; the wallet has no income or expenses.
-Remaining design choices are listed separately.
+Interactive validation remains open. The terrain, attendance and rides remain
+open. GameCore has a not-yet-connected operation for external visitor
+admission, with persisted receipts for successful remote requests; until access
+is connected, the wallet has no income or expenses.
+remaining implementation choices and dependencies are listed separately.
 
 ## Goal
 
@@ -43,15 +45,23 @@ separate general calendar rule.
 | Future expansion | Using the fair budget for possible future improvements is an idea, inspired by OpenRCT2. | Not a decided upgrade or spending mechanic |
 | Conflict | The fair never overlaps a seasonal feast. | Required |
 
-## Design decisions required
+## Remaining implementation choices and dependencies
 
-- Define exact safe site dimensions and access clear of tracks, plus the
+Under D-893 the developer may resolve operational choices within the decided
+requirements; consult the designer for genuine conflicts, not routine details.
+The shared festival mood rules remain a separate unresolved dependency.
+
+- Establish exact safe site dimensions and access clear of tracks, plus the
   coaster's Walk-mode ride interaction and pause/exit behavior.
-- Use the existing effective-risk rules for affordability; define visit/escort
-  eligibility and how qualifying visits and next-day bonuses are accounted for.
+- Use the existing effective-risk rules for affordability; implement visit and
+  escort selection and account for qualifying visits and next-day bonuses.
 - Integrate fair meal settlement with the existing meal flow without counting
   an obligation twice.
 - Detail staffing and souvenir selection, and any fair events.
+- Connect visitor admission to validated entrance and durable LAN request
+  handling. GameCore retains successful request receipts and rejects stale
+  unprocessed requests; the LAN integration must persist those receipts before
+  responding and recover pending requests after reconnect.
 - Detail the shared festival mood implementation and save/snapshot projection
   without inventing undecided mood rules.
 
@@ -94,7 +104,7 @@ Context7 also surfaced these useful, optional design ideas:
 
 Do not import OpenRCT2 code, assets, formulas, guest needs, or economy rules.
 The proposed kermis should reuse this game's own feast, Walk, mood and food
-rules only after the remaining design choices are approved.
+rules while preserving the decided requirements and their dependencies.
 
 The feature remains local and snapshot-driven. No OpenRCT2 code, assets,
 formulas, or external runtime services are required.
