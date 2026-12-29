@@ -36,7 +36,15 @@ const el = {
   title: document.getElementById('snapshot-title'),
   meta: document.getElementById('snapshot-meta'),
   events: document.getElementById('events'),
-  refreshEvents: document.getElementById('refresh-events')
+  refreshEvents: document.getElementById('refresh-events'),
+  newGameName: document.getElementById('new-game-name'),
+  newGameDifficulty: document.getElementById('new-game-difficulty'),
+  peopleBody: document.querySelector('#people-table tbody'),
+  buildingsBody: document.querySelector('#buildings-table tbody'),
+  housesBody: document.querySelector('#houses-table tbody'),
+  overview: document.getElementById('overview'),
+  eventsMain: document.getElementById('events-main'),
+  refreshEventsMain: document.getElementById('refresh-events-main')
 };
 
 function t(key, fallback) {
@@ -47,6 +55,68 @@ function t(key, fallback) {
 function setStatus(message, data) {
   const text = typeof message === 'string' ? message : JSON.stringify(message, null, 2);
   el.status.textContent = data ? `${text}\n${JSON.stringify(data, null, 2)}` : text;
+}
+
+function setupTabs() {
+  const tabs = [...document.querySelectorAll('.tab[data-tab]')];
+  const panels = [...document.querySelectorAll('.tab-panel')];
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => t.classList.toggle('active', t === tab));
+      panels.forEach((p) => p.classList.toggle('active', p.id === `tab-${tab.dataset.tab}`));
+      if (tab.dataset.tab === 'map') resize();
+    });
+  }
+}
+
+function esc(s) { return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+function renderOverview(snapshot) {
+  if (!el.overview) return;
+  const s = snapshot || {};
+  const stats = [
+    ['Dag', s.day ?? '-'],
+    ['Seizoen', s.season ?? '-'],
+    ['Bevolking', (s.workers || []).length],
+    ['Gebouwen', (s.buildings || []).length],
+    ['Huizen', (s.houses || []).length],
+    ['Dieren', (s.animals || []).length],
+    ['Muntstukken (koningin)', s.queenTreasuryCoins ?? s.coins ?? '-'],
+    ['Schema', s.schemaVersion ?? '-']
+  ];
+  el.overview.innerHTML = stats.map(([label,value]) => `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div></div>`).join('');
+}
+
+function renderTables(snapshot) {
+  const s = snapshot || {};
+  const workers = s.workers || [];
+  const buildings = s.buildings || [];
+  const houses = s.houses || [];
+  if (el.peopleBody) {
+    const rows = workers.slice(0, 300).map((w) => {
+      const age = (w.age === null || w.age === undefined) ? '' : w.age;
+      const home = w.houseName || w.homeHouseID || '';
+      const task = w.job || w.currentAction || '';
+      return '<tr><td>' + esc(w.name || w.id) + '</td><td>' + esc(w.kind || '') + '</td><td>' + esc(age) + '</td><td>' + esc(task) + '</td><td>' + esc(home) + '</td></tr>';
+    }).join('');
+    el.peopleBody.innerHTML = rows || '<tr><td colspan="5" class="subtle">Geen bewoners.</td></tr>';
+  }
+  if (el.buildingsBody) {
+    const rows = buildings.slice(0, 400).map((b) => {
+      const pos = ((b.gridPosition && b.gridPosition.x) ?? '-') + ',' + ((b.gridPosition && b.gridPosition.y) ?? '-');
+      return '<tr><td>' + esc(b.name || b.id) + '</td><td>' + esc(b.type || '') + '</td><td>' + esc(b.level ?? '') + '</td><td>' + esc(pos) + '</td></tr>';
+    }).join('');
+    el.buildingsBody.innerHTML = rows || '<tr><td colspan="4" class="subtle">Geen gebouwen.</td></tr>';
+  }
+  if (el.housesBody) {
+    const rows = houses.slice(0, 400).map((h) => {
+      const pos = ((h.gridPosition && h.gridPosition.x) ?? '-') + ',' + ((h.gridPosition && h.gridPosition.y) ?? '-');
+      const residents = (h.residentIDs || []).length;
+      return '<tr><td>' + esc(h.name || h.id) + '</td><td>' + esc(h.level ?? '') + '</td><td>' + esc(residents) + '</td><td>' + esc(pos) + '</td></tr>';
+    }).join('');
+    el.housesBody.innerHTML = rows || '<tr><td colspan="4" class="subtle">Geen huizen.</td></tr>';
+  }
+  renderOverview(s);
 }
 
 function saveSession() {
@@ -80,7 +150,7 @@ function renderGames() {
     title.textContent = game.name;
     const meta = document.createElement('div');
     meta.className = 'subtle';
-    meta.textContent = `${t('label.day', 'Dag')} ${game.day} · pop ${game.population} · ${game.season || '—'}${game.isGameOver ? ' · game over' : ''}`;
+    meta.textContent = `${t('label.day', 'Dag')} ${game.day} · pop ${game.population} · ${game.season || '—'} · ${game.difficulty || ''}${game.isGameOver ? ' · game over' : ''}`;
     const lock = document.createElement('div');
     lock.className = game.locked ? 'locked' : 'subtle';
     lock.textContent = game.locked ? t('games.locked', 'Vergrendeld/bezet') : t('games.available', 'Beschikbaar');
@@ -110,12 +180,13 @@ function renderGames() {
 }
 
 async function createGame() {
-  const name = prompt(t('prompt.newGame', 'Naam voor nieuw spel:'), 'Nieuw spel');
-  if (!name) return;
+  const name = (el.newGameName.value || '').trim() || 'Nieuw spel';
+  const difficulty = el.newGameDifficulty.value || gameConfig?.global?.app?.default_difficulty || 'laag';
   try {
-    await api.createGame({ name });
+    await api.createGame({ name, difficulty });
+    el.newGameName.value = '';
     await loadGames();
-    setStatus(t('status.created', 'Nieuw spel aangemaakt.'));
+    setStatus(t('status.created', 'Nieuw spel aangemaakt.'), { name, difficulty });
   } catch (err) {
     setStatus(`${t('status.createFailed', 'Aanmaken mislukt')}: ${err.message}`);
   }
@@ -156,9 +227,15 @@ function clearActiveState() {
   saveSession();
   setActiveControls(false);
   el.active.textContent = t('status.noActiveGame', 'Geen spel geopend.');
-  el.title.textContent = '3D kaart (scaffold)';
+  el.title.textContent = 'Dorpsoverzicht';
   el.meta.textContent = 'Open een spel om een snapshot te laden.';
-  el.events.innerHTML = '<li class="subtle">Open een spel om events te zien.</li>';
+  const msg = '<li class="subtle">Open een spel om events te zien.</li>';
+  if (el.events) el.events.innerHTML = msg;
+  if (el.eventsMain) el.eventsMain.innerHTML = msg;
+  if (el.peopleBody) el.peopleBody.innerHTML = '<tr><td colspan="5" class="subtle">Geen spel geopend.</td></tr>';
+  if (el.buildingsBody) el.buildingsBody.innerHTML = '<tr><td colspan="4" class="subtle">Geen spel geopend.</td></tr>';
+  if (el.housesBody) el.housesBody.innerHTML = '<tr><td colspan="4" class="subtle">Geen spel geopend.</td></tr>';
+  if (el.overview) el.overview.innerHTML = '';
   clearSnapshot();
 }
 
@@ -235,10 +312,12 @@ function connectSocket() {
 function applySnapshot(responseOrSnapshot, game = null) {
   const snapshot = responseOrSnapshot.snapshot ?? responseOrSnapshot;
   state.snapshot = snapshot;
-  if (game) el.active.textContent = `${game.name} (${t('label.day', 'Dag')} ${game.day})`;
-  el.title.textContent = snapshot.villageName || game?.name || 'Dorp';
+  const name = game?.name || snapshot.villageName || 'Dorp';
+  if (state.activeGameID) el.active.textContent = `${name} (${t('label.day', 'Dag')} ${snapshot.day})`;
+  el.title.textContent = name;
   el.meta.textContent = `${t('label.day', 'Dag')} ${snapshot.day} · inwoners ${snapshot.workers?.length ?? 0} · schema ${snapshot.schemaVersion}`;
   renderSnapshot(snapshot);
+  renderTables(snapshot);
 }
 
 async function openGame(id) {
@@ -382,6 +461,20 @@ function setupLanguage() {
   };
 }
 
+function setupNewGameForm() {
+  const select = el.newGameDifficulty;
+  const difficulties = Object.keys(gameConfig?.difficulties || {}).filter((k) => k !== 'default');
+  const fallback = gameConfig?.global?.app?.default_difficulty || difficulties[0] || 'laag';
+  select.innerHTML = '';
+  for (const key of (difficulties.length ? difficulties : [fallback])) {
+    const option = document.createElement('option');
+    option.value = key;
+    option.textContent = key;
+    select.append(option);
+  }
+  select.value = difficulties.includes(fallback) ? fallback : (difficulties[0] || fallback);
+}
+
 function setupLocalSettings() {
   const sound = document.getElementById('sound-select');
   const stored = localStorage.getItem('aplw.sound') || 'on';
@@ -409,31 +502,34 @@ function setupLocalSettings() {
 
 
 async function refreshEvents() {
+  const targets = [el.events, el.eventsMain].filter(Boolean);
   if (!state.activeGameID || !state.sessionID) {
-    el.events.innerHTML = '<li class="subtle">Open een spel om events te zien.</li>';
+    for (const tEl of targets) tEl.innerHTML = '<li class="subtle">Open een spel om events te zien.</li>';
     return;
   }
   try {
     const res = await fetch(`/api/games/${state.activeGameID}/events?sessionID=${encodeURIComponent(state.sessionID)}&limit=30`);
     const page = await res.json();
     const events = page.events || [];
-    el.events.innerHTML = '';
+    for (const tEl of targets) tEl.innerHTML = '';
     if (!events.length) {
-      el.events.innerHTML = '<li class="subtle">Geen events.</li>';
+      for (const tEl of targets) tEl.innerHTML = '<li class="subtle">Geen events.</li>';
       return;
     }
-    for (const ev of events) {
-      const li = document.createElement('li');
-      const meta = document.createElement('div');
-      meta.className = 'meta';
-      meta.textContent = `Dag ${ev.day} ${String(Math.floor((ev.minuteOfDay||0)/60)).padStart(2,'0')}:${String((ev.minuteOfDay||0)%60).padStart(2,'0')} · ${ev.severity} · ${ev.type}`;
-      const text = document.createElement('div');
-      text.textContent = ev.text || '(geen tekst)';
-      li.append(meta, text);
-      el.events.append(li);
+    for (const tEl of targets) {
+      for (const ev of events) {
+        const li = document.createElement('li');
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = `Dag ${ev.day} ${String(Math.floor((ev.minuteOfDay||0)/60)).padStart(2,'0')}:${String((ev.minuteOfDay||0)%60).padStart(2,'0')} · ${ev.severity} · ${ev.type}`;
+        const text = document.createElement('div');
+        text.textContent = ev.text || '(geen tekst)';
+        li.append(meta, text);
+        tEl.append(li);
+      }
     }
   } catch (err) {
-    el.events.innerHTML = `<li class="subtle">Events laden mislukt: ${err.message}</li>`;
+    for (const tEl of targets) tEl.innerHTML = `<li class="subtle">Events laden mislukt: ${err.message}</li>`;
   }
 }
 
@@ -459,6 +555,7 @@ async function tryRestoreSession() {
 async function boot() {
   setupLanguage();
   setupLocalSettings();
+  setupNewGameForm();
   document.documentElement.lang = state.language;
   const health = await api.health().catch(() => null);
   setStatus('Web basis geladen.', {
@@ -476,6 +573,7 @@ document.getElementById('refresh-games').onclick = () => loadGames().catch(err =
 document.getElementById('new-game').onclick = createGame;
 document.getElementById('close-game').onclick = closeGame;
 el.refreshEvents.onclick = () => refreshEvents();
+if (el.refreshEventsMain) el.refreshEventsMain.onclick = () => refreshEvents();
 el.refreshSnapshot.onclick = () => refreshSnapshot().catch(err => setStatus(err.message));
 el.advance1.onclick = () => advance(1);
 el.advance60.onclick = () => advance(60);

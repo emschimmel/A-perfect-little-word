@@ -110,7 +110,8 @@ if [[ "$RUN_AFTER" -eq 1 ]]; then
   echo "==> Starting WebServer on port $PORT"
   echo "    Local: http://127.0.0.1:$PORT/"
   echo "    LAN:   http://$LAN_IP:$PORT/"
-  exec env APLW_WEB_PORT="$PORT" "$BIN"
+  cd "$ROOT"
+  exec env APLW_WEB_PORT="$PORT" APLW_WEB_DIST="$ROOT/WebClient/dist" "$BIN"
 fi
 
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"

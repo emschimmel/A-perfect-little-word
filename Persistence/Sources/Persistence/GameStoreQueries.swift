@@ -70,7 +70,7 @@ extension GameStore {
 
     /// Creates a fresh game store and its index metadata without changing existing games.
     @discardableResult
-    public static func createGame(in root: URL, name: String, difficulty: String = "moeilijk", now: Date = Date()) throws -> GameSummary {
+    public static func createGame(in root: URL, name: String, difficulty: String = "laag", now: Date = Date()) throws -> GameSummary {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         var id = UUID().uuidString.lowercased()
         while FileManager.default.fileExists(atPath: root.appendingPathComponent(id).path) {
@@ -99,7 +99,7 @@ extension GameStore {
             guard FileManager.default.fileExists(atPath: databaseURL.path) else { continue }
             let database = try? SQLiteDatabase(path: databaseURL.path, readOnly: true)
             guard let database,
-                  let row = (try? database.query("SELECT game_id, village_name, created_at, last_played_at, day, population, season, is_game_over, COALESCE(difficulty, 'moeilijk') FROM game_metadata WHERE id = 1"))?.first,
+                  let row = (try? database.query("SELECT game_id, village_name, created_at, last_played_at, day, population, season, is_game_over, COALESCE(difficulty, 'laag') FROM game_metadata WHERE id = 1"))?.first,
                   row.count == 9,
                   let id = row.string(at: 0), let name = row.string(at: 1),
                   let createdText = row.string(at: 2), let playedText = row.string(at: 3),

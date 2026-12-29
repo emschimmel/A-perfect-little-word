@@ -42,3 +42,23 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; margin: 0;
 .events { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow: auto; }
 .events li { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: white; font-size: 12px; }
 .events .meta { color: var(--muted); margin-bottom: 4px; }
+.new-game-form { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.new-game-form input { border: 1px solid #ccbfa7; border-radius: 8px; padding: 9px 10px; font: inherit; background: #fffdf9; }
+
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tab { background: #f2eadc; color: #3e372d; border: 1px solid var(--line); padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+.tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+.tab-panel { display: none; height: calc(100% - 85px); min-height: 0; }
+.tab-panel.active { display: flex; flex-direction: column; min-height: 0; }
+.panel-toolbar { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; align-items: center; background: #fbf7f0; }
+.panel-block { padding: 16px; overflow: auto; height: 100%; }
+.table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: white; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid #eee4d4; text-align: left; vertical-align: top; }
+th { background: #f7f1e6; position: sticky; top: 0; }
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: white; }
+.stat .label { color: var(--muted); font-size: 12px; }
+.stat .value { font-size: 22px; margin-top: 4px; }
+#scene-wrap { min-height: 320px; height: 100%; }
+@media (max-width: 900px) { .tab-panel { height: auto; } #scene-wrap { height: 60vh; } }

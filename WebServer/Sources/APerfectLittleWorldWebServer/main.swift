@@ -13,12 +13,53 @@ struct SettingsRequest: Codable { var sessionID: String; var isPaused: Bool?; va
 let port = UInt16(ProcessInfo.processInfo.environment["APLW_WEB_PORT"] ?? "8700") ?? 8700
 let rootPath = ProcessInfo.processInfo.environment["APLW_GAMES_ROOT"]
 let root = rootPath.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? GameStore.defaultRoot()
+let webDistPath = ProcessInfo.processInfo.environment["APLW_WEB_DIST"] ?? (FileManager.default.currentDirectoryPath + "/WebClient/dist")
+let webDist = URL(fileURLWithPath: webDistPath, isDirectory: true)
 let host = GameHost(root: root, lockTimeoutSeconds: 300)
 
 func wsSend<T: Encodable>(_ value: T, to fd: Int32) {
     if let data = try? JSONEncoder().encode(value), let text = String(data: data, encoding: .utf8) {
         WebSocket.send(text: text, to: fd)
     }
+}
+
+func contentType(for path: String) -> String {
+    switch URL(fileURLWithPath: path).pathExtension.lowercased() {
+    case "html": return "text/html; charset=utf-8"
+    case "js", "mjs": return "application/javascript; charset=utf-8"
+    case "css": return "text/css; charset=utf-8"
+    case "json", "map": return "application/json; charset=utf-8"
+    case "svg": return "image/svg+xml"
+    case "png": return "image/png"
+    case "jpg", "jpeg": return "image/jpeg"
+    case "ico": return "image/x-icon"
+    case "woff2": return "font/woff2"
+    default: return "application/octet-stream"
+    }
+}
+
+func serveStatic(path: String) -> HTTPResponse? {
+    let fm = FileManager.default
+    var rel = path
+    if rel == "/" { rel = "/index.html" }
+    rel = rel.removingPercentEncoding ?? rel
+    let clean = rel.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    let candidate = webDist.appendingPathComponent(clean).standardizedFileURL
+    let distRoot = webDist.standardizedFileURL
+    guard candidate.path.hasPrefix(distRoot.path) else { return .error("forbidden", status: 403) }
+    var fileURL = candidate
+    var isDir: ObjCBool = false
+    if fm.fileExists(atPath: fileURL.path, isDirectory: &isDir), isDir.boolValue {
+        fileURL = fileURL.appendingPathComponent("index.html")
+    }
+    if !fm.fileExists(atPath: fileURL.path) {
+        // SPA fallback
+        let index = distRoot.appendingPathComponent("index.html")
+        guard fm.fileExists(atPath: index.path) else { return nil }
+        fileURL = index
+    }
+    guard let data = try? Data(contentsOf: fileURL) else { return nil }
+    return HTTPResponse(status: 200, contentType: contentType(for: fileURL.path), body: data)
 }
 
 let wsHandler: (HTTPRequest, Int32) -> Void = { request, client in
@@ -103,6 +144,21 @@ let httpHandler: (HTTPRequest) throws -> HTTPResponse = { request in
         parts.remove(at: 1)
     }
 
+    // Serve built WebClient (single-port LAN deploy). API/WS take precedence.
+    if !(parts.first == "api") {
+        if request.method == "GET" || request.method == "HEAD" {
+            if let staticResponse = serveStatic(path: request.path) {
+                if request.method == "HEAD" {
+                    return HTTPResponse(status: staticResponse.status, contentType: staticResponse.contentType, body: Data())
+                }
+                return staticResponse
+            }
+        }
+        if parts.first != "api" && parts.first != "ws" {
+            return .error("not found", status: 404)
+        }
+    }
+
     if request.method == "GET" && parts == ["api", "health"] {
         struct Health: Codable { var ok: Bool; var root: String; var schemaVersion: Int; var apiVersion: Int }
         return try HTTPResponse.json(Health(ok: true, root: root.path, schemaVersion: 84, apiVersion: 1))
@@ -116,7 +172,7 @@ let httpHandler: (HTTPRequest) throws -> HTTPResponse = { request in
     if request.method == "POST" && parts == ["api", "games"] {
         let body = try? JSONDecoder().decode(CreateGameRequest.self, from: request.body)
         let name = (body?.name?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "Nieuw spel"
-        let difficulty = body?.difficulty ?? "moeilijk"
+        let difficulty = body?.difficulty ?? "laag"
         return try HTTPResponse.json(host.createGame(name: name, difficulty: difficulty))
     }
     if parts.count == 4 && parts[0] == "api" && parts[1] == "games" {

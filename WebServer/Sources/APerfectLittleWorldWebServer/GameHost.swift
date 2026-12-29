@@ -81,7 +81,7 @@ final class GameHost: @unchecked Sendable {
         }
     }
 
-    func createGame(name: String, difficulty: String = "moeilijk", now: Date = Date()) throws -> WebGameSummary {
+    func createGame(name: String, difficulty: String = "laag", now: Date = Date()) throws -> WebGameSummary {
         try queue.sync {
             let summary = try GameStore.createGame(in: root, name: name, difficulty: difficulty, now: now)
             do {
@@ -127,7 +127,7 @@ final class GameHost: @unchecked Sendable {
             let state = try world.webSaveState()
             let summary = GameSummaryData(villageName: name, population: state.population,
                                           season: state.season, isGameOver: state.isGameOver,
-                                          difficulty: currentDifficulty(id: id) ?? "moeilijk")
+                                          difficulty: currentDifficulty(id: id) ?? "laag")
             try store.save(saved, summary: summary, now: now)
             guard let updated = try GameStore.listGames(in: root).first(where: { $0.id == id }) else {
                 throw StoreError.gameNotFound(id)
@@ -310,7 +310,7 @@ final class GameHost: @unchecked Sendable {
         )
         let summary = GameSummaryData(villageName: state.villageName, population: state.population,
                                       season: state.season, isGameOver: state.isGameOver,
-                                      difficulty: currentDifficulty(id: session.gameID) ?? "moeilijk")
+                                      difficulty: currentDifficulty(id: session.gameID) ?? "laag")
         try session.store.save(saved, summary: summary, now: now)
     }
 

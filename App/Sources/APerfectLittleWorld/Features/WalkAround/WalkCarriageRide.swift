@@ -260,7 +260,7 @@ final class WalkCarriageRideSceneView: SCNView {
         }
         func box(_ name: String, _ width: CGFloat, _ height: CGFloat, _ depth: CGFloat,
                  _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, _ color: String) {
-            let geometry = SCNBox(width: width, height: height, length: depth, chamferRadius: 0.025)
+            let geometry = SCNBox(width: width, height: height, length: depth, chamferRadius: 0)
             geometry.firstMaterial = material(color)
             let node = SCNNode(geometry: geometry)
             node.name = name
@@ -271,41 +271,45 @@ final class WalkCarriageRideSceneView: SCNView {
         box("rideCabinFloor", 1.12, 0.08, 1.55, 0, 0.87, 0.02, "#5b3824")
         box("rideCabinRoof", 1.12, 0.08, 1.55, 0, 2.12, 0.02, "#6a421f")
         for side: CGFloat in [-1, 1] {
-            box("rideSideLowPanel", 0.08, 0.30, 1.48, side * 0.52, 1.04, 0.02, "#704c2b")
-            box("rideSideHighPanel", 0.08, 0.32, 1.48, side * 0.52, 1.94, 0.02, "#704c2b")
-            box("rideFrontPost", 0.16, 1.08, 0.08, side * 0.44, 1.48, -0.70, "#704c2b")
+            box("rideSideLowPanel", 0.08, 0.34, 1.52, side * 0.52, 1.08, 0.02, "#704c2b")
+            box("rideSideHighPanel", 0.08, 0.33, 1.52, side * 0.52, 1.915, 0.02, "#704c2b")
             for z: CGFloat in [-0.70, 0.74] {
-                box("rideSidePost", 0.08, 1.16, 0.08, side * 0.52, 1.50, z, "#704c2b")
+                box("rideSidePost", 0.08, 1.17, 0.08, side * 0.52, 1.495, z, "#704c2b")
+                box("rideEndPost", 0.16, 1.17, 0.08, side * 0.44, 1.495, z, "#704c2b")
             }
         }
-        box("rideFrontLowPanel", 0.72, 0.20, 0.08, 0, 1.02, -0.70, "#704c2b")
-        box("rideFrontHighPanel", 1.04, 0.26, 0.08, 0, 1.96, -0.70, "#704c2b")
-        box("rideRearPanel", 1.04, 1.16, 0.08, 0, 1.50, 0.74, "#704c2b")
+        for z: CGFloat in [-0.70, 0.74] {
+            box("rideEndLowPanel", 1.04, 0.34, 0.08, 0, 1.08, z, "#704c2b")
+            box("rideEndHighPanel", 1.04, 0.33, 0.08, 0, 1.915, z, "#704c2b")
+        }
 
         for side: CGFloat in [-1, 1] {
-            let glass = SCNPlane(width: 1.18, height: 0.48)
+            let glass = SCNPlane(width: 1.42, height: 0.52)
             let glassMaterial = material("#9fd7e5", transparency: 0.22)
             glassMaterial.writesToDepthBuffer = false
             glass.firstMaterial = glassMaterial
             let pane = SCNNode(geometry: glass)
             pane.name = "rideWindow"
-            pane.position = SCNVector3(side * 0.475, 1.48, 0.02)
+            pane.position = SCNVector3(side * 0.475, 1.50, 0.02)
             pane.eulerAngles.y = side < 0 ? .pi / 2 : -.pi / 2
             root.addChildNode(pane)
-            box("rideWindowSill", 0.10, 0.06, 1.36, side * 0.52, 1.22, 0.02, "#c8a05a")
-            box("rideWindowLintel", 0.10, 0.06, 1.36, side * 0.52, 1.78, 0.02, "#c8a05a")
+            box("rideWindowSill", 0.10, 0.04, 1.44, side * 0.52, 1.25, 0.02, "#c8a05a")
+            box("rideWindowLintel", 0.10, 0.04, 1.44, side * 0.52, 1.75, 0.02, "#c8a05a")
         }
-        let frontGlass = SCNPlane(width: 0.72, height: 0.48)
-        let frontGlassMaterial = material("#9fd7e5", transparency: 0.20)
-        frontGlassMaterial.writesToDepthBuffer = false
-        frontGlass.firstMaterial = frontGlassMaterial
-        let frontPane = SCNNode(geometry: frontGlass)
-        frontPane.name = "rideFrontWindow"
-        frontPane.position = SCNVector3(0, 1.48, -0.655)
-        root.addChildNode(frontPane)
-        box("rideSeat", 0.82, 0.13, 0.38, 0, 1.02, 0.34, "#8d2826")
-        box("rideSeatBack", 0.82, 0.42, 0.12, 0, 1.27, 0.52, "#8d2826")
-        box("rideOppositeSeat", 0.82, 0.13, 0.30, 0, 1.02, -0.46, "#8d2826")
+        for z: CGFloat in [-0.655, 0.695] {
+            let glass = SCNPlane(width: 0.74, height: 0.52)
+            let glassMaterial = material("#9fd7e5", transparency: 0.20)
+            glassMaterial.writesToDepthBuffer = false
+            glass.firstMaterial = glassMaterial
+            let pane = SCNNode(geometry: glass)
+            pane.name = z < 0 ? "rideFrontWindow" : "rideRearWindow"
+            pane.position = SCNVector3(0, 1.50, z)
+            root.addChildNode(pane)
+        }
+        box("rideSeat", 0.82, 0.13, 0.48, 0, 1.02, 0.38, "#8d2826")
+        box("rideSeatBack", 0.82, 0.42, 0.12, 0, 1.27, 0.64, "#8d2826")
+        box("rideOppositeSeat", 0.82, 0.13, 0.38, 0, 1.02, -0.47, "#8d2826")
+        box("rideOppositeSeatBack", 0.82, 0.42, 0.12, 0, 1.27, -0.60, "#8d2826")
 
         let lamp = SCNNode(geometry: SCNSphere(radius: 0.055))
         lamp.name = "rideCabinLamp"
