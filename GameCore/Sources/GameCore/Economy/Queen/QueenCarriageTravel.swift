@@ -19,7 +19,8 @@ extension GameEngine {
             .subtracting([world.main.position])
         let starts = carriageAccessPoints(for: source, roads: roadCells, blocked: blocked)
         let ends = carriageAccessPoints(for: destination, roads: roadCells, blocked: blocked)
-        let busStopRoads = Set(world.busService?.stops.map(\.road) ?? [])
+        var busStopRoads = Set(world.busService?.stops.map(\.road) ?? [])
+        if let service = world.busService { busStopRoads.insert(service.stationRoad) }
         var best: [GridPoint]?
         for start in starts {
             for end in ends where start != end {
@@ -28,19 +29,21 @@ extension GameEngine {
                     formerTravelMinutes: formerTravelMinutes
                 ) else { continue }
                 if let current = best {
+                    let candidateAtStop = busStopRoads.contains(end)
+                    let currentAtStop = current.last.map { busStopRoads.contains($0) } ?? false
+                    if candidateAtStop != currentAtStop {
+                        if candidateAtStop { continue }
+                        best = plan.points
+                        continue
+                    }
                     let candidateDistance = GridRoute.roadDistance(of: plan.points)
                     let currentDistance = GridRoute.roadDistance(of: current)
                     if candidateDistance > currentDistance + 1e-9 {
                         continue
                     }
-                    if abs(candidateDistance - currentDistance) <= 1e-9 {
-                        let candidateAtStop = busStopRoads.contains(end)
-                        let currentAtStop = current.last.map { busStopRoads.contains($0) } ?? false
-                        if candidateAtStop != currentAtStop {
-                            if candidateAtStop { continue }
-                        } else if !roadPathPrecedes(plan.points, current) {
-                            continue
-                        }
+                    if abs(candidateDistance - currentDistance) <= 1e-9 &&
+                        !roadPathPrecedes(plan.points, current) {
+                        continue
                     }
                 }
                 best = plan.points

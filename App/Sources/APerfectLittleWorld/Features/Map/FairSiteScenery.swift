@@ -2,7 +2,7 @@ import AppKit
 import GameCore
 import SceneKit
 
-/// Presentation on an engine-reserved plot. Rides remain inaccessible scenery.
+/// Presentation on an engine-reserved plot; access is controlled by MapScene.
 enum FairSiteScenery {
     static let nodeName = "fairSite"
     static let barrierName = "fairSiteWalkBarrier"

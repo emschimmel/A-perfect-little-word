@@ -43,6 +43,7 @@ If OpenCode CLI flags differ on the server, use `OPENCODE_RUN_ARGS` or `OPENCODE
 - Apply minimal web-side changes for parity where applicable.
 - Keep GameCore rules in GameCore; no duplicated rules in WebClient.
 - Keep LAN/local-only/session-lock/save behavior intact.
+- **No hardcoded UI strings in WebClient.** Use existing localization keys (`i18n.t(...)` / project localization files). Reuse existing App/shared keys when possible; if a new key is needed, add it consistently to WebClient i18n catalogs and existing localization workflow.
 - Update affected `roles/shared/ui-parity-manifest.md` rows (`web_status`/notes/`test_id`) when web UI changes; do not mark `done` without verification evidence.
 
 ## Verification

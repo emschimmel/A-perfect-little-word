@@ -392,6 +392,10 @@ final class WalkCarriageRideSceneView: SCNView {
         // the carriage itself happens to be parked in its courtyard.
         FairSiteScenery.hash(snapshot, into: &hash)
         hash.combine(snapshot.fair?.isFairWeek == true)
+        for worker in snapshot.workers {
+            hash.combine(worker.id)
+            hash.combine(worker.fairSouvenir)
+        }
         if WalkCarriageRideState.isParked(snapshot.castle) {
             hash.combine(WalkSceneFingerprint.castle(snapshot: snapshot, place: "courtyard",
                                                     title: language.rawValue, style: style))

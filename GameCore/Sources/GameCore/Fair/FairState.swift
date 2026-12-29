@@ -348,7 +348,7 @@ extension GameEngine {
         world.fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
     }
 
-    /// Changes affect subsequent purchases only; no purchases are implemented yet.
+    /// Changes affect subsequent purchases only.
     @discardableResult
     public func setFairSouvenirPrice(_ price: Int, for kind: FairSouvenirKind) -> Result<Void, FairSouvenirPriceError> {
         guard !world.gameOver else { return .failure(.gameOver) }

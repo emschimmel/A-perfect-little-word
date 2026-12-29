@@ -7,6 +7,18 @@ extension GameEngine {
         }
     }
 
+    private func hasFairRestaurantCommitment(_ residentID: ID) -> Bool {
+        world.allRestaurantBreakfastPlans.contains { plan in
+            plan.day == world.day && (plan.employeeIDs.contains(residentID) ||
+                plan.bookings.contains {
+                    $0.personIDs.contains(residentID) &&
+                        ($0.phase == .planned || $0.phase == .dining)
+                })
+        } || (world.restaurantStocks ?? []).contains {
+            $0.day == world.day && $0.employeeIDs.contains(residentID)
+        }
+    }
+
     /// D-893: choose at most one household group once it is free.
     /// Children have a higher configured initiative weight than adults;
     /// staying home remains an available choice.
@@ -27,7 +39,9 @@ extension GameEngine {
     private func startFairResidentTrips(on site: FairSite) {
         for house in world.houses.sorted(by: { $0.id < $1.id }) {
             guard house.fairConsideredDay != world.day,
-                  !(world.fairResidentTrips ?? []).contains(where: { $0.homeID == house.id }) else { continue }
+                  !(world.fairResidentTrips ?? []).contains(where: {
+                      $0.homeID == house.id && $0.staffSide == nil
+                  }) else { continue }
             let beforeDinner = world.minute <= Balance.dinnerMinute
             guard beforeDinner || world.minute >= Balance.dinnerEndMinute else { continue }
             let members = world.people.filter { !$0.isDead && $0.homeID == house.id }
@@ -43,12 +57,7 @@ extension GameEngine {
                     person.divineSleeping != true &&
                     person.pregnancyDueDay == nil && person.job?.finished != false &&
                     !isFairResidentBusy(person.id) &&
-                    !world.allRestaurantBreakfastPlans.contains { plan in
-                        plan.day == world.day && plan.bookings.contains {
-                            $0.personIDs.contains(person.id) &&
-                                ($0.phase == .planned || $0.phase == .dining)
-                        }
-                    }
+                    !hasFairRestaurantCommitment(person.id)
             }
             let adults = available.filter { $0.kind == .adult }
             let children = members.filter { $0.kind == .child }
@@ -99,8 +108,14 @@ extension GameEngine {
                 return
             }
             let stallSide: FairFoodStallSide = Bool.random(using: &world.rng) ? .west : .east
-            guard case .success = fairHouseIndex(for: house.id, spending: charge),
-                  let stallPoints = site.residentStallPath(for: stallSide),
+            switch fairHouseIndex(for: house.id, spending: charge) {
+            case .success: break
+            case .failure(.insufficientFunds): continue
+            case .failure(let error):
+                world.simulationError = "Cannot evaluate fair admission: \(error)."
+                return
+            }
+            guard let stallPoints = site.residentStallPath(for: stallSide),
                   stallPoints.first == route.points.last else { continue }
             let stallJourney = World.Journey(purpose: .fair, points: stallPoints)
             let stallMinutes = (0..<(stallPoints.count - 1)).reduce(0.0) {
@@ -373,33 +388,24 @@ extension GameEngine {
                       let home = world.houses.first(where: { $0.id == person.homeID }),
                       home.dinner?.day == world.day,
                       home.dinner?.servedPersonIDs.contains(person.id) == true,
-                      !world.allRestaurantBreakfastPlans.contains(where: {
-                          $0.day == world.day && ($0.employeeIDs.contains(person.id) ||
-                              $0.bookings.contains { $0.personIDs.contains(person.id) &&
-                                  ($0.phase == .planned || $0.phase == .dining) })
-                      }),
-                      !(world.restaurantStocks ?? []).contains(where: {
-                          $0.day == world.day && $0.employeeIDs.contains(person.id)
-                      }) else { return false }
-                let childrenAtHome = world.people.contains {
-                    !$0.isDead && $0.homeID == home.id && $0.kind == .child
+                      !hasFairRestaurantCommitment(person.id) else { return false }
+                let childrenNeedingHomeAdult = world.people.contains { child in
+                    guard !child.isDead, child.homeID == home.id, child.kind == .child else { return false }
+                    // A child on a fair trip remains with its recorded escort.
+                    return !(world.fairResidentTrips ?? []).contains { trip in
+                        trip.childIDs.contains(child.id) && world.people.contains {
+                            $0.id == trip.adultID && !$0.isDead && $0.kind == .adult
+                        }
+                    }
                 }
-                return !childrenAtHome || world.people.contains { guardian in
+                return !childrenNeedingHomeAdult || world.people.contains { guardian in
                     !guardian.isDead && guardian.id != person.id && guardian.homeID == home.id &&
                         guardian.kind == .adult && (guardian.position == nil || guardian.position == home.position) &&
                         guardian.journey == nil && guardian.residentBusTrip == nil &&
                         guardian.newspaperFoodTrip == nil && guardian.plannedBusDeparture == nil &&
                         guardian.visitorDeferredWork == nil && guardian.visitorDeferredDinnerDay == nil &&
                         guardian.job?.finished != false && !isFairResidentBusy(guardian.id) &&
-                        !world.allRestaurantBreakfastPlans.contains { plan in
-                            plan.day == world.day && (plan.employeeIDs.contains(guardian.id) ||
-                                plan.bookings.contains { booking in
-                                    booking.personIDs.contains(guardian.id) &&
-                                        (booking.phase == .planned || booking.phase == .dining)
-                                })
-                        } && !(world.restaurantStocks ?? []).contains {
-                            $0.day == world.day && $0.employeeIDs.contains(guardian.id)
-                        }
+                        !hasFairRestaurantCommitment(guardian.id)
                 }
             }.sorted { $0.id < $1.id }
             for person in candidates {
