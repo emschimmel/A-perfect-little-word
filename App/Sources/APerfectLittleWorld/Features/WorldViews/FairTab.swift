@@ -221,18 +221,21 @@ private struct FairPriceEditor: View {
             HStack(spacing: 8) {
                 Text(preferences.text(nameKey)).frame(minWidth: 120, alignment: .leading)
                 if editing {
-                    TextField(preferences.text(nameKey), text: $draft)
-                        .labelsHidden()
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 90)
-                        .focused($focused)
-                        .onSubmit(save)
-                        .onExitCommand(perform: cancel)
-                    Button(action: save) {
-                        Image(systemName: "xmark")
+                    HStack(spacing: 8) {
+                        TextField(preferences.text(nameKey), text: $draft)
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 90)
+                            .focused($focused)
+                            .onSubmit(save)
+                            .onExitCommand(perform: cancel)
+                        Button(action: cancel) {
+                            Image(systemName: "xmark")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(preferences.text("action.cancel"))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(preferences.text("fair.price.save"))
+                    .background(OutsideClickMonitor { cancel() })
                 } else {
                     Button {
                         draft = String(price)
