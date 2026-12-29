@@ -47,6 +47,11 @@ extension World {
         }
     }
 
+    func fairWorkMultiplier(for person: Person) -> Double {
+        guard !person.isDead, (person.fairWorkBonusDays ?? []).contains(day) else { return 1 }
+        return 1 + Balance.fairAdultWorkBonus
+    }
+
     // D-823: track consecutive not-happy (angry/neutral) duration for birth chance.
     mutating func refreshMoodTracking() {
         let now = absoluteMinute
@@ -247,5 +252,59 @@ public extension GameEngine {
     @discardableResult
     func registerHouseStorageMoodReaction(houseID: ID, kind: VisitorItemKind, quantity: Int, take: Bool) -> MoodView? {
         world.registerHouseStorageMoodReaction(houseID: houseID, kind: kind, quantity: quantity, take: take)
+    }
+}
+
+extension GameEngine {
+    func fairBonusForWorkMinute(
+        rate: Int, duration: Int, person: World.Person, remainder: Double?
+    ) -> (units: Int, remainder: Double)? {
+        let prior = remainder ?? 0
+        guard rate >= 0, duration > 0, prior.isFinite, prior >= 0, prior < 1,
+              Balance.fairAdultWorkBonus.isFinite, Balance.fairAdultWorkBonus >= 0 else {
+            world.simulationError = "Invalid fair work credit for resident \(person.id)."
+            return nil
+        }
+        guard !person.isDead, (person.fairWorkBonusDays ?? []).contains(world.day),
+              Balance.fairAdultWorkBonus > 0 else { return (0, prior) }
+        let accrued = prior + Double(rate) * Balance.fairAdultWorkBonus / Double(duration)
+        guard accrued.isFinite, accrued >= 0, accrued < Double(Int.max) else {
+            world.simulationError = "Fair work credit overflow for resident \(person.id)."
+            return nil
+        }
+        // Avoid losing a whole unit to accumulated floating-point rounding.
+        let units = Int((accrued + 1e-10).rounded(.down))
+        return (units, max(0, accrued - Double(units)))
+    }
+
+    func residentWorkOutput(_ base: Int, person: World.Person, applyFairBonus: Bool = true) -> Int? {
+        let output = (Double(base) * world.moodProductionMultiplier(for: person.id) *
+            (applyFairBonus ? world.fairWorkMultiplier(for: person) : 1)).rounded()
+        guard output.isFinite, output >= 0, output < Double(Int.max) else {
+            world.simulationError = "Invalid work output for resident \(person.id)."
+            return nil
+        }
+        return Int(output)
+    }
+
+    func residentCraftWorkOutput(_ job: World.Job, personIndex: Int) -> Int? {
+        let person = world.people[personIndex]
+        guard let output = residentWorkOutput(job.output, person: person) else { return nil }
+        guard job.kind == .craftWood, job.skill > Balance.woodworkingNailThreshold,
+              world.fairWorkMultiplier(for: person) > 1 else { return output }
+        guard let base = residentWorkOutput(job.output, person: person, applyFairBonus: false) else {
+            return nil
+        }
+        let extra = max(0, output - base)
+        guard extra > 0 else { return output }
+        let houseID = job.reservedCraftHouseID ?? person.homeID
+        guard let house = world.houses.firstIndex(where: { $0.id == houseID }),
+              world.houses[house].nails >= 0 else {
+            world.simulationError = "Invalid craft nail stock for resident \(person.id)."
+            return nil
+        }
+        let available = min(extra, world.houses[house].nails)
+        world.houses[house].nails -= available
+        return base + available
     }
 }

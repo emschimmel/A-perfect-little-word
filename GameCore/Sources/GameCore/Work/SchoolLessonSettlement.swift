@@ -296,6 +296,9 @@ extension GameEngine {
                 var amount = Balance.residentFullDayXP * rate /
                     Double(Balance.schoolProgressPerLevel) * entry.minutes / duration
                 amount *= world.moodTeacherBonusMultiplier(teacherID: entry.teacherID, studySkill: entry.studySkill) // D-823
+                if let teacher = world.people.first(where: { $0.id == entry.teacherID }) {
+                    amount *= world.fairWorkMultiplier(for: teacher) // D-894
+                }
                 guard amount.isFinite, amount >= 0 else {
                     world.simulationError = "Invalid saved divine school participation."
                     return
@@ -311,7 +314,7 @@ extension GameEngine {
                     world.simulationError = "Divine school progress overflow."
                     return
                 }
-                awardResidentXP(index, skill: total.skill, amount: total.progress)
+                awardResidentXP(index, skill: total.skill, amount: total.progress, schoolLearning: true)
                 if world.failure != nil { return }
             }
         }

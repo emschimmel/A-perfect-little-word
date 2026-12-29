@@ -86,6 +86,7 @@ extension GameEngine {
               order.minutesRemaining <= Balance.residentCraftTaskMinutes,
               order.workedMinutes.map({ $0 >= 0 }) != false,
               order.creditedOutput.map({ $0 >= 0 }) != false,
+              order.fairBonusOutput.map({ $0 >= 0 }) != false,
               job.output >= 0,
               let reservedRaw = job.reservedCraftInput, reservedRaw >= 0,
               job.kind != .craftWood || job.skill <= Balance.woodworkingNailThreshold ||
@@ -129,8 +130,11 @@ extension GameEngine {
         let usedRaw = rawNumerator / batchMinutes +
             (rawNumerator % batchMinutes == 0 ? 0 : 1)
         let formulaOutput = job.output * workedMinutes / batchMinutes
+        let (bonusAdjustedOutput, outputOverflow) =
+            max(formulaOutput, order.creditedOutput ?? 0).addingReportingOverflow(order.fairBonusOutput ?? 0)
+        guard !outputOverflow else { return nil }
         let carriedOutput = person.carriedResource == .luxury ? person.carriedAmount : 0
-        let earnedOutput = max(formulaOutput, max(carriedOutput, order.creditedOutput ?? 0))
+        let earnedOutput = max(bonusAdjustedOutput, carriedOutput)
         let reservedNails = job.reservedNails ?? 0
         guard reservedNails >= 0,
               usedRaw <= reservedRaw else { return nil }
@@ -215,14 +219,20 @@ extension GameEngine {
     public func visitorCraftInstructionPreview(
         residentID: ID, task: ResidentCraftInstruction
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
-        residentCraftWorkPreview(residentID: residentID, kind: task.kind)
+        if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
+            return .failure(.unsupportedInterruption)
+        }
+        return residentCraftWorkPreview(residentID: residentID, kind: task.kind)
     }
 
     @discardableResult
     public func visitorCraftInstruction(
         residentID: ID, task: ResidentCraftInstruction
     ) -> Result<ResidentCraftInstructionPlan, ResidentGatheringInstructionError> {
-        residentCraftWork(residentID: residentID, kind: task.kind)
+        if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
+            return .failure(.unsupportedInterruption)
+        }
+        return residentCraftWork(residentID: residentID, kind: task.kind)
     }
 
     private struct CraftOrder {

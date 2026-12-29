@@ -62,7 +62,10 @@ Server-side scripts:
 - `scripts/server-sync-web-frontend.sh` — pulls (`git pull --ff-only`), asks
   local OpenCode on the server to sync web frontend changes from pulled Mac
   frontend commits, checks that `App/` is untouched, then auto-commits only the
-  resulting `WebClient/`/`WebServer/` changes (no push).
+  resulting `WebClient/`/`WebServer/` changes (no push). It also instructs the
+  run to use/update `roles/shared/ui-parity-manifest.md`.
+- `scripts/server-sync-web-frontend-repeat.sh` — repeats the sync for large
+  catch-ups until no web changes are produced.
 - `scripts/server-sync-web-frontend-daily.sh` — cron-friendly wrapper with log
   + lock.
 

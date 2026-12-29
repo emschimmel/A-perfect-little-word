@@ -88,7 +88,19 @@ extension GameEngine {
             let elapsed = min(duration, (job.farmElapsedMinutes ?? oldElapsed) + end - intervalStart)
             // Accumulated fractional minutes can fall a rounding error short of
             // the full interval (exposed by D-595 arrival times); treat as complete.
-            let produced = elapsed >= duration - 1e-9 ? job.output : Int((Double(job.output) * elapsed / duration).rounded(.down))
+            let multiplier = world.fairWorkMultiplier(for: person)
+            let produced: Int
+            if multiplier == 1 {
+                produced = elapsed >= duration - 1e-9 ? job.output : Int((Double(job.output) * elapsed / duration).rounded(.down))
+            } else {
+                let boostedOutput = Double(job.output) * multiplier
+                guard boostedOutput.isFinite, boostedOutput >= 0, boostedOutput < Double(Int.max) else {
+                    world.simulationError = "Invalid farm output for resident \(person.id)."
+                    return
+                }
+                produced = elapsed >= duration - 1e-9 ? Int(boostedOutput.rounded(.down)) :
+                    Int((boostedOutput * elapsed / duration).rounded(.down))
+            }
             let delta = max(0, produced - (job.farmCreditedOutput ?? 0))
             world.people[i].job?.farmStartMinute = start
             world.people[i].job?.farmElapsedMinutes = elapsed

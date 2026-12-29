@@ -50,6 +50,9 @@ extension GameEngine {
     /// state change). Lets the conversation UI disable the control and explain
     /// why (`VisitorOrderError.reasonKey`, D-528).
     public func visitorSendResidentHomePreview(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
+        if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
+            return .failure(.unsupportedActivity)
+        }
         if !world.gameOver, world.failure == nil,
            let person = world.people.first(where: { $0.id == residentID }),
            !person.isDead, person.newspaperFoodTrip != nil {
@@ -73,6 +76,9 @@ extension GameEngine {
     /// physical arrival. Returns a typed error without mutation otherwise.
     @discardableResult
     public func visitorSendResidentHome(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
+        if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
+            return .failure(.unsupportedActivity)
+        }
         if !world.gameOver, world.failure == nil,
            let person = world.people.first(where: { $0.id == residentID }),
            !person.isDead, person.newspaperFoodTrip != nil {

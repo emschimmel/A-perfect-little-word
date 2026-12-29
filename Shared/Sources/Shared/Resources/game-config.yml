@@ -125,6 +125,20 @@ time_and_calendar:
     admissionPrice: 100
     # D-886: startprijs per afzonderlijk instelbaar souvenir.
     souvenirInitialPrice: 10
+    # D-915: kermisstemming eindigt om 22:00.
+    moodEndMinute: 1320
+    # D-894: extra leren en werk op de dag na een kwalificerend bezoek.
+    childLearningBonus: 0.25
+    adultWorkBonus: 0.10
+    # D-888/D-916: zeven volledige speldagen zichtbaar na aankoop.
+    souvenirCarryDays: 7
+    # D-893: operationele keuze; kinderen willen vaker naar de kermis.
+    childInitiativeWeight: 2
+    souvenirPurchaseChance: 0.5
+    # D-896: vergoeding per geserveerde portie, ook bij gratis eten.
+    foodStaffPayment: 10
+    # D-920: duur van een bewonersrit in spelminuten.
+    residentRideMinutes: 20
 
 # Startwaarden/limieten voor nieuwe wereld (basis starter-setup).
 

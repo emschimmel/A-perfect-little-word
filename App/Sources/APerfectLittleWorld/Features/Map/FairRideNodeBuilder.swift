@@ -32,6 +32,59 @@ enum FairRideNodeBuilder {
         return SCNVector3(trackRadiusX * cos(angle), height, trackRadiusZ * sin(angle))
     }
 
+    struct FairResidentRiderPose {
+        private struct Part {
+            let node: SCNNode
+            let position: SCNVector3
+            let angles: SCNVector3
+        }
+
+        let worker: SCNNode
+        private let direction: SCNNode
+        private let directionAngles: SCNVector3
+        private let parts: [Part]
+
+        init?(worker: SCNNode) {
+            guard let direction = worker.childNode(withName: "villagerDirection", recursively: false),
+                  let figure = direction.childNodes.first(where: { $0.name?.hasPrefix("mapFigure:worker:") == true })
+            else { return nil }
+            let names = ["workerWalkLeg:left", "workerWalkLeg:right",
+                         "workerWalkFoot:left", "workerWalkFoot:right",
+                         "workerWalkArm:left", "workerWalkArm:right"]
+            let nodes = names.compactMap { figure.childNode(withName: $0, recursively: false) }
+            guard nodes.count == names.count else { return nil }
+            self.worker = worker
+            self.direction = direction
+            directionAngles = direction.eulerAngles
+            parts = nodes.map { Part(node: $0, position: $0.position, angles: $0.eulerAngles) }
+        }
+
+        func seat(at anchor: SCNNode, in root: SCNNode) {
+            worker.position = anchor.convertPosition(SCNVector3Zero, to: root)
+            let forward = anchor.convertVector(SCNVector3(0, 0, 1), to: root)
+            direction.eulerAngles.y = atan2(forward.x, forward.z)
+            for part in parts {
+                guard let name = part.node.name else { continue }
+                if name.hasPrefix("workerWalkLeg:") {
+                    part.node.position = SCNVector3(part.position.x, 0.02, 0.13)
+                    part.node.eulerAngles.x = .pi / 2
+                } else if name.hasPrefix("workerWalkFoot:") {
+                    part.node.position = SCNVector3(part.position.x, -0.02, 0.30)
+                } else {
+                    part.node.eulerAngles.x = 0
+                }
+            }
+        }
+
+        func restore() {
+            direction.eulerAngles = directionAngles
+            for part in parts {
+                part.node.position = part.position
+                part.node.eulerAngles = part.angles
+            }
+        }
+    }
+
     static func makeCoaster() -> SCNNode {
         let root = SCNNode()
         root.name = coasterName

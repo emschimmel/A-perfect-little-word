@@ -62,14 +62,34 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
     public var closeMinute: Int
     public var souvenirInitialPrice: Int
     public var admissionPrice: Int
+    public var moodEndMinute: Int
+    public var childLearningBonus: Double
+    public var adultWorkBonus: Double
+    public var souvenirCarryDays: Int
+    public var childInitiativeWeight: Int
+    public var souvenirPurchaseChance: Double
+    public var foodStaffPayment: Int
+    public var residentRideMinutes: Int
 
     public init(days: Int = 7, openMinute: Int = 960, closeMinute: Int = 1320,
-                souvenirInitialPrice: Int = 10, admissionPrice: Int = 100) {
+                souvenirInitialPrice: Int = 10, admissionPrice: Int = 100,
+                moodEndMinute: Int = 1320, childLearningBonus: Double = 0.25,
+                adultWorkBonus: Double = 0.10, souvenirCarryDays: Int = 7,
+                childInitiativeWeight: Int = 2, souvenirPurchaseChance: Double = 0.5,
+                foodStaffPayment: Int = 10, residentRideMinutes: Int = 20) {
         self.days = days
         self.openMinute = openMinute
         self.closeMinute = closeMinute
         self.souvenirInitialPrice = souvenirInitialPrice
         self.admissionPrice = admissionPrice
+        self.moodEndMinute = moodEndMinute
+        self.childLearningBonus = childLearningBonus
+        self.adultWorkBonus = adultWorkBonus
+        self.souvenirCarryDays = souvenirCarryDays
+        self.childInitiativeWeight = childInitiativeWeight
+        self.souvenirPurchaseChance = souvenirPurchaseChance
+        self.foodStaffPayment = foodStaffPayment
+        self.residentRideMinutes = residentRideMinutes
     }
 
     public static let defaults = FairCalendarConfig()
@@ -85,7 +105,10 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         let container = try decoder.container(keyedBy: Key.self)
         let required = Set(["days", "openMinute", "closeMinute", "souvenirInitialPrice", "admissionPrice"])
         let keys = Set(container.allKeys.map(\.stringValue))
-        guard keys == required else {
+        let optional = Set(["moodEndMinute", "childLearningBonus", "adultWorkBonus", "souvenirCarryDays",
+                            "childInitiativeWeight", "souvenirPurchaseChance", "foodStaffPayment",
+                            "residentRideMinutes"])
+        guard required.isSubset(of: keys), keys.isSubset(of: required.union(optional)) else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
                 debugDescription: "Fair requires days, openMinute, closeMinute, souvenirInitialPrice and admissionPrice."))
         }
@@ -94,9 +117,29 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         closeMinute = try container.decode(Int.self, forKey: Key(stringValue: "closeMinute")!)
         souvenirInitialPrice = try container.decode(Int.self, forKey: Key(stringValue: "souvenirInitialPrice")!)
         admissionPrice = try container.decode(Int.self, forKey: Key(stringValue: "admissionPrice")!)
+        let moodKey = Key(stringValue: "moodEndMinute")!
+        let learningKey = Key(stringValue: "childLearningBonus")!
+        let workKey = Key(stringValue: "adultWorkBonus")!
+        let carryKey = Key(stringValue: "souvenirCarryDays")!
+        let initiativeKey = Key(stringValue: "childInitiativeWeight")!
+        let purchaseKey = Key(stringValue: "souvenirPurchaseChance")!
+        let foodStaffKey = Key(stringValue: "foodStaffPayment")!
+        let rideKey = Key(stringValue: "residentRideMinutes")!
+        moodEndMinute = container.contains(moodKey) ? try container.decode(Int.self, forKey: moodKey) : 1320
+        childLearningBonus = container.contains(learningKey) ? try container.decode(Double.self, forKey: learningKey) : 0.25
+        adultWorkBonus = container.contains(workKey) ? try container.decode(Double.self, forKey: workKey) : 0.10
+        souvenirCarryDays = container.contains(carryKey) ? try container.decode(Int.self, forKey: carryKey) : 7
+        childInitiativeWeight = container.contains(initiativeKey) ? try container.decode(Int.self, forKey: initiativeKey) : 2
+        souvenirPurchaseChance = container.contains(purchaseKey) ? try container.decode(Double.self, forKey: purchaseKey) : 0.5
+        foodStaffPayment = container.contains(foodStaffKey) ? try container.decode(Int.self, forKey: foodStaffKey) : 10
+        residentRideMinutes = container.contains(rideKey) ? try container.decode(Int.self, forKey: rideKey) : 20
     }
 
-    private enum CodingKeys: String, CodingKey { case days, openMinute, closeMinute, souvenirInitialPrice, admissionPrice }
+    private enum CodingKeys: String, CodingKey {
+        case days, openMinute, closeMinute, souvenirInitialPrice, admissionPrice, moodEndMinute
+        case childLearningBonus, adultWorkBonus, souvenirCarryDays, childInitiativeWeight, souvenirPurchaseChance
+        case foodStaffPayment, residentRideMinutes
+    }
 
     public func validate(minutesPerDay: Int, daysPerSeason: Int) throws {
         guard days > 0, days < daysPerSeason else {
@@ -111,6 +154,22 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         guard admissionPrice >= 0 else {
             throw FairCalendarError.invalidAdmissionPrice(admissionPrice)
         }
+        guard moodEndMinute >= 0, moodEndMinute < minutesPerDay else {
+            throw FairCalendarError.invalidMoodEndMinute(moodEndMinute)
+        }
+        guard childLearningBonus.isFinite, childLearningBonus >= 0, (1 + childLearningBonus).isFinite,
+              adultWorkBonus.isFinite, adultWorkBonus >= 0, (1 + adultWorkBonus).isFinite else {
+            throw FairCalendarError.invalidBonuses
+        }
+        guard souvenirCarryDays > 0, !souvenirCarryDays.multipliedReportingOverflow(by: minutesPerDay).overflow else {
+            throw FairCalendarError.invalidSouvenirCarryDays
+        }
+        guard childInitiativeWeight > 1, foodStaffPayment >= 0,
+              residentRideMinutes > 0, residentRideMinutes < closeMinute - openMinute,
+              souvenirPurchaseChance.isFinite,
+              (0...1).contains(souvenirPurchaseChance) else {
+            throw FairCalendarError.invalidResidentChoices
+        }
     }
 }
 
@@ -124,6 +183,10 @@ public enum FairCalendarError: Error, LocalizedError {
     case invalidHours(open: Int, close: Int, minutesPerDay: Int)
     case invalidSouvenirInitialPrice(Int)
     case invalidAdmissionPrice(Int)
+    case invalidMoodEndMinute(Int)
+    case invalidBonuses
+    case invalidSouvenirCarryDays
+    case invalidResidentChoices
 
     public var errorDescription: String? {
         switch self {
@@ -135,6 +198,14 @@ public enum FairCalendarError: Error, LocalizedError {
             return "Fair souvenir initial price must be in \(FairSouvenirPriceLimits.range); got \(price)."
         case let .invalidAdmissionPrice(price):
             return "Fair admission price cannot be negative; got \(price)."
+        case let .invalidMoodEndMinute(minute):
+            return "Fair mood end minute must fall within the day; got \(minute)."
+        case .invalidBonuses:
+            return "Fair learning and work bonuses must be finite and non-negative."
+        case .invalidSouvenirCarryDays:
+            return "Fair souvenir carry days must be positive and fit within the game clock."
+        case .invalidResidentChoices:
+            return "Fair resident choices, staff payment, ride duration or souvenir purchase chance are invalid."
         }
     }
 }

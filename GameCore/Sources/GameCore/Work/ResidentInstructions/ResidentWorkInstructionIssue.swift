@@ -29,6 +29,7 @@ extension GameEngine {
     ) -> Result<[ResidentWorkInstructionOption], ResidentWorkInstructionError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard !isFairResidentBusy(residentID) else { return .failure(.unsupportedInterruption) }
         let person: World.Person
         switch residentWorkInstructionPerson(residentID: residentID) {
         case .failure(let error): return .failure(error)
@@ -96,6 +97,9 @@ extension GameEngine {
         residentID: ID,
         option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
+            return .failure(.unsupportedInterruption)
+        }
         if !world.gameOver, world.failure == nil,
            let person = world.people.first(where: { $0.id == residentID }),
            !person.isDead, person.newspaperFoodTrip != nil {

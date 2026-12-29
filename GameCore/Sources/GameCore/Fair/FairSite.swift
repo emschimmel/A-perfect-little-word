@@ -6,6 +6,8 @@ struct FairSite: Codable, Equatable, Sendable {
     static let width = 14
     static let depth = 9
     static let obstacleMargin = 3
+    // The integer grid column inside the north-fence opening in FairSiteScenery.
+    static let residentGateOffset = 9
 
     let origin: GridPoint
 
@@ -26,6 +28,26 @@ struct FairSite: Codable, Equatable, Sendable {
     var carouselCenter: GridPoint? {
         guard cells != nil else { return nil }
         return GridPoint(x: origin.x + 11, y: origin.y + 3)
+    }
+
+    /// The clear aisle between the rides leads to either food-stall counter.
+    func residentStallPath(for side: FairFoodStallSide) -> [GridPoint]? {
+        guard cells != nil else { return nil }
+        let x = origin.x + Self.residentGateOffset
+        let y = origin.y
+        let stallX = side == .west ? 2 : 4
+        return (0...6).map { GridPoint(x: x, y: y + $0) } +
+            (stallX...8).reversed().map { GridPoint(x: origin.x + $0, y: y + 6) } +
+            [GridPoint(x: origin.x + stallX, y: y + 7)]
+    }
+
+    func residentRidePath(for side: FairFoodStallSide) -> [GridPoint]? {
+        guard let stall = residentStallPath(for: side),
+              let corner = stall.firstIndex(of: GridPoint(x: origin.x + Self.residentGateOffset,
+                                                          y: origin.y + 6)) else { return nil }
+        return Array(stall[corner...].reversed()) + (3...5).reversed().map {
+            GridPoint(x: origin.x + Self.residentGateOffset, y: origin.y + $0)
+        }
     }
 
     static func expanded(_ cells: Set<GridPoint>) -> Set<GridPoint> {
@@ -91,8 +113,16 @@ extension World {
     }
 
     var fairSiteClearance: Set<GridPoint> {
-        guard let cells = fairSiteReservation?.cells else { return [] }
-        return FairSite.expanded(cells)
+        var reserved = fairSiteReservation?.cells.map(FairSite.expanded) ?? []
+        for trip in fairResidentTrips ?? [] {
+            reserved.formUnion(trip.outwardPoints)
+            for (a, b) in zip(trip.outwardPoints, trip.outwardPoints.dropFirst())
+                where a.x != b.x && a.y != b.y {
+                reserved.insert(GridPoint(x: a.x, y: b.y))
+                reserved.insert(GridPoint(x: b.x, y: a.y))
+            }
+        }
+        return reserved
     }
 }
 

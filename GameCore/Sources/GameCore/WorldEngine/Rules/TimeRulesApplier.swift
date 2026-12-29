@@ -32,5 +32,13 @@ enum TimeRulesApplier {
         Balance.fairCloseMinute = config.closeMinute
         Balance.fairSouvenirInitialPrice = config.souvenirInitialPrice
         Balance.fairAdmissionPrice = config.admissionPrice
+        Balance.fairMoodEndMinute = config.moodEndMinute
+        Balance.fairChildLearningBonus = config.childLearningBonus
+        Balance.fairAdultWorkBonus = config.adultWorkBonus
+        Balance.fairSouvenirCarryDays = config.souvenirCarryDays
+        Balance.fairChildInitiativeWeight = config.childInitiativeWeight
+        Balance.fairSouvenirPurchaseChance = config.souvenirPurchaseChance
+        Balance.fairFoodStaffPayment = config.foodStaffPayment
+        Balance.fairResidentRideMinutes = config.residentRideMinutes
     }
 }

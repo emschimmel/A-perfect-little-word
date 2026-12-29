@@ -512,6 +512,9 @@ extension GameEngine {
     public func visitorGatheringWorkPreview(
         residentID: ID, task: ResidentGatheringInstruction
     ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
+        if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
+            return .failure(.unsupportedInterruption)
+        }
         return residentGatheringPlan(residentID: residentID, task: task).map(\.publicPlan)
     }
 
@@ -525,6 +528,9 @@ extension GameEngine {
     public func visitorGatheringWork(
         residentID: ID, task: ResidentGatheringInstruction
     ) -> Result<ResidentGatheringInstructionPlan, ResidentGatheringInstructionError> {
+        if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
+            return .failure(.unsupportedInterruption)
+        }
         switch residentGatheringPlan(residentID: residentID, task: task) {
         case .failure(let error): return .failure(error)
         case .success(let plan):

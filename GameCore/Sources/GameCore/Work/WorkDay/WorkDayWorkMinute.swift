@@ -39,6 +39,7 @@ extension GameEngine {
             // Settled below with every other arrival of this minute (D-617).
         }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            if world.people[i].journey?.purpose == .fair { continue }
             if world.people[i].newspaperFoodTrip != nil ||
                 newspaperFinishedThisMinute.contains(world.people[i].id) { continue }
             // D-724: an active restaurant session owns its guests until the
@@ -139,6 +140,7 @@ extension GameEngine {
                    $0.id == job.buildingID && $0.position == world.people[i].position
                }),
                let home = world.houses.first(where: { $0.id == world.people[i].homeID }), world.people[i].journey == nil {
+                var craftOutput: Int?
                 if job.kind != .teacher && job.kind != .student {
                     if job.kind != .farm && job.kind != .market && job.kind != .restaurant &&
                         (job.kind != .builder || world.people[i].position == world.firstMarketProject?.building.position ||
@@ -159,7 +161,8 @@ extension GameEngine {
                             world.refreshOverstockMood(personID: world.people[i].id, homeID: world.people[i].homeID, resource: produced, relevantSkillLevel: relevantSkill)
                         }
                         if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
-                            let amount = max(0, Int((Double(job.output) * world.moodProductionMultiplier(for: world.people[i].id)).rounded())) // D-823
+                            guard let amount = residentCraftWorkOutput(job, personIndex: i) else { return nil }
+                            craftOutput = amount
                             recordDailyProduction(for: i, resource: .luxury, amount: amount)
                         }
                     }
@@ -175,7 +178,10 @@ extension GameEngine {
                             }
                         }
                     } else {
-                        world.people[i].carriedAmount = max(0, Int((Double(job.output) * world.moodProductionMultiplier(for: world.people[i].id)).rounded())) // D-823
+                        guard let amount = craftOutput ?? residentWorkOutput(job.output, person: world.people[i]) else {
+                            return nil
+                        }
+                        world.people[i].carriedAmount = amount
                     }
                     world.people[i].job?.reservedCraftInput = nil
                     world.people[i].job?.reservedNails = nil
@@ -282,6 +288,7 @@ extension GameEngine {
                         sellerArrivals.append((world.people[i].id, Double(world.minute) + 1 - time))
                     }
                 case .exploration: break
+                case .fair: break
                 }
                 if world.failure != nil { return nil }
             } else { world.people[i].journey = journey }

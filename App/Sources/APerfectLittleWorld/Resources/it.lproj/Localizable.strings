@@ -7,11 +7,16 @@
 "fair.entry.again" = "Hai già pagato oggi. Il cancello è aperto.";
 "fair.entry.closed" = "Il luna park è chiuso al momento.";
 "fair.entry.unavailable" = "L'accesso sicuro non è disponibile al momento.";
+"settings.multi.fairWait" = "Attendi che i visitatori della fiera siano a casa prima di connetterti.";
+"settings.multi.fairWalk" = "Esci dalla modalità passeggiata dopo la visita alla fiera prima di connetterti.";
 "fair.entry.saveFailed" = "Salvataggio non riuscito. L'accesso e il pagamento non sono stati confermati.";
 "fair.entry.exit" = "L'accesso è terminato. Sei fuori dal luna park.";
 "fair.entry.exitFailed" = "Nessuna uscita sicura trovata. La modalità passeggiata verrà chiusa.";
 "fair.ride.started" = "Trascina per guardarti intorno. Premi Esc per scendere alla stazione.";
 "fair.ride.saveFailed" = "Il giro non è stato salvato e non è iniziato.";
+"fair.food.served" = "Ricevi una porzione di cibo gratuita.";
+"fair.food.unavailable" = "Il chiosco di cibo non è disponibile al momento.";
+"fair.food.saveFailed" = "La porzione non è stata salvata e non è stata servita.";
 "fair.tab.wallet" = "Cassa del luna park";
 "fair.tab.rides" = "Attrazioni";
 "fair.tab.prices" = "Prezzi dei souvenir (monete)";

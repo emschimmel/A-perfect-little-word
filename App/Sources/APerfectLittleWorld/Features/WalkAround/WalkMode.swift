@@ -83,6 +83,7 @@ final class WalkModeState: ObservableObject {
     @Published var isActive = false {
         didSet {
             if !isActive {
+                hasFairAdmission = false
                 castleRoom = nil
                 castlePlace = nil
                 marketID = nil
@@ -99,6 +100,25 @@ final class WalkModeState: ObservableObject {
         }
     }
     @Published var multiplayerSessionActive = false
+    private(set) var hasFairAdmission = false
+    private var fairRideReservation: UUID?
+
+    var hasActiveFairRide: Bool { fairRideReservation != nil }
+
+    func recordFairAdmission() {
+        hasFairAdmission = true
+    }
+
+    func reserveFairRide(_ id: UUID) -> Bool {
+        guard isActive, fairRideReservation == nil else { return false }
+        fairRideReservation = id
+        return true
+    }
+
+    func releaseFairRide(_ id: UUID) {
+        if fairRideReservation == id { fairRideReservation = nil }
+    }
+
     @Published var workbenchSelected = false
     @Published var commandVersion = 0
     @Published var jumpVersion = 0

@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 /// The initial assortment (D-885).
-public enum FairSouvenirKind: String, Codable, CaseIterable, Sendable {
+public enum FairSouvenirKind: String, Codable, CaseIterable, Hashable, Sendable {
     case balloon, cuddlyToy, partyHat
 }
 
@@ -129,6 +129,7 @@ struct FairState: Codable, Sendable {
     var sitePlan: FairSitePlan?
     /// Assigned once from the world's global ID allocator on the first ride start.
     var attractionIDs: FairAttractionIDs?
+    var foodStalls: FairFoodStalls?
     var attractionNames = FairAttractionNames()
     var souvenirPrices = FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
     var localVisitorAdmissionDay: Int?
@@ -139,7 +140,7 @@ struct FairState: Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
-        case remoteAdmissionReceipts, editionStatistics, sitePlan, attractionIDs, attractionNames
+        case remoteAdmissionReceipts, editionStatistics, sitePlan, attractionIDs, attractionNames, foodStalls
     }
 
     init(from decoder: Decoder) throws {
@@ -189,6 +190,21 @@ struct FairState: Codable, Sendable {
         guard attractionIDs?.isValid ?? true else {
             throw DecodingError.dataCorruptedError(forKey: .attractionIDs, in: container,
                 debugDescription: "Fair attractions require two distinct positive IDs.")
+        }
+        foodStalls = try container.decodeIfPresent(FairFoodStalls.self, forKey: .foodStalls)
+        guard foodStalls.map({ stalls in
+            let ids = Set(stalls.stalls.flatMap { [$0.id, $0.staffID] })
+            let rides = attractionIDs.map { Set([$0.rollerCoaster, $0.carousel]) } ?? []
+            return stalls.isValid && editionStartDays.contains(stalls.firstEdition) &&
+                ids.isDisjoint(with: rides) &&
+                editionStatistics.allSatisfy { edition in
+                    edition.foodStallSales.allSatisfy { count in
+                        !stalls.stalls.contains { $0.staffID == count.id }
+                    }
+                }
+        }) ?? true else {
+            throw DecodingError.dataCorruptedError(forKey: .foodStalls, in: container,
+                debugDescription: "Fair stalls and their attendants must have distinct valid identities.")
         }
         attractionNames = try container.decodeIfPresent(FairAttractionNames.self, forKey: .attractionNames)
             ?? FairAttractionNames()
@@ -360,5 +376,29 @@ extension GameEngine {
         if world.fairState == nil { world.fairState = FairState() }
         let day = world.day
         world.fairState?.beginEditionIfNeeded(day: day)
+        guard let edition = WorldCalendar.fairEditionStartDay(day: day),
+              var fair = world.fairState, world.failure == nil else { return }
+        let next = world.nextID
+        if let stalls = fair.foodStalls {
+            guard stalls.isValid, stalls.stalls.allSatisfy({ $0.id < next && $0.staffID < next }) else {
+                world.simulationError = "Invalid saved fair food stall and staff identifiers."
+                return
+            }
+            return
+        }
+        guard next > 0, next <= ID.max - 4,
+              fair.editionStatistics.allSatisfy({ edition in
+                  (edition.attractionVisits + edition.foodStallSales).allSatisfy { $0.id < next }
+              }),
+              fair.attractionIDs.map({ $0.rollerCoaster < next && $0.carousel < next }) ?? true else {
+            world.simulationError = "Cannot allocate fair food stall and staff identifiers."
+            return
+        }
+        fair.foodStalls = FairFoodStalls(firstEdition: edition, stalls: [
+            .init(side: .west, id: next, staffID: next + 1, staffWages: 0),
+            .init(side: .east, id: next + 2, staffID: next + 3, staffWages: 0)
+        ])
+        world.nextID = next + 4
+        world.fairState = fair
     }
 }

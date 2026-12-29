@@ -121,6 +121,8 @@ struct MapScene: NSViewRepresentable {
     var onFairEviction: (Bool) -> Void = { _ in }
     var onFairRideStart: (FairWalkAttraction, FairSiteView, Int) -> EngineController.FairRideStartOutcome = { _, _, _ in .unavailable }
     var onFairRideResult: (EngineController.FairRideStartOutcome) -> Void = { _ in }
+    var onFairFood: (FairFoodStallSide, FairSiteView, Int) -> EngineController.FairFoodOutcome = { _, _, _ in .unavailable }
+    var onFairFoodResult: (EngineController.FairFoodOutcome) -> Void = { _ in }
     var onWalkBusStep: () -> Bool = { true }
     var onWalkBusEnd: (VisitorBusAction.Phase) -> Bool = { _ in false }
     var onWalkBusExitFailure: () -> Void = {}
@@ -171,6 +173,8 @@ struct MapScene: NSViewRepresentable {
         view.onFairEviction = onFairEviction
         view.onFairRideStart = onFairRideStart
         view.onFairRideResult = onFairRideResult
+        view.onFairFood = onFairFood
+        view.onFairFoodResult = onFairFoodResult
         view.onWalkBusStep = onWalkBusStep
         view.onWalkBusEnd = onWalkBusEnd
         view.onWalkBusExitFailure = onWalkBusExitFailure
@@ -231,6 +235,8 @@ struct MapScene: NSViewRepresentable {
         view.onFairEviction = onFairEviction
         view.onFairRideStart = onFairRideStart
         view.onFairRideResult = onFairRideResult
+        view.onFairFood = onFairFood
+        view.onFairFoodResult = onFairFoodResult
         view.onWalkBusStep = onWalkBusStep
         view.onWalkBusEnd = onWalkBusEnd
         view.onWalkBusExitFailure = onWalkBusExitFailure
@@ -323,6 +329,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onFairEviction: ((Bool) -> Void)?
     var onFairRideStart: ((FairWalkAttraction, FairSiteView, Int) -> EngineController.FairRideStartOutcome)?
     var onFairRideResult: ((EngineController.FairRideStartOutcome) -> Void)?
+    var onFairFood: ((FairFoodStallSide, FairSiteView, Int) -> EngineController.FairFoodOutcome)?
+    var onFairFoodResult: ((EngineController.FairFoodOutcome) -> Void)?
     var onWalkBusStep: (() -> Bool)?
     var onWalkBusEnd: ((VisitorBusAction.Phase) -> Bool)?
     var onWalkBusExitFailure: (() -> Void)?
@@ -390,6 +398,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             let insideBuildingID: ID?; let dinnerLocation: DinnerLocation?
             let hasUmbrella: Bool; let isTanned: Bool
             let activity: WorkerActivity; let hasMovingRoute: Bool
+            let fairSouvenir: FairSouvenirKind?
         }
         struct Animal: Equatable {
             let id: ID; let kind: AnimalKind; let isOutdoors: Bool
@@ -400,6 +409,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         struct FeastStall: Equatable {
             let id: ID; let sellerID: ID; let position: GridPoint
             let isFoodStall: Bool; let item: String?; let remaining: Int
+        }
+        struct FairStaff: Equatable {
+            let side: FairFoodStallSide; let staffID: ID
+            let isStaffed: Bool; let residentID: ID?
         }
         let roads: [GridPoint]; let squareCells: [GridPoint]; let squareFootpaths: [GridPoint]
         let castleClearance: [GridPoint]
@@ -416,6 +429,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let feastQueenPosition: GridPoint?; let feastJesterPosition: GridPoint?
         let season: SeasonView; let isNight: Bool; let usesNightLights: Bool
         let showsFeastDecorations: Bool; let showsFairDecorations: Bool; let fairSite: FairSiteView?
+        let fairStaff: [FairStaff]
         let speed: Double
         let castleID: ID; let castleName: String; let castlePosition: GridPoint
         let castleAppearance: BuildingAppearance; let bridge: DrawbridgeState
@@ -541,6 +555,9 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var walkRailConnection: LANRailConnection?
     private var fairVisit: (site: FairSiteView, day: Int)?
     private var fairRide: WalkFairRide?
+    private var fairRideReservation: UUID?
+    private weak var fairRideReservationOwner: WalkModeState?
+    private var fairResidentRiderPoses: [ID: FairRideNodeBuilder.FairResidentRiderPose] = [:]
     private var fairRideTimer: Timer?
     private var fairRideLastTime: TimeInterval?
     private var walkYaw: CGFloat = 0
@@ -945,7 +962,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                       isDead: $0.isDead, isOutdoors: $0.position != nil, homeID: $0.homeID,
                       insideBuildingID: $0.insideBuildingID, dinnerLocation: $0.dinnerLocation,
                       hasUmbrella: $0.hasUmbrella, isTanned: $0.isTanned,
-                      activity: $0.activity, hasMovingRoute: $0.route.count > 1)
+                      activity: $0.activity, hasMovingRoute: $0.route.count > 1,
+                      fairSouvenir: $0.fairSouvenir)
             },
             animals: snapshot.animals.map { .init(id: $0.id, kind: $0.kind, isOutdoors: $0.position != nil) },
             coops: snapshot.coops.map { .init(buildingID: $0.buildingID, animals: $0.animals) },
@@ -983,6 +1001,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             showsFeastDecorations: SeasonalScenery.showsFeastDecorations(snapshot),
             showsFairDecorations: snapshot.fair?.isFairWeek == true,
             fairSite: FairSiteScenery.site(in: snapshot),
+            fairStaff: (snapshot.fair?.foodStalls ?? []).map {
+                .init(side: $0.side, staffID: $0.staffID, isStaffed: $0.isStaffed,
+                      residentID: $0.staffing?.residentID)
+            },
             speed: snapshot.speed,
             castleID: snapshot.castle.id, castleName: snapshot.castle.name,
             castlePosition: snapshot.castle.position, castleAppearance: snapshot.castle.appearance,
@@ -1194,6 +1216,36 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 model.eulerAngles.y = CGFloat(atan2(direction.x, direction.y))
             }
         }
+        if let snapshot = interactionSnapshot {
+            if let site = FairSiteScenery.site(in: snapshot) {
+                if let entrance = FairSiteScenery.entrance(site),
+                   let gate = root.childNode(withName: FairSiteScenery.gateName, recursively: true) {
+                    let residentAtGate = snapshot.workers.contains { worker in
+                        guard let position = worker.position,
+                              abs(CGFloat(position.x) - entrance.x) <= 2,
+                              abs(CGFloat(position.y) - entrance.edgeZ) <= 2,
+                              let node = root.childNode(withName: "workerID:\(worker.id)", recursively: false) else {
+                            return false
+                        }
+                        return abs(node.position.x - entrance.x) <= 0.7 &&
+                            abs(node.position.z - entrance.edgeZ) <= 1
+                    }
+                    let centerX = CGFloat(site.origin.x) + CGFloat(site.width - 1) / 2
+                    gate.isHidden = fairVisit != nil
+                    gate.position.x = entrance.x - centerX - (residentAtGate ? 0.45 : 0)
+                    gate.position.z = -CGFloat(site.depth) / 2 + 0.06 + (residentAtGate ? 0.45 : 0)
+                    gate.eulerAngles.y = residentAtGate ? .pi / 2 : 0
+                }
+                for stall in snapshot.fair?.foodStalls ?? [] {
+                    guard let id = stall.staffing?.residentID,
+                          let worker = root.childNode(withName: "workerID:\(id)", recursively: false) else { continue }
+                    let offset = stall.side == .west ? 2 : 4
+                    worker.position = SCNVector3(Float(site.origin.x + offset), 0,
+                                                 Float(site.origin.y + site.depth - 1) + 0.1)
+                }
+            }
+            updateResidentFairRide(root: root, minute: snapshot.dayProgress * Double(Balance.minutesPerDay) + elapsed)
+        }
         updateSnowballPlay(root: root, time: time, delta: puddleDelta)
         updateChickens(chickens, root: root, time: time)
         if walking, case .bus(let action) = interactionSnapshot?.visitorAction,
@@ -1207,6 +1259,72 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         } else if let id = followID, let worker = root.childNode(withName: "workerID:\(id)", recursively: false) {
             centerCamera(x: worker.position.x, z: worker.position.z)
         }
+    }
+
+    private func updateResidentFairRide(root: SCNNode, minute: Double) {
+        guard fairRide == nil,
+              let site = root.childNode(withName: FairSiteScenery.nodeName, recursively: false),
+              let car = site.childNode(withName: FairRideNodeBuilder.coasterCarName, recursively: true),
+              let carousel = site.childNode(withName: FairRideNodeBuilder.carouselRotatingName, recursively: true)
+        else {
+            restoreFairResidentRiderPoses()
+            return
+        }
+        guard let snapshot = interactionSnapshot, let ride = snapshot.fair?.residentRides?.active else {
+            restoreFairResidentRiderPoses()
+            car.position = FairRideNodeBuilder.coasterTrackPoint(phase: 0)
+            car.eulerAngles.y = 0
+            carousel.eulerAngles.y = 0
+            return
+        }
+        guard ride.endMinute > ride.startMinute else {
+            restoreFairResidentRiderPoses()
+            return
+        }
+        let progress = min(1, max(0, (minute - Double(ride.startMinute)) /
+                                  Double(ride.endMinute - ride.startMinute)))
+        let phase = CGFloat((progress * 2).truncatingRemainder(dividingBy: 1))
+        let anchors: [SCNNode]
+        switch ride.attraction {
+        case .rollerCoaster:
+            car.position = FairRideNodeBuilder.coasterTrackPoint(phase: Float(phase))
+            let angle = phase * 2 * .pi
+            car.eulerAngles.y = atan2(-3.2 * sin(angle), 2.05 * cos(angle))
+            anchors = car.childNode(withName: FairRideNodeBuilder.seatAnchorName, recursively: false).map { [$0] } ?? []
+        case .carousel:
+            carousel.eulerAngles.y = phase * 2 * .pi
+            anchors = ride.riderIDs.indices.compactMap { index in
+                carousel.childNode(withName: "fairCarouselHorse:\(index)", recursively: false)?
+                    .childNode(withName: FairRideNodeBuilder.seatAnchorName, recursively: false)
+            }
+        }
+        guard anchors.count == ride.riderIDs.count else {
+            restoreFairResidentRiderPoses()
+            return
+        }
+        let riderIDs = Set(ride.riderIDs)
+        for id in fairResidentRiderPoses.keys.filter({ !riderIDs.contains($0) }) {
+            fairResidentRiderPoses.removeValue(forKey: id)?.restore()
+        }
+        for (id, anchor) in zip(ride.riderIDs, anchors) {
+            guard let worker = root.childNode(withName: "workerID:\(id)", recursively: false) else {
+                fairResidentRiderPoses.removeValue(forKey: id)?.restore()
+                continue
+            }
+            if let pose = fairResidentRiderPoses[id], pose.worker !== worker {
+                fairResidentRiderPoses.removeValue(forKey: id)?.restore()
+            }
+            if fairResidentRiderPoses[id] == nil {
+                fairResidentRiderPoses[id] = FairRideNodeBuilder.FairResidentRiderPose(worker: worker)
+            }
+            worker.position = anchor.convertPosition(SCNVector3Zero, to: root)
+            fairResidentRiderPoses[id]?.seat(at: anchor, in: root)
+        }
+    }
+
+    private func restoreFairResidentRiderPoses() {
+        for pose in fairResidentRiderPoses.values { pose.restore() }
+        fairResidentRiderPoses.removeAll()
     }
 
     private func updateSnowballPlay(root: SCNNode, time: TimeInterval, delta: TimeInterval) {
@@ -1582,6 +1700,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 requestFairRide(attraction, hit: hit)
                 return
             }
+            if let side = Self.fairFoodStall(hit.node) {
+                requestFairFood(side, hit: hit)
+                return
+            }
             if LANRemoteVillageDisplay.contains(hit.node) {
                 guard let villageID = LANRemoteVillageDisplay.stationBoardVillageID(hit.node),
                       let root = scene?.rootNode else { return }
@@ -1916,12 +2038,48 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         return nil
     }
 
-    private func requestFairRide(_ attraction: FairWalkAttraction, hit: SCNHitTestResult) {
+    private static func fairFoodStall(_ node: SCNNode) -> FairFoodStallSide? {
+        var current: SCNNode? = node
+        while let item = current {
+            if let name = item.name, name.hasPrefix("fairFoodStall:") {
+                return FairFoodStallSide(rawValue: String(name.dropFirst("fairFoodStall:".count)))
+            }
+            current = item.parent
+        }
+        return nil
+    }
+
+    private func requestFairFood(_ side: FairFoodStallSide, hit: SCNHitTestResult) {
         guard fairRide == nil, walking, fairSoloAllowed, walkInputEnabled,
               walkState?.isActive == true, walkState?.multiplayerSessionActive != true,
               walkState?.mountedHorse == nil, let visit = fairVisit,
               let snapshot = interactionSnapshot, snapshot.day == visit.day,
               snapshot.fair?.isOpen == true, !snapshot.isPaused,
+              snapshot.fair?.foodStalls?.contains(where: { $0.side == side && $0.isStaffed }) == true,
+              FairSiteScenery.site(in: snapshot) == visit.site,
+              let root = scene?.rootNode,
+              FairSiteScenery.contains(walkPosition, site: visit.site, margin: 0) else {
+            onFairFoodResult?(.unavailable)
+            return
+        }
+        let stallZ = CGFloat(visit.site.origin.y) + CGFloat(visit.site.depth) - 1
+        guard walkPosition.z < stallZ,
+              WalkGathering.inReach(hit, root: root, visitor: walkPosition) else {
+            onGatheringTooFar?()
+            return
+        }
+        heldKeys.stop()
+        cancelWalkJump()
+        onFairFoodResult?(onFairFood?(side, visit.site, snapshot.day) ?? .unavailable)
+    }
+
+    private func requestFairRide(_ attraction: FairWalkAttraction, hit: SCNHitTestResult) {
+        guard fairRide == nil, walking, fairSoloAllowed, walkInputEnabled,
+              let walkState, walkState.isActive, !walkState.multiplayerSessionActive,
+              walkState.mountedHorse == nil, let visit = fairVisit,
+              let snapshot = interactionSnapshot, snapshot.day == visit.day,
+              snapshot.fair?.isOpen == true, !snapshot.isPaused,
+              snapshot.fair?.residentRides?.active == nil,
               FairSiteScenery.site(in: snapshot) == visit.site,
               let entrance = FairSiteScenery.entrance(visit.site),
               let root = scene?.rootNode, let collision = walkCollision,
@@ -1955,13 +2113,21 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             onFairRideResult?(.unavailable)
             return
         }
+        let reservation = UUID()
+        guard walkState.reserveFairRide(reservation) else {
+            onFairRideResult?(.unavailable)
+            return
+        }
         let result = onFairRideStart?(attraction, visit.site, visit.day) ?? .unavailable
         guard case .started = result else {
+            walkState.releaseFairRide(reservation)
             onFairRideResult?(result)
             return
         }
         heldKeys.stop()
         cancelWalkJump()
+        fairRideReservation = reservation
+        fairRideReservationOwner = walkState
         fairRide = ride
         fairRideLastTime = ProcessInfo.processInfo.systemUptime
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -2010,6 +2176,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         fairRideTimer?.invalidate()
         fairRideTimer = nil
         fairRideLastTime = nil
+        defer {
+            if let reservation = fairRideReservation {
+                fairRideReservationOwner?.releaseFairRide(reservation)
+                fairRideReservation = nil
+                fairRideReservationOwner = nil
+            }
+        }
         guard let ride = fairRide else { return }
         if let root = scene?.rootNode,
            let site = root.childNode(withName: FairSiteScenery.nodeName, recursively: false) {
@@ -2046,6 +2219,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         switch result {
         case .charged, .alreadyPaid:
             fairVisit = (site, snapshot.day)
+            walkState?.recordFairAdmission()
             root.childNode(withName: FairSiteScenery.gateName, recursively: true)?.isHidden = true
             walkCollision = openCollision
         case .closed, .unavailable, .saveFailed:
