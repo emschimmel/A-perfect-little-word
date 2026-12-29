@@ -1,5 +1,5 @@
 import { el } from '../dom.js';
-import { esc } from '../format.js';
+import { esc, t } from '../format.js';
 
 const KIND_ICON = {
   gameOver:'🏁', villagerDeath:'🕯️', queenIntervention:'👑', starvationWarning:'🍞', starvationRecovery:'🍞',
@@ -23,7 +23,7 @@ export function renderEvents(events, opts = {}) {
   const render = (tEl, asTable) => {
     tEl.innerHTML = '';
     if (!list.length) {
-      tEl.innerHTML = asTable ? '<tr><td colspan="4" class="subtle">Geen events.</td></tr>' : '<li class="subtle">Geen events.</li>';
+      tEl.innerHTML = asTable ? `<tr><td colspan="4" class="subtle">${esc(t('web.noEvents','No events.'))}</td></tr>` : `<li class="subtle">${esc(t('web.noEvents','No events.'))}</li>`;
       return;
     }
     for (const ev of list) {
@@ -37,7 +37,7 @@ export function renderEvents(events, opts = {}) {
         const li = document.createElement('li');
         const meta = document.createElement('div');
         meta.className = 'meta';
-        meta.textContent = `Dag ${ev.day ?? '-'} ${time} · ${ev.severity ?? ''} · ${icon} ${ev.type ?? ''}`;
+        meta.textContent = `${t('web.day','Day')} ${ev.day ?? '-'} ${time} · ${ev.severity ?? ''} · ${icon} ${ev.type ?? ''}`;
         const text = document.createElement('div');
         text.textContent = ev.text || '(geen tekst)';
         li.append(meta, text);

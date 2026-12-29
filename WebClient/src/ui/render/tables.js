@@ -1,5 +1,5 @@
 import { el } from '../dom.js';
-import { esc, fmtTime, posText, seasonName } from '../format.js';
+import { esc, fmtTime, posText, seasonName, t } from '../format.js';
 
 function row(cells, colspan, empty) {
   return cells.length ? cells.join('') : `<tr><td colspan="${colspan}" class="subtle">${esc(empty)}</td></tr>`;
@@ -109,9 +109,9 @@ export function renderCoops(snapshot) {
     const roosters = animals.filter((a)=>a.kind==='rooster' || a.isRooster).length;
     const hens = animals.filter((a)=>a.kind==='hen' || (!a.isRooster && !a.isChick && a.kind!=='rooster' && a.kind!=='chick')).length;
     const chicks = animals.filter((a)=>a.kind==='chick' || a.isChick).length;
-    const eggs = `gelegd:${c.eggsLaidToday ?? '-'} ongehaald:${c.eggsUncollected ?? 0} broed:${c.eggsIncubating ?? 0}`;
+    const eggs = `${t('web.eggs','Eggs')}: ${c.eggsLaidToday ?? '-'} / ${t('coop.eggs.uncollected','uncollected')}:${c.eggsUncollected ?? 0} / ${t('coop.eggs.incubating','incubating')}:${c.eggsIncubating ?? 0}`;
     const names = animals.map((a)=>a.name).filter(Boolean).join(', ');
-    return `<tr data-kind="coop" data-id="${esc(c.buildingID ?? c.id)}"><td>${esc(c.name || c.buildingID || c.id)}</td><td>${esc(`haan:${roosters} hen:${hens} kuiken:${chicks}`)}<div class="subtle">${esc(names)}</div></td><td>${esc(eggs)}</td><td>${esc(c.foodStock ?? '-')}</td><td><button class="secondary small-btn" data-action="remove-coop" data-coop-id="${esc(c.buildingID ?? c.id)}">Verwijder</button></td></tr>`;
+    return `<tr data-kind="coop" data-id="${esc(c.buildingID ?? c.id)}"><td>${esc(c.name || c.buildingID || c.id)}</td><td>${esc(`${t('animal.kind.rooster','rooster')}:${roosters} ${t('animal.kind.hen','hen')}:${hens} ${t('animal.kind.chick','chick')}:${chicks}`)}<div class="subtle">${esc(names)}</div></td><td>${esc(eggs)}</td><td>${esc(c.foodStock ?? '-')}</td><td><button class="secondary small-btn" data-action="remove-coop" data-coop-id="${esc(c.buildingID ?? c.id)}">${esc(t('action.remove','Remove'))}</button></td></tr>`;
   });
   el.coopsBody.innerHTML = row(rows, 5, 'Geen kippenhokken.');
 }
@@ -127,23 +127,23 @@ export function renderCastle(snapshot) {
   const c = s.castle || {};
   const q = s.queen || {};
   const cards = [
-    ['Kasteel', c.name || '-'],
-    ['Niveau', c.level ?? '-'],
-    ['Kamer koningin', c.queenRoom || '-'],
-    ['Brug', c.bridge || '-'],
-    ['Koningin', q.name || '-'],
-    ['Activiteit', c.queenActivityText || '-'],
-    ['Voedsel koningin', q.food ?? '-'],
-    ['Uitgegeven', q.moneySpentTotal ?? '-'],
-    ['Verdiend', q.moneyEarnedTotal ?? '-'],
-    ['Vandaag uitgegeven', q.spentToday ?? '-'],
-    ['Algemeen risico', s.generalRiskLevel ?? '-'],
-    ['Immigratie', s.immigrationEnabled ? 'aan' : 'uit'],
-    ['Speurtocht', s.scavengerHuntEnabled ? 'aan' : 'uit'],
-    ['School', s.school ? `open:${s.school.isInSession ? 'ja':'nee'} leerlingen:${(s.school.pupilIDs||[]).length}` : '-'],
-    ['Bus', s.busService ? `passagiers:${(s.busService.passengerIDs||[]).length} wachten:${s.busService.waitingMinutes ?? 0}` : '-'],
-    ['Trein', s.trainStation ? `pos:${posText(s.trainStation)}` : '-'],
-    ['Hotel', s.hotel ? `gasten:${(s.hotel.remoteGuests||[]).length}` : '-']
+    [t('building.type.castle','Castle'), c.name || '-'],
+    [t('web.level','Level'), c.level ?? '-'],
+    [t('web.queenRoom','Queen room'), c.queenRoom || '-'],
+    [t('web.bridge','Bridge'), c.bridge || '-'],
+    [t('castle.queen.label','Queen'), q.name || '-'],
+    [t('web.activity','Activity'), c.queenActivityText || '-'],
+    [t('web.queenFood','Queen food'), q.food ?? '-'],
+    [t('web.spent','Spent'), q.moneySpentTotal ?? '-'],
+    [t('web.earned','Earned'), q.moneyEarnedTotal ?? '-'],
+    [t('web.spentToday','Spent today'), q.spentToday ?? '-'],
+    [t('web.generalRisk','General risk'), s.generalRiskLevel ?? '-'],
+    [t('settings.immigration','Immigration'), s.immigrationEnabled ? t('web.on','on') : t('web.off','off')],
+    [t('settings.scavengerHunt','Scavenger hunt'), s.scavengerHuntEnabled ? t('web.on','on') : t('web.off','off')],
+    [t('web.school','School'), s.school ? `${s.school.isInSession ? t('web.openYes','open:yes') : t('web.openNo','open:no')} ${t('web.pupils','pupils')}:${(s.school.pupilIDs||[]).length}` : '-'],
+    [t('web.bus','Bus'), s.busService ? `${t('web.passengers','passengers')}:${(s.busService.passengerIDs||[]).length} ${t('web.waiting','waiting')}:${s.busService.waitingMinutes ?? 0}` : '-'],
+    [t('web.train','Train'), s.trainStation ? `pos:${posText(s.trainStation)}` : '-'],
+    [t('web.hotel','Hotel'), s.hotel ? `${t('web.guests','guests')}:${(s.hotel.remoteGuests||[]).length}` : '-']
   ];
   el.castlePanel.innerHTML = cards.map(([label,value]) => `<div class="stat"><div class="label">${esc(label)}</div><div class="value small">${esc(value)}</div></div>`).join('');
 }
@@ -151,16 +151,16 @@ export function renderCastle(snapshot) {
 export function renderFair(snapshot) {
   if (!el.fairPanel) return;
   const fair = snapshot?.fair;
-  if (!fair) { el.fairPanel.innerHTML = '<div class="subtle">Geen kermisdata.</div>'; return; }
+  if (!fair) { el.fairPanel.innerHTML = `<div class="subtle">${esc(t('web.noFairData','No fair data.'))}</div>`; return; }
   const prices = fair.souvenirPrices || {};
   const entries = Object.entries(prices);
   const priceRows = entries.map(([kind, price]) => `
     <div class="row" style="margin-top:8px;">
       <label class="subtle" style="min-width:120px;">${esc(kind)}</label>
       <input type="number" min="0" max="1000" value="${esc(price)}" data-fair-kind="${esc(kind)}" class="fair-price-input" style="width:100px;" />
-      <button class="secondary small-btn" data-action="save-fair-price" data-fair-kind="${esc(kind)}">Opslaan</button>
+      <button class="secondary small-btn" data-action="save-fair-price" data-fair-kind="${esc(kind)}">${esc(t('web.save','Save'))}</button>
     </div>`).join('');
-  const defaultAttractionName = (kind) => kind === 'rollerCoaster' ? 'Achtbaan' : kind === 'carousel' ? 'Draaimolen' : kind;
+  const defaultAttractionName = (kind) => kind === 'rollerCoaster' ? t('fair.attraction.rollerCoaster','Roller coaster') : kind === 'carousel' ? t('fair.attraction.carousel','Carousel') : kind;
   const attractionNames = fair.attractionNames || {};
   const attractionRows = ['rollerCoaster', 'carousel'].map((kind) => {
     const name = attractionNames[kind] || defaultAttractionName(kind);
@@ -168,19 +168,19 @@ export function renderFair(snapshot) {
       <div class="row" style="margin-top:8px;">
         <label class="subtle" style="min-width:120px;">${esc(defaultAttractionName(kind))}</label>
         <input type="text" maxlength="40" value="${esc(name)}" data-fair-attraction="${esc(kind)}" class="fair-attraction-input" style="width:min(260px,100%);" />
-        <button class="secondary small-btn" data-action="save-fair-attraction" data-fair-attraction="${esc(kind)}">Opslaan</button>
+        <button class="secondary small-btn" data-action="save-fair-attraction" data-fair-attraction="${esc(kind)}">${esc(t('web.save','Save'))}</button>
       </div>`;
   }).join('');
   el.fairPanel.innerHTML = `
     <div class="overview-grid">
-      <div class="stat"><div class="label">Open</div><div class="value small">${esc(fair.isOpen ? 'ja':'nee')}</div></div>
-      <div class="stat"><div class="label">Kermisweek</div><div class="value small">${esc(fair.isFairWeek ? 'ja':'nee')}</div></div>
-      <div class="stat"><div class="label">Portemonnee</div><div class="value small">${esc(fair.wallet ?? '-')}</div></div>
+      <div class="stat"><div class="label">${esc(t('web.open','Open'))}</div><div class="value small">${esc(fair.isOpen ? t('web.yes','yes') : t('web.no','no'))}</div></div>
+      <div class="stat"><div class="label">${esc(t('web.fair','Fair'))}</div><div class="value small">${esc(fair.isFairWeek ? t('web.yes','yes') : t('web.no','no'))}</div></div>
+      <div class="stat"><div class="label">${esc(t('web.budget','Budget'))}</div><div class="value small">${esc(fair.wallet ?? '-')}</div></div>
     </div>
-    <h3 style="margin-top:12px;">Attracties</h3>
+    <h3 style="margin-top:12px;">${esc(t('web.attractions','Attractions'))}</h3>
     ${attractionRows}
-    <h3 style="margin-top:12px;">Souvenirprijzen</h3>
-    ${priceRows || '<div class="subtle">Geen prijzen.</div>'}
+    <h3 style="margin-top:12px;">${esc(t('web.souvenirPrices','Souvenir prices'))}</h3>
+    ${priceRows || `<div class="subtle">${esc(t('web.noPrices','No prices.'))}</div>`}
   `;
 }
 

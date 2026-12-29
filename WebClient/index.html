@@ -39,8 +39,8 @@
           </div>
           <div class="row">
             <button id="advance-1" class="secondary" disabled>+1 min</button>
-            <button id="advance-60" class="secondary" disabled>+1 uur</button>
-            <button id="advance-day" class="secondary" disabled>+1 dag</button>
+            <button id="advance-60" class="secondary" disabled>+1 h</button>
+            <button id="advance-day" class="secondary" disabled>+1 day</button>
           </div>
           <div class="row">
             <label class="subtle" for="speed" id="lbl-speed">Speed</label>
@@ -133,84 +133,84 @@
 
         <section id="tab-workers" class="tab-panel">
           <div class="panel-block">
-            <h2>Werkers</h2>
+            <h2 id="hdr-workers">Workers</h2>
             <div class="row wrap">
-              <label class="subtle">Algemeen risico
+              <label class="subtle" id="lbl-general-risk">General risk
                 <select id="general-risk"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
               </label>
-              <button id="apply-general-risk" class="secondary">Zet risico</button>
-              <label class="subtle"><input type="checkbox" id="hide-dead-workers"> Verberg overleden personen</label>
-              <label class="subtle">Sorteer
-                <select id="worker-sort"><option value="">Standaard</option><option value="workplace">Werkplek</option><option value="home">Huis</option><option value="name">Naam</option></select>
+              <button id="apply-general-risk" class="secondary">Set risk</button>
+              <label class="subtle"><input type="checkbox" id="hide-dead-workers"> <span id="lbl-hide-dead">Hide deceased persons</span></label>
+              <label class="subtle" id="lbl-sort">Sort
+                <select id="worker-sort"><option value="" id="opt-sort-default">Default</option><option value="workplace" id="opt-sort-workplace">Workplace</option><option value="home" id="opt-sort-home">House</option><option value="name" id="opt-sort-name">Name</option></select>
               </label>
             </div>
-            <div class="table-wrap"><table id="people-table" class="clickable"><thead><tr><th>Naam</th><th>Geslacht</th><th>Leeftijd</th><th>Activiteit</th><th>Woonhuis</th><th>Werkplek</th><th>Skills</th></tr></thead><tbody></tbody></table></div>
+            <div class="table-wrap"><table id="people-table" class="clickable"><thead><tr><th id="th-w-name">Name</th><th id="th-w-sex">Sex</th><th id="th-w-age">Age</th><th id="th-w-activity">Activity</th><th id="th-w-home">Home</th><th id="th-w-workplace">Workplace</th><th id="th-w-skills">Skills</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
         <section id="tab-houses" class="tab-panel">
           <div class="panel-block">
-            <h2>Huizen</h2>
-            <div class="table-wrap"><table id="houses-table" class="clickable"><thead><tr><th>Naam</th><th>Niveau</th><th>Bewoners</th><th>Katten</th><th>Budget</th><th>Risico</th><th>Voorraad</th></tr></thead><tbody></tbody></table></div>
+            <h2 id="hdr-houses">Houses</h2>
+            <div class="table-wrap"><table id="houses-table" class="clickable"><thead><tr><th id="th-h-name">Name</th><th id="th-h-level">Level</th><th id="th-h-residents">Residents</th><th id="th-h-cats">Cats</th><th id="th-h-budget">Budget</th><th id="th-h-risk">Risk</th><th id="th-h-stock">Stock</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
         <section id="tab-buildings" class="tab-panel">
           <div class="panel-block">
-            <h2>Gebouwen</h2>
-            <div class="table-wrap"><table id="buildings-table" class="clickable"><thead><tr><th>Naam</th><th>Type</th><th>Niveau</th><th>Werkers</th><th>Status</th><th>Vandaag</th><th>Info</th></tr></thead><tbody></tbody></table></div>
+            <h2 id="hdr-buildings">Buildings</h2>
+            <div class="table-wrap"><table id="buildings-table" class="clickable"><thead><tr><th id="th-b-name">Name</th><th id="th-b-type">Type</th><th id="th-b-level">Level</th><th id="th-b-workers">Workers</th><th id="th-b-status">Status</th><th id="th-b-today">Today</th><th id="th-b-info">Info</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
         <section id="tab-farms" class="tab-panel">
           <div class="panel-block">
-            <h2>Boerderijen</h2>
-            <div class="table-wrap"><table id="farms-table" class="clickable"><thead><tr><th>Naam</th><th>Type</th><th>Niveau</th><th>Status</th><th>Productie</th><th>Voorraad</th></tr></thead><tbody></tbody></table></div>
-            <h2 style="margin-top:16px;">Weilanden</h2>
-            <div class="table-wrap"><table id="meadows-table"><thead><tr><th>Naam</th><th>Paarden</th><th>Namen</th><th>Positie</th></tr></thead><tbody></tbody></table></div>
+            <h2 id="hdr-farms">Farms</h2>
+            <div class="table-wrap"><table id="farms-table" class="clickable"><thead><tr><th id="th-f-name">Name</th><th id="th-f-type">Type</th><th id="th-f-level">Level</th><th id="th-f-status">Status</th><th id="th-f-production">Production</th><th id="th-f-stock">Stock</th></tr></thead><tbody></tbody></table></div>
+            <h2 id="hdr-meadows" style="margin-top:16px;">Meadows</h2>
+            <div class="table-wrap"><table id="meadows-table"><thead><tr><th id="th-m-name">Name</th><th id="th-m-horses">Horses</th><th id="th-m-names">Names</th><th id="th-m-position">Position</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
         <section id="tab-coops" class="tab-panel">
           <div class="panel-block">
-            <h2>Kippenhokken</h2>
-            <div class="row" style="margin-bottom:8px;"><button id="add-coop" class="secondary">+ Nieuw kippenhok</button></div>
-            <div class="table-wrap"><table id="coops-table" class="clickable"><thead><tr><th>Kippenhok</th><th>Haan/hen/kuiken</th><th>Eieren</th><th>Voer</th><th>Acties</th></tr></thead><tbody></tbody></table></div>
+            <h2 id="hdr-coops">Chicken coops</h2>
+            <div class="row" style="margin-bottom:8px;"><button id="add-coop" class="secondary">+ New chicken coop</button></div>
+            <div class="table-wrap"><table id="coops-table" class="clickable"><thead><tr><th id="th-c-name">Chicken coop</th><th id="th-c-animals">Rooster/hen/chick</th><th id="th-c-eggs">Eggs</th><th id="th-c-food">Food</th><th id="th-c-actions">Actions</th></tr></thead><tbody></tbody></table></div>
           </div>
         </section>
 
         <section id="tab-main" class="tab-panel">
           <div class="panel-block">
-            <h2>Kasteel</h2>
+            <h2 id="hdr-castle">Castle</h2>
             <div id="castle-panel" class="overview-grid"></div>
             <div class="row" style="margin-top:12px;">
-              <button id="open-bridge" class="secondary">Open kasteelbrug</button>
-              <button id="toggle-immigration" class="secondary">Immigratie aan/uit</button>
-              <button id="toggle-scavenger" class="secondary">Speurtocht aan/uit</button>
+              <button id="open-bridge" class="secondary">Open castle bridge</button>
+              <button id="toggle-immigration" class="secondary">Toggle immigration</button>
+              <button id="toggle-scavenger" class="secondary">Toggle scavenger hunt</button>
             </div>
             <div class="row" style="margin-top:10px;">
-              <input id="rename-village" type="text" placeholder="Dorpsnaam" maxlength="40" />
-              <button id="rename-village-btn" class="secondary">Hernoem dorp</button>
-              <input id="rename-queen" type="text" placeholder="Koninginnaam" maxlength="40" />
-              <button id="rename-queen-btn" class="secondary">Hernoem koningin</button>
+              <input id="rename-village" type="text" placeholder="Village name" maxlength="40" />
+              <button id="rename-village-btn" class="secondary">Rename village</button>
+              <input id="rename-queen" type="text" placeholder="Queen name" maxlength="40" />
+              <button id="rename-queen-btn" class="secondary">Rename queen</button>
             </div>
           </div>
         </section>
 
         <section id="tab-fair" class="tab-panel">
           <div class="panel-block">
-            <h2>Kermis</h2>
-            <div id="fair-panel" class="subtle">Geen kermisdata.</div>
+            <h2 id="hdr-fair">Fair</h2>
+            <div id="fair-panel" class="subtle">No fair data.</div>
           </div>
         </section>
 
         <section id="tab-events" class="tab-panel">
           <div class="panel-block">
-            <h2>Gebeurtenissen</h2>
+            <h2 id="hdr-events-main">Events</h2>
             <div class="row wrap">
-              <button id="refresh-events-main" class="secondary">Verversen</button>
-              <label class="subtle">Severity <select id="event-severity"><option value="">Alle</option><option value="low">low</option><option value="normal">normal</option><option value="high">high</option><option value="critical">critical</option></select></label>
-              <label class="subtle">Type <select id="event-type"><option value="">Alle</option>
+              <button id="refresh-events-main" class="secondary">Refresh</button>
+              <label class="subtle"><span id="lbl-severity">Severity</span> <select id="event-severity"><option value="" id="opt-sev-all">All</option><option value="low">low</option><option value="normal">normal</option><option value="high">high</option><option value="critical">critical</option></select></label>
+              <label class="subtle"><span id="lbl-type">Type</span> <select id="event-type"><option value="" id="opt-type-all">All</option>
 <option value="gameOver">gameOver</option><option value="villagerDeath">villagerDeath</option><option value="queenIntervention">queenIntervention</option>
 <option value="starvationWarning">starvationWarning</option><option value="childAtRisk">childAtRisk</option><option value="buildingCollapse">buildingCollapse</option>
 <option value="homelessness">homelessness</option><option value="birth">birth</option><option value="adulthood">adulthood</option><option value="adoption">adoption</option>
@@ -224,7 +224,7 @@
 <option value="busJourneyFailed">busJourneyFailed</option><option value="feastStarted">feastStarted</option>
 </select></label>
             </div>
-            <div class="table-wrap"><table class="clickable"><thead><tr><th>Dag</th><th>Tijd</th><th>Severity</th><th>Details</th></tr></thead><tbody id="events-main"></tbody></table></div>
+            <div class="table-wrap"><table class="clickable"><thead><tr><th id="th-e-day">Day</th><th id="th-e-time">Time</th><th id="th-e-severity">Severity</th><th id="th-e-details">Details</th></tr></thead><tbody id="events-main"></tbody></table></div>
           </div>
         </section>
       </main>
