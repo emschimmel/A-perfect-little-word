@@ -44,7 +44,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | topbar.speed.slider | slider | `Snelheid` | `ContentView` | Adjust simulation speed continuously/within allowed range | partial | `slider-speed` | |
 | topbar.speed.preset | button | `1x/2x/...` | `ContentView` | Set speed preset | partial | `btn-speed-preset` | |
 | topbar.settings | button | `settings.toolbar.label` | `ContentView` / `SettingsSheet` | Open settings sheet/dialog | partial | `btn-settings` | |
-| topbar.multiplayer.indicator | state | `settings.multi.indicator` | `ContentView` | Shows multiplayer/LAN indicator when active | partial | `indicator-multiplayer` | Web mode may show session/lock state differently. |
+| topbar.multiplayer.indicator | state | `settings.multi.indicator` | `ContentView` | Shows multiplayer/LAN indicator when active | partial | `indicator-multiplayer` | Web mode shows localized LAN session-lock indicator (`settings.multi.indicator` / `web.multiplayerUnavailableShort`); no Mac multiplayer UI parity. |
 | topbar.save_retry | button | `storage.retrySave` | `ContentView` | Retry save after save error | partial | `btn-save-retry` | Visible on save failure state. |
 | topbar.notifications | state | event notifications | `Features/WorldViews/NotificationStack.swift` | Shows dismissible event notifications | partial | `notifications` | WebClient renders live snapshot/event notices; localized labels; no Mac event-center parity. |
 | notifications.dismiss_event | button | `×` | `Features/WorldViews/NotificationStack.swift` | Dismiss single event notification | partial | `notification-dismiss` | WebClient has dismiss button with `data-testid`; aria-label uses `action.dismissNotice` (build verified 2026-12-29). |

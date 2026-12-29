@@ -84,7 +84,7 @@ export function renderBuildings(snapshot) {
   });
   // include hotel row if present (Swift shows hotel)
   if (snapshot?.hotel) {
-    rows.push(`<tr data-kind="hotel" data-id="hotel"><td>${esc(t('web.hotel', 'Hotel'))}</td><td>hotel</td><td>-</td><td>-</td><td>-</td><td>-</td><td>${esc(posText(snapshot.hotel))}</td></tr>`);
+    rows.push(`<tr data-kind="hotel" data-id="hotel"><td>${esc(t('web.hotel', 'Hotel'))}</td><td>${esc(t('web.hotel', 'Hotel'))}</td><td>-</td><td>-</td><td>-</td><td>-</td><td>${esc(posText(snapshot.hotel))}</td></tr>`);
   }
   el.buildingsBody.innerHTML = row(rows, 7, t('web.noBuildings', 'No buildings.'));
 }

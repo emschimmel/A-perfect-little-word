@@ -73,7 +73,7 @@ const rows = [
     "action": "Shows multiplayer/LAN indicator when active",
     "status": "partial",
     "test_id": "indicator-multiplayer",
-    "notes": "Web mode may show session/lock state differently."
+    "notes": "Web mode shows localized LAN session-lock indicator (`settings.multi.indicator` / `web.multiplayerUnavailableShort`); no Mac multiplayer UI parity."
   },
   {
     "id": "topbar.save_retry",

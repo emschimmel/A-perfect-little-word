@@ -275,7 +275,7 @@ function applySnapshot(responseOrSnapshot, game = null) {
   if (strict && el.strictness) el.strictness.value = strict;
   if (el.generalRisk && typeof snapshot.generalRiskLevel === 'number') el.generalRisk.value = String(snapshot.generalRiskLevel);
   if (el.settingsGeneralRisk && typeof snapshot.generalRiskLevel === 'number') el.settingsGeneralRisk.value = String(snapshot.generalRiskLevel);
-  if (el.topbarMultiplayer) el.topbarMultiplayer.textContent = state.activeGameID ? t('settings.multi.indicator','LAN') : '';
+  if (el.topbarMultiplayer) el.topbarMultiplayer.textContent = state.activeGameID ? t('settings.multi.indicator','LAN') : t('web.multiplayerUnavailableShort','LAN session lock');
   if (snapshot.isGameOver) {
     el.meta.textContent = `${el.meta.textContent} · ${t('event.kind.gameOver','Game over')}`;
   }
@@ -299,7 +299,7 @@ function clearActiveState() {
   el.active.textContent = t('status.noActiveGame', 'No game open.');
   el.title.textContent = t('web.villageOverview', 'Village overview');
   el.meta.textContent = t('web.openToLoadSnapshot', 'Open a game to load a snapshot.');
-  if (el.topbarMultiplayer) el.topbarMultiplayer.textContent = '';
+  if (el.topbarMultiplayer) el.topbarMultiplayer.textContent = t('web.multiplayerUnavailableShort','LAN session lock');
   map3d.clear();
   renderAll({}, state.workerFilter);
   renderDetails(null, null);
@@ -727,6 +727,9 @@ function wireControls() {
 function applyLanguageToStaticUI() {
   const set = (id, key, fallback) => { const n = document.getElementById(id); if (n) n.textContent = t(key, fallback ?? n.textContent); };
   const setPh = (id, key, fallback) => { const n = document.getElementById(id); if (n) n.placeholder = t(key, fallback ?? n.placeholder); };
+  document.querySelectorAll('[data-i18n]').forEach((n) => { const k = n.getAttribute('data-i18n'); if (k) n.textContent = t(k, n.textContent); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((n) => { const k = n.getAttribute('data-i18n-placeholder'); if (k) n.setAttribute('placeholder', t(k, n.getAttribute('placeholder') || '')); });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((n) => { const k = n.getAttribute('data-i18n-aria-label'); if (k) n.setAttribute('aria-label', t(k, n.getAttribute('aria-label') || '')); });
   set('hdr-server','web.server','LAN Server');
   set('hdr-subtitle','web.subtitle');
   set('lbl-new-game','label.newGame','New game');
