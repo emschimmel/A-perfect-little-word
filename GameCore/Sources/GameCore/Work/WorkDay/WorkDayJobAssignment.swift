@@ -456,7 +456,8 @@ extension GameEngine {
             }
         }
         for i in world.people.indices {
-            if world.people[i].residentBusTrip != nil || pendingMarketReturn(world.people[i]) ||
+            if hasConstrainedFairTrip(world.people[i].id) ||
+                world.people[i].residentBusTrip != nil || pendingMarketReturn(world.people[i]) ||
                 returningMarketSeller(world.people[i]) || returningVisitorOrder(world.people[i]) ||
                 world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
                 world.people[i].job?.divineFarm != nil || world.people[i].job?.divineMarket != nil ||

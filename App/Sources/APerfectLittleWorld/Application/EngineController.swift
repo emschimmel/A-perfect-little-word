@@ -362,8 +362,9 @@ final class EngineController: ObservableObject {
         }
     }
 
-    enum FairAdmissionOutcome {
+    enum FairAdmissionOutcome: Equatable {
         case charged, alreadyPaid, closed, unavailable, saveFailed
+        case pending(UUID, sent: Bool)
     }
 
     /// Validate again after ticking, then commit a staged world before admitting
@@ -424,6 +425,7 @@ final class EngineController: ObservableObject {
 
     enum FairRideStartOutcome {
         case started, closed, unavailable, saveFailed
+        case pending(UUID, sent: Bool)
     }
 
     /// Persist the counted start before the scene is allowed to board a rider.
@@ -439,8 +441,9 @@ final class EngineController: ObservableObject {
         }
     }
 
-    enum FairFoodOutcome {
+    enum FairFoodOutcome: Equatable {
         case served, closed, unavailable, saveFailed
+        case pending(UUID, sent: Bool)
     }
 
     func serveLocalFairFood(_ side: FairFoodStallSide, site: FairSiteView,
@@ -1834,7 +1837,7 @@ final class EngineController: ObservableObject {
     }
 
     func queueRemoteFairAction(
-        destinationID: String, action: RemoteFairAction, expectedGeneration: Int,
+        destinationID: String, destinationDay: Int, action: RemoteFairAction, expectedGeneration: Int,
         contextIsValid: () -> Bool
     ) -> Result<RemoteFairActionRequest, RemoteFairActionFailure> {
         guard expectedGeneration == gameGeneration, contextIsValid(),
@@ -1846,18 +1849,39 @@ final class EngineController: ObservableObject {
         }
         let request = RemoteFairActionRequest(
             requestID: UUID(), sourceID: sourceID, destinationID: destinationID,
-            day: snapshot.day, action: action
+            day: destinationDay, action: action
         )
-        switch engine.queueRemoteFairAction(request) {
-        case .failure(let error): return .failure(.engine(error))
-        case .success:
-            return saveGame() ? .success(request) : .failure(.saveFailed)
+        return commitRemoteFairMutation(engine: engine) { staged in
+            staged.queueRemoteFairAction(request)
         }
     }
 
     func pendingRemoteFairActions() -> [RemoteFairActionRequest]? {
         guard let engine, persistenceIssue == nil else { return nil }
         return engine.pendingRemoteFairActions
+    }
+
+    /// Called only when no scene still owns a remote ride reservation.
+    /// Persist each finish before the transfer layer can retransmit it.
+    func prepareRemoteFairRideRecovery() -> Bool {
+        guard visitorTransferRecoveryAvailable, let engine, let sourceID = activeGameID else { return false }
+        for start in engine.remoteFairRidesNeedingFinish where start.sourceID == sourceID {
+            guard let currentEngine = self.engine else { return false }
+            let finish = RemoteFairActionRequest(
+                requestID: UUID(), sourceID: sourceID, destinationID: start.destinationID,
+                day: start.day, action: .rideFinish(start.requestID)
+            )
+            switch commitRemoteFairMutation(engine: currentEngine, action: { staged in
+                staged.queueRemoteFairAction(finish)
+            }) {
+            case .success:
+                break
+            case .failure(let error):
+                NSLog("Cannot queue remote fair ride recovery: %@", String(describing: error))
+                return false
+            }
+        }
+        return true
     }
 
     func replayRemoteFairAction(
@@ -1874,17 +1898,151 @@ final class EngineController: ObservableObject {
         }
     }
 
+    func applyRemoteFairAction(
+        _ request: RemoteFairActionRequest, sourceID: String, expectedGeneration: Int,
+        contextIsValid: () -> Bool
+    ) -> Result<RemoteFairActionReply, RemoteFairActionFailure> {
+        guard expectedGeneration == gameGeneration, request.destinationID == activeGameID,
+              request.sourceID == sourceID else { return .failure(.contextChanged) }
+        guard visitorTransferRecoveryAvailable, let engine else { return .failure(.unavailable) }
+        switch engine.replayRemoteFairAction(request) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success(let reply?):
+            return saveGame() ? .success(reply) : .failure(.saveFailed)
+        case .success(nil): break
+        }
+        if case .rideFinish = request.action {
+            return commitRemoteFairMutation(engine: engine) { staged in
+                switch staged.recordRemoteFairRideFinish(request) {
+                case .success(let reply): return .success(reply)
+                case .failure(.invalidRequest), .failure(.staleRequest):
+                    return staged.rejectRemoteFairAction(request, reason: .invalidRequest)
+                case .failure(let error): return .failure(error)
+                }
+            }
+        }
+        guard visitorCommerceAvailable else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+
+        func reject(_ reason: RemoteFairActionOutcome.Rejection)
+            -> Result<RemoteFairActionReply, RemoteFairActionFailure> {
+            commitRemoteFairMutation(engine: engine) { staged in
+                staged.rejectRemoteFairAction(request, reason: reason)
+            }
+        }
+        guard request.day == snapshot.day else { return reject(.invalidRequest) }
+        guard snapshot.fair?.isOpen == true else { return reject(.closed) }
+        guard snapshot.fair?.siteAvailability?.status == .reserved,
+              contextIsValid() else { return reject(.unavailable) }
+
+        switch request.action {
+        case .admission:
+            return commitRemoteFairMutation(engine: engine) { staged in
+                switch staged.recordRemoteFairVisitorAdmission(
+                    playerID: sourceID, requestID: request.requestID, day: request.day
+                ) {
+                case .success(let admission):
+                    return .success(RemoteFairActionReply(request: request, outcome: .admitted(admission)))
+                case .failure(.fairClosed): return staged.rejectRemoteFairAction(request, reason: .closed)
+                case .failure(.walletOverflow): return staged.rejectRemoteFairAction(request, reason: .overflow)
+                case .failure(.requestConflict): return .failure(.requestConflict)
+                case .failure: return staged.rejectRemoteFairAction(request, reason: .unavailable)
+                }
+            }
+        case .food(let side):
+            return commitRemoteFairMutation(engine: engine) { staged in
+                switch staged.recordRemoteFairFoodPortion(
+                    playerID: sourceID, requestID: request.requestID, day: request.day, side: side
+                ) {
+                case .success:
+                    return .success(RemoteFairActionReply(request: request, outcome: .foodServed))
+                case .failure(.fairClosed): return staged.rejectRemoteFairAction(request, reason: .closed)
+                case .failure(.admissionRequired): return staged.rejectRemoteFairAction(request, reason: .admissionRequired)
+                case .failure(.overflow): return staged.rejectRemoteFairAction(request, reason: .overflow)
+                case .failure(.requestConflict): return .failure(.requestConflict)
+                case .failure: return staged.rejectRemoteFairAction(request, reason: .unavailable)
+                }
+            }
+        case .ride(let attraction):
+            return commitRemoteFairMutation(engine: engine) { staged in
+                switch staged.recordRemoteFairRideStart(
+                    playerID: sourceID, requestID: request.requestID, day: request.day, attraction: attraction
+                ) {
+                case .success:
+                    return .success(RemoteFairActionReply(request: request, outcome: .rideStarted))
+                case .failure(let error):
+                    let reason: RemoteFairActionOutcome.Rejection
+                    switch error {
+                    case .requestConflict: return .failure(.requestConflict)
+                    case .admissionRequired: reason = .admissionRequired
+                    case .ride(.attractionBusy): reason = .busy
+                    case .ride(.fairClosed): reason = .closed
+                    case .ride(.countOverflow), .ride(.idExhausted): reason = .overflow
+                    default: reason = .unavailable
+                    }
+                    return staged.rejectRemoteFairAction(request, reason: reason)
+                }
+            }
+        case .rideFinish:
+            return reject(.unavailable)
+        }
+    }
+
+    private func commitRemoteFairMutation<Value: Equatable>(
+        engine: GameEngine, action: (GameEngine) -> Result<Value, RemoteFairActionError>
+    ) -> Result<Value, RemoteFairActionFailure> {
+        guard let store else { return .failure(.unavailable) }
+        guard saveGame() else { return .failure(.saveFailed) }
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let before = try encoder.encode(engine.world)
+            let staged = GameEngine(world: engine.world)
+            guard try encoder.encode(staged.world) == before else { return .failure(.unavailable) }
+            let reply: Value
+            switch action(staged) {
+            case .success(let value): reply = value
+            case .failure(let error): return .failure(.engine(error))
+            }
+            let data = try encoder.encode(staged.world)
+            let metadata = try JSONDecoder().decode(WorldMetadata.self, from: data)
+            let stagedSnapshot = staged.snapshot
+            let saved = SavedGame(day: stagedSnapshot.day,
+                                  minuteOfDay: min(1439, Int((stagedSnapshot.dayProgress * 1440).rounded())),
+                                  rngSeed: metadata.seed, rngState: metadata.rng.state,
+                                  isPaused: paused, speed: speed, worldJSON: data,
+                                  pendingMinutes: pendingMinutes)
+            try store.save(saved, summary: summary(for: stagedSnapshot, name: metadata.villageName),
+                           visitorProfile: preferences.visitorProfile)
+            let liveResult = action(engine)
+            if case .success(let liveReply) = liveResult,
+               liveReply == reply, (try? encoder.encode(engine.world)) == data {
+                snapshot = engine.snapshot
+            } else {
+                self.engine = staged
+                snapshot = stagedSnapshot
+            }
+            publishState()
+            preferences.visitorProfileSaveDidSucceed()
+            return .success(reply)
+        } catch {
+            persistenceIssue = localizedError("storage.saveError", error)
+            return .failure(.saveFailed)
+        }
+    }
+
     func receiveRemoteFairActionReply(
         _ reply: RemoteFairActionReply, sourceID: String, expectedGeneration: Int
     ) -> Result<Void, RemoteFairActionFailure> {
         guard expectedGeneration == gameGeneration, reply.request.sourceID == activeGameID,
               reply.request.destinationID == sourceID else { return .failure(.contextChanged) }
         guard visitorTransferRecoveryAvailable, let engine else { return .failure(.unavailable) }
-        switch engine.receiveRemoteFairActionReply(reply, sourceID: sourceID) {
-        case .failure(let error): return .failure(.engine(error))
-        case .success:
-            return saveGame() ? .success(()) : .failure(.saveFailed)
-        }
+        return commitRemoteFairMutation(engine: engine) { staged in
+            staged.receiveRemoteFairActionReply(reply, sourceID: sourceID).map { true }
+        }.map { _ in () }
     }
 
     func queueRemoteScavengerHuntSearch(
@@ -2571,11 +2729,19 @@ final class EngineController: ObservableObject {
             if persistenceIssue != nil { break }
             let deferredRewardsChanged = previousDeferredRewards != engine.pendingDeferredRemoteResidentRewards
             let visitorRequestsChanged = previousVisitorRequests != engine.pendingRemoteVisitorAcquisitions
+            let fairRideRecoveryDue = snapshot.day != oldDay &&
+                (!engine.remoteFairRidesNeedingFinish.isEmpty ||
+                 engine.pendingRemoteFairActions.contains {
+                     if case .rideFinish = $0.action { return true }
+                     return false
+                 })
             if snapshot.day != oldDay || snapshot.isGameOver || craftCompleted || oldBusPhase != newBusPhase ||
                 deferredRewardsChanged || visitorRequestsChanged ||
                 previousRemoteBusActions != engine.remoteVisitorBusActions {
                 if !saveGame(completedDay: snapshot.day != oldDay) { break }
-                if deferredRewardsChanged || visitorRequestsChanged { multiplayerTransferRevision &+= 1 }
+                if deferredRewardsChanged || visitorRequestsChanged || fairRideRecoveryDue {
+                    multiplayerTransferRevision &+= 1
+                }
             }
             if snapshot.isGameOver || failure != nil { break }
         }

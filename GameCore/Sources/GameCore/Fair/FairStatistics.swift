@@ -38,6 +38,14 @@ public enum FairRemoteRideStartError: Error, Equatable, Sendable {
     case ride(FairWalkRideStartError)
 }
 
+public enum FairRemoteRideFinishError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, notReserved, wrongOwner
+}
+
+public enum FairRemoteRideStatus: Equatable, Sendable {
+    case active, finished, unknown
+}
+
 /// Global entity IDs, retained across editions rather than reused or invented by the UI.
 struct FairAttractionIDs: Codable, Sendable {
     let rollerCoaster: ID
@@ -114,8 +122,9 @@ extension GameEngine {
         recordFairRideStarts(attraction, count: 1, requiresLocalAdmission: true)
     }
 
-    /// The caller authenticates the visitor, validates a real start and
-    /// exclusive access, and persists the resulting world before confirming.
+    /// The caller authenticates the visitor, excludes an active local Walk
+    /// ride, validates a real start, and persists before confirming. Replaying a
+    /// receipt does not imply the reservation is still active.
     /// This does not authorize fair entry or railway crossing.
     public func recordRemoteFairRideStart(playerID: String, requestID: UUID, day: Int,
                                           attraction: FairWalkAttraction)
@@ -130,6 +139,9 @@ extension GameEngine {
         guard current.hasRemoteAdmission(playerID: playerID, day: day) else {
             return .failure(.admissionRequired)
         }
+        guard current.remoteRideReservation == nil else {
+            return .failure(.ride(.attractionBusy))
+        }
         guard !(world.fairResidentTrips ?? []).contains(where: { $0.phase == .riding }) else {
             return .failure(.ride(.attractionBusy))
         }
@@ -140,8 +152,34 @@ extension GameEngine {
         }
         guard var fair = staged.world.fairState else { return .failure(.ride(.invalidAttractionState)) }
         fair.recordRideReceipt(playerID: playerID, requestID: requestID, day: day, attraction: attraction)
+        fair.reserveRemoteRide(playerID: playerID, requestID: requestID, day: day, attraction: attraction)
         staged.world.fairState = fair
         world = staged.world
+        return .success(())
+    }
+
+    /// A replayed start receipt alone is not evidence that the ride is active.
+    public func remoteFairRideStatus(playerID: String, requestID: UUID) -> FairRemoteRideStatus {
+        world.fairState?.remoteRideStatus(playerID: playerID, requestID: requestID) ?? .unknown
+    }
+
+    /// The caller authenticates the owner, establishes that the rider has
+    /// actually left, and persists before admitting anyone else.
+    public func finishRemoteFairRide(playerID: String, requestID: UUID)
+        -> Result<Void, FairRemoteRideFinishError> {
+        if remoteFairRideStatus(playerID: playerID, requestID: requestID) == .finished {
+            return .success(())
+        }
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard var fair = world.fairState else {
+            return .failure(.notReserved)
+        }
+        switch fair.releaseRemoteRide(playerID: playerID, requestID: requestID) {
+        case .failure(let error): return .failure(error)
+        case .success: break
+        }
+        world.fairState = fair
         return .success(())
     }
 
@@ -160,6 +198,7 @@ extension GameEngine {
               fair.editionStatistics.contains(where: { $0.startDay == edition }) else {
             return .failure(.missingEdition)
         }
+        guard fair.remoteRideReservation == nil else { return .failure(.attractionBusy) }
         if requiresLocalAdmission {
             guard fair.localVisitorAdmissionDay == world.day else { return .failure(.admissionRequired) }
             guard !(world.fairResidentTrips ?? []).contains(where: { $0.phase == .riding }) else {

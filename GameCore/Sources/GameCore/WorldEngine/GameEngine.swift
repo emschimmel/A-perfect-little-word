@@ -31,8 +31,8 @@ public final class GameEngine {
     var scavengerPlacementProof: ScavengerPlacementProof?
     var scavengerBoundaryLastAttempt: (worldState: Data, day: ScavengerHuntDayState)?
     var visitorActionRunning = false
-    // A caller must explicitly enable solo trips; network transitions disable
-    // them synchronously and cannot proceed while a trip is still active.
+    // A caller explicitly enables local trips, including during multiplayer
+    // under D-925; an active trip cannot be disabled partway through.
     var fairResidentSoloEnabled = false
     var fairResidentRidesEnabled = false
     var stagingFarmInterruption = false
@@ -67,6 +67,14 @@ public final class GameEngine {
 
     public init(world: World) {
         self.world = world
+        if self.world.fairResidentMovementBoundary?.isValid == false {
+            self.world.simulationError = "Invalid saved fair resident movement boundary."
+        }
+        // A saved open setting cannot attest to conditions after a reload.
+        // The owner must explicitly set it again; this is not a LAN grant.
+        if self.world.fairResidentMovementBoundary != nil {
+            self.world.fairResidentMovementBoundary?.stopsNewEntry = true
+        }
         recoverGiftedDepartingSellerFailure()
         reconcileFairCalendar()
         migrateKnownFamily()

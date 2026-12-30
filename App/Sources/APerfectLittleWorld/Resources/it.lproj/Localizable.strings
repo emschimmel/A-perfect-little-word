@@ -2,6 +2,8 @@
 "table.title.fair" = "Luna park";
 "fair.entry.title" = "Ingresso al luna park";
 "fair.entry.prompt" = "L'ingresso costa %@ monete al giorno. Rientrare lo stesso giorno è gratuito.";
+"fair.entry.remote" = "L'ingresso si paga una volta al giorno. Rientrare lo stesso giorno è gratuito.";
+"fair.entry.received" = "Ingresso confermato.";
 "fair.entry.action" = "Entra";
 "fair.entry.paid" = "Ingresso salvato. Il cancello è aperto.";
 "fair.entry.again" = "Hai già pagato oggi. Il cancello è aperto.";

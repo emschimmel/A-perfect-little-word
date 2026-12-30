@@ -16,8 +16,10 @@
   refused and a retried LAN request cannot charge again after a day change.
   Successful remote receipts survive GameCore encoding; reject a reused ID
   with different player/day and an unprocessed request from an earlier day.
-  LAN can recover previously saved receipts after reconnect, but new remote
-  admission and physical access are not connected.
+  The LAN admission path has position checks and durable success and rejection
+  receipts, but remote access remains disabled pending the crossing. Verify
+  actual message ordering, disconnect/reconnect and two-Mac behaviour before
+  enabling it.
 - During the fair week inspect the station bunting and miniature carousel in
   map, Walk and bus views; verify that they disappear outside the fair week and
   refresh on a day change. This is station decoration, not a usable fair site.
@@ -25,7 +27,16 @@
   host registration, participant acknowledgements, multiple trains,
   pedestrians already on the tracks, disconnect/reconnect and incompatible
   peers. The current registration messages grant no entry or train departure
-  permission and do not yet protect a physical crossing.
+  permission and do not yet protect a physical crossing. Verify that queued
+  reservations remain exclusive, invalidate clear reports at start and finish,
+  reject delayed reports from earlier clear rounds, and survive topology
+  changes until explicitly released. A playable peer without a train must
+  acknowledge a diagnostic stop even when it is not in Walk mode.
+- For the opt-in GameCore fair-resident boundary, verify stopping before entry,
+  letting occupants exit, preserving a delayed group and its route over
+  midnight, the end of fair week and reload, and resuming when reopened. Check
+  snapshot interpolation, slip delays and that no food is sold after closing.
+  This is not yet a physical crossing or protection for other traffic.
 - For D-886–D-891, open the fair tab in each language, change the three
   souvenir prices independently including 0 and 1,000, reject values outside
   that range, then save and reload. Confirm the wallet remains unchanged and
@@ -34,35 +45,40 @@
   commits an edited price; Escape, the cross and clicking outside discard it.
 - For D-914, click each attraction name, rename the rides independently, and
   verify the new names in the statistics before and after reload. Confirm
-  duplicate names are accepted and older saves show localized defaults.
+  duplicate names are accepted and older saves show localized defaults. Enter
+  saves; X, Escape and an outside click cancel without a save button.
 - For D-917/D-919, check solo adult and escorted-child visits before and after
   dinner, the north gate, return before closing, household affordability, and save/reload during
   each journey phase. Check a household that becomes free after dinner can
   still choose to visit, and cannot depart too late to return before closing.
   Restaurant staff and stock commitments must prevent an individual from
   leaving as a visitor; check the household can choose when they are cleared.
+  A finished restaurant plan without pending bookings or stock must not block
+  former employees from visiting or staffing a fair stall; also check a stale
+  plan for a removed restaurant, while preserving any remaining stock duty.
   If a visiting group has no surviving members, its trip must be cleared without
-  stopping the simulation. If the escort dies after the group starts home,
-  surviving children continue their existing journey alone, including after
-  save/reload; an escort dying before departure remains unresolved.
+  stopping the simulation. If the escort dies on the way to, at, or returning
+  from the fair, surviving children go home alone, including after save/reload.
+  If all riders in a resident group die, another waiting group can start.
+  If a slip delays a group past closing, check that it returns without a late
+  sale and that the saved return continues across midnight, even without the
+  opt-in boundary.
   A gatherer who completed the day's collection can visit without the work
   return handler interrupting the visit or ride.
   Ordinary newly planned walks go around the fair fence and its corners;
   existing occupants can leave, and fair groups still use the north gate.
   If a saved site's obstruction makes the fair unavailable, ordinary routes
   must not avoid an absent fence; restore the site and check that they avoid it.
-- Before enabling multiplayer fair food, verify that an admitted remote visitor
+- Before enabling remote fair food, verify that an admitted remote visitor
   can receive a portion only at an authenticated, accessible counter. Retry a
   request after saving and reconnecting: it must not repeat the sale or wage;
   changed request details and requests without admission must be rejected.
-  Try starting or joining LAN while a group is away, then
-  again after it returns; no train connection may start while the group is away.
-  With an already-listening host and no pending, connected or reserved peers,
-  check solo fair visits still work. An incoming connection must be refused
-  while a group or admitted Walk visitor is away and may be accepted only
-  after return or, for Walk, after leaving Walk mode.
-- After entering the fair in solo Walk mode, check that hosting and joining
-  are refused until Walk ends, including after the visitor leaves the terrain.
+  Use villages with different day numbers: admission and food must use the
+  visited village's current day, and ride recovery must retain its start day.
+  Under D-925, start and join LAN while a local group or Walk visitor is at
+  the fair; check their visit continues, including after a disconnect or reload.
+  Confirm local admission, food and rides also work while connected. Train
+  coordination is intentionally unfinished and must not be reported as safe.
 - For D-920, follow solo adults and escorted children from the food stall to
   their attraction, check that each actual rider is counted once, and inspect
   the riders on the moving model. Save/reload while travelling, waiting and
@@ -71,6 +87,15 @@
   for a visitor's ride, the visitor cannot board during a resident ride, and
   closing, leaving Walk, a failed start and scene teardown release the visitor's
   reservation without releasing a newer one.
+  Before enabling remote rides, verify remote reservations block resident,
+  local Walk and other remote starts across reload. A repeated finish must not
+  release a newer rider; a finished or legacy start receipt must not grant a
+  new ride. Check actual LAN delivery, rider departure and disconnect recovery.
+- For D-894, verify qualifying teaching gives the next-day fair work bonus;
+  a lesson recorded before the teacher dies retains that bonus when settled.
+  Interrupt a completed ordinary builder day with a resident instruction and
+  verify the bonus and fractional project credit survive, including for the
+  first market and after reload.
 - For D-921, check an available former restaurant worker travels after dinner,
   enters free, replaces the attendant only at the stall, and receives each
   portion wage in their household. Verify restaurant reservations and stock
@@ -807,8 +832,8 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-173 | Food versus housing materials | At zero risk, prioritize food up to the two-day reserve; at higher risk apply the risk-scaled food-money reserve, reaching no reserve at maximum risk. Confirm food-shortage response and deterministic save/reload (D-422/D-431/D-453). | ⬜ Automated: `MarketTests` cover zero, intermediate and maximum risk ordering; dedicated two-day reserve and replay coverage remains to be verified. |
 | T-174 | Queen's non-market visits | At 09:00 on suitable days check the 50% chance, random eligible destination, at most one visit, 30–60-minute duration, market priority and meal/return deadlines. If nobody is inside on arrival she returns home and the attempt counts. Visits have no additional gameplay effect; compare save/reload (D-454–D-461/D-463). | ⬜ `QueenVisitTests` cover seeded 09:00 rolls, varying destinations, bounded duration, one attempt, empty arrival, priority and reload; end-to-end UI check remains. |
 | T-175 | Sold-out market sellers | A sold-out seller immediately travels home, vacates their stall and does not sell again that day; closing is recalculated from remaining sellers. A waiting queen follows the new closing time; the last sold-out seller closes the market immediately. Check seller proceeds, travel, save/reload and multiple markets (D-465–D-467). | ⬜ `MarketTests` cover departure, revised closure, queen waiting, proceeds and reload; combined multiple-market interruption and reload remains to be verified. |
-| T-176 | Pregnancy and birth lifecycle | Check that the seeded daily eligibility roll starts a one-day pregnancy, reserves a house slot, and shows the mother and normal-severity event; verify the baby sex survives save/reload and birth occurs at the next midnight even if food later runs out or strictness changes. Check movement only when mother and baby fit, and release the reservation if she dies. Verify projections, legacy decoding, event history/notification and the Houses-tab badge (D-522/D-646–D-650/D-657/D-677). | ⬜ Implementation and running-app acceptance pending; add or expand feature tests only after acceptance. |
-| T-177 | Pregnancy work and study restrictions | On pregnancy start, check no new work or study is assigned, an active divine work order is cancelled with existing settlement rules, carried goods are preserved/settled, and permitted household errands remain possible (D-648/D-678/D-679). | ⬜ Implementation and running-app acceptance pending; add or expand feature tests only after acceptance. |
+| T-176 | Pregnancy and birth lifecycle | Check that the seeded daily eligibility roll starts a one-day pregnancy, reserves a house slot, and shows the mother and normal-severity event; verify the baby sex survives save/reload and birth occurs at the next midnight even if food later runs out or strictness changes. Check movement only when mother and baby fit, and release the reservation if she dies. Verify projections, legacy decoding, event history/notification and the Houses-tab badge (D-522/D-646–D-650/D-657/D-677). | ⬜ Implementation and running-app acceptance pending; focused tests may be added during implementation. |
+| T-177 | Pregnancy work and study restrictions | On pregnancy start, check no new work or study is assigned, an active divine work order is cancelled with existing settlement rules, carried goods are preserved/settled, and permitted household errands remain possible (D-648/D-678/D-679). | ⬜ Implementation and running-app acceptance pending; focused tests may be added during implementation. |
 | T-178 | Immigration | With the setting off, advance beyond day 45 and confirm no arrivals; enable and save/reload, confirm a seeded 30–45-day interval, and disable/re-enable for a fresh interval. At the due day, check arrival at 00:00 after deaths/moves/adoptions and before births/work, family members, starting stocks, instantly funded missing workplaces, safe road extension, blocked-site retry, sibling movement restrictions and one next interval. Compare same-seed replay, save/reload, game switching and Dutch/English settings/events; verify queen-stock purchases, market purchases and forgiven material shortage. | 🟡 Focused schedule, family, funding, contract and blocked-site retry tests pass and the release build succeeds; successful side-road routing, full-suite, save-switch UI and running-window acceptance remain. |
 | T-179 | Map building and pond visuals | Check neon sign supports meet the roofline from all road-facing directions; confirm the coop has a continuous wall-to-roof gable; inspect the park pond for a recessed, filled-water appearance and fish that stay near its surface. | ⬜ Running-window visual acceptance pending. |
 | T-180 | Worker skill presentation | In the Workers tab, confirm each skill has a recognizable icon instead of a bullet, the skill name and level remain legible, and expanding/collapsing long skill lists still works. | ⬜ Running-window visual acceptance pending. |

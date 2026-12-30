@@ -4,12 +4,14 @@ public enum RemoteFairAction: Codable, Equatable, Sendable {
     case admission
     case food(FairFoodStallSide)
     case ride(FairWalkAttraction)
+    case rideFinish(UUID)
 }
 
 public struct RemoteFairActionRequest: Codable, Equatable, Sendable {
     public let requestID: UUID
     public let sourceID: String
     public let destinationID: String
+    /// Day in the destination village; multiplayer villages can have different days.
     public let day: Int
     public let action: RemoteFairAction
 
@@ -26,7 +28,11 @@ public struct RemoteFairActionRequest: Codable, Equatable, Sendable {
         func validID(_ value: String) -> Bool {
             !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.count <= 128
         }
-        return validID(sourceID) && validID(destinationID) && sourceID != destinationID && day > 0
+        guard validID(sourceID), validID(destinationID), sourceID != destinationID, day > 0 else {
+            return false
+        }
+        if case .rideFinish(let startID) = action { return startID != requestID }
+        return true
     }
 }
 
@@ -38,6 +44,7 @@ public enum RemoteFairActionOutcome: Codable, Equatable, Sendable {
     case admitted(FairVisitorAdmissionResult)
     case foodServed
     case rideStarted
+    case rideFinished
     case rejected(Rejection)
 }
 
@@ -53,7 +60,8 @@ public struct RemoteFairActionReply: Codable, Equatable, Sendable {
     public var isValid: Bool {
         guard request.isValid else { return false }
         switch (request.action, outcome) {
-        case (.admission, .admitted), (.food, .foodServed), (.ride, .rideStarted), (_, .rejected):
+        case (.admission, .admitted), (.food, .foodServed), (.ride, .rideStarted),
+             (.rideFinish, .rideFinished), (_, .rejected):
             return true
         default:
             return false
@@ -70,12 +78,38 @@ extension GameEngine {
         world.pendingRemoteFairActions ?? []
     }
 
+    /// Starts acknowledged by this world without a queued or completed finish.
+    /// The caller excludes a ride that is still active in the current scene.
+    public var remoteFairRidesNeedingFinish: [RemoteFairActionRequest] {
+        let completed = world.completedRemoteFairActions ?? []
+        let finishes = pendingRemoteFairActions + completed.compactMap { reply in
+            guard case .rideFinished = reply.outcome else { return nil }
+            return reply.request
+        }
+        return completed.compactMap { reply in
+            guard case .ride = reply.request.action, case .rideStarted = reply.outcome else { return nil }
+            let start = reply.request
+            guard !finishes.contains(where: {
+                guard $0.sourceID == start.sourceID, $0.destinationID == start.destinationID,
+                      case .rideFinish(let startID) = $0.action else { return false }
+                return startID == start.requestID
+            }) else { return nil }
+            return start
+        }
+    }
+
     /// Only replays a previously settled action. New actions require physical
     /// access and ride-exclusivity checks that this lookup does not provide.
     public func replayRemoteFairAction(_ request: RemoteFairActionRequest)
         -> Result<RemoteFairActionReply?, RemoteFairActionError> {
         guard request.isValid else { return .failure(.invalidRequest) }
         guard let fair = world.fairState else { return .success(nil) }
+        if let result = fair.replayedRejection(request) {
+            switch result {
+            case .success(let reply): return .success(reply)
+            case .failure(let error): return .failure(error)
+            }
+        }
         let outcome: RemoteFairActionOutcome
         switch request.action {
         case .admission:
@@ -103,8 +137,62 @@ extension GameEngine {
             case .success: outcome = .rideStarted
             case .failure: return .failure(.requestConflict)
             }
+        case .rideFinish(let startID):
+            guard let result = fair.replayedRideFinish(
+                playerID: request.sourceID, requestID: request.requestID, day: request.day, startID: startID
+            ) else { return .success(nil) }
+            switch result {
+            case .success: outcome = .rideFinished
+            case .failure: return .failure(.requestConflict)
+            }
         }
         return .success(RemoteFairActionReply(request: request, outcome: outcome))
+    }
+
+    /// Persists an idempotent rejection along with the fair state. The caller
+    /// must save the resulting world before sending the reply.
+    public func rejectRemoteFairAction(
+        _ request: RemoteFairActionRequest, reason: RemoteFairActionOutcome.Rejection
+    ) -> Result<RemoteFairActionReply, RemoteFairActionError> {
+        switch replayRemoteFairAction(request) {
+        case .failure(let error): return .failure(error)
+        case .success(let reply?): return .success(reply)
+        case .success(nil): break
+        }
+        if world.gameOver {
+            guard case .rideFinish = request.action else { return .failure(.gameOver) }
+        }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        var fair = world.fairState ?? FairState()
+        let reply = RemoteFairActionReply(request: request, outcome: .rejected(reason))
+        fair.recordRejection(reply)
+        world.fairState = fair
+        return .success(reply)
+    }
+
+    /// Commits an authenticated owner's finish and its replay receipt together.
+    /// The caller verifies the rider has left and saves before replying.
+    public func recordRemoteFairRideFinish(_ request: RemoteFairActionRequest)
+        -> Result<RemoteFairActionReply, RemoteFairActionError> {
+        guard request.isValid, case .rideFinish(let startID) = request.action else {
+            return .failure(.invalidRequest)
+        }
+        switch replayRemoteFairAction(request) {
+        case .failure(let error): return .failure(error)
+        case .success(let reply?): return .success(reply)
+        case .success(nil): break
+        }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard request.day <= world.day else { return .failure(.staleRequest) }
+        guard var fair = world.fairState else { return .failure(.invalidRequest) }
+        switch fair.releaseRemoteRide(playerID: request.sourceID, requestID: startID) {
+        case .failure: return .failure(.invalidRequest)
+        case .success: break
+        }
+        fair.recordRideFinish(playerID: request.sourceID, requestID: request.requestID,
+                              day: request.day, startID: startID)
+        world.fairState = fair
+        return .success(RemoteFairActionReply(request: request, outcome: .rideFinished))
     }
 
     /// A queued request must be saved before it is sent. It grants no access.
@@ -122,9 +210,10 @@ extension GameEngine {
             $0.sourceID == request.sourceID && $0.destinationID == request.destinationID &&
                 $0.day == request.day && $0.action == request.action
         }) else { return .failure(.requestConflict) }
-        guard !world.gameOver else { return .failure(.gameOver) }
+        if world.gameOver {
+            guard case .rideFinish = request.action else { return .failure(.gameOver) }
+        }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard request.day == world.day else { return .failure(.staleRequest) }
         world.pendingRemoteFairActions = pendingRemoteFairActions + [request]
         return .success(request)
     }

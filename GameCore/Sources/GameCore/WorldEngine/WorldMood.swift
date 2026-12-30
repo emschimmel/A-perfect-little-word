@@ -47,8 +47,9 @@ extension World {
         }
     }
 
-    func fairWorkMultiplier(for person: Person) -> Double {
-        guard !person.isDead, (person.fairWorkBonusDays ?? []).contains(day) else { return 1 }
+    func fairWorkMultiplier(for person: Person, recordedWork: Bool = false) -> Double {
+        guard (!person.isDead || recordedWork),
+              (person.fairWorkBonusDays ?? []).contains(day) else { return 1 }
         return 1 + Balance.fairAdultWorkBonus
     }
 

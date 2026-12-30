@@ -133,6 +133,9 @@ extension World {
     var fairSiteClearance: Set<GridPoint> {
         var reserved = fairSiteReservation?.cells.map(FairSite.expanded) ?? []
         for trip in fairResidentTrips ?? [] {
+            if let cells = trip.movementBoundarySite?.cells {
+                reserved.formUnion(FairSite.expanded(cells))
+            }
             reserved.formUnion(trip.outwardPoints)
             for (a, b) in zip(trip.outwardPoints, trip.outwardPoints.dropFirst())
                 where a.x != b.x && a.y != b.y {

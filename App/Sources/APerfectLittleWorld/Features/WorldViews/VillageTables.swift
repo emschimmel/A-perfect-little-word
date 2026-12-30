@@ -1194,6 +1194,7 @@ struct EditableTableName: View {
     var onEditingChange: (Bool) -> Void = { _ in }
     var singleLine = false
     var saveOnOutsideClick = false
+    var cancelButtonOnly = false
     let save: (String) -> String?
     @State private var editing = false
     @State private var draft = ""
@@ -1208,9 +1209,15 @@ struct EditableTableName: View {
                         .frame(minWidth: singleLine ? 160 : 0)
                         .focused($focused)
                         .onSubmit(commit)
-                    Button { commit() } label: { Image(systemName: "checkmark") }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(preferences.text("Bewaar naam"))
+                    if cancelButtonOnly {
+                        Button { cancel() } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(preferences.text("action.cancel"))
+                    } else {
+                        Button { commit() } label: { Image(systemName: "checkmark") }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(preferences.text("Bewaar naam"))
+                    }
                 }
                 .background(OutsideClickMonitor {
                     if saveOnOutsideClick { commit() } else { cancel() }

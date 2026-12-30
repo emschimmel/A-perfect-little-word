@@ -2,6 +2,8 @@
 "table.title.fair" = "Kermis";
 "fair.entry.title" = "Kermisingang";
 "fair.entry.prompt" = "Entree kost %@ munten per dag. Opnieuw binnenkomen op dezelfde dag is gratis.";
+"fair.entry.remote" = "Entree wordt eenmaal per dag betaald. Opnieuw binnenkomen op dezelfde dag is gratis.";
+"fair.entry.received" = "De entree is bevestigd.";
 "fair.entry.action" = "Naar binnen";
 "fair.entry.paid" = "Entree opgeslagen. De poort is open.";
 "fair.entry.again" = "Vandaag al betaald. De poort is open.";

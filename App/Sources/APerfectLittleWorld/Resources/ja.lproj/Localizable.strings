@@ -2,6 +2,8 @@
 "table.title.fair" = "移動遊園地";
 "fair.entry.title" = "遊園地の入口";
 "fair.entry.prompt" = "入場料は1日%@コインです。同じ日の再入場は無料です。";
+"fair.entry.remote" = "入場料は1日1回支払います。同じ日の再入場は無料です。";
+"fair.entry.received" = "入場が確認されました。";
 "fair.entry.action" = "入場する";
 "fair.entry.paid" = "入場料を保存しました。門が開きました。";
 "fair.entry.again" = "今日は支払い済みです。門が開きました。";

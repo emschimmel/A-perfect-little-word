@@ -2,6 +2,8 @@
 "table.title.fair" = "Feria";
 "fair.entry.title" = "Entrada a la feria";
 "fair.entry.prompt" = "La entrada cuesta %@ monedas al día. Volver a entrar el mismo día es gratis.";
+"fair.entry.remote" = "La entrada se paga una vez al día. Volver a entrar el mismo día es gratis.";
+"fair.entry.received" = "Entrada confirmada.";
 "fair.entry.action" = "Entrar";
 "fair.entry.paid" = "Entrada guardada. La puerta está abierta.";
 "fair.entry.again" = "Ya has pagado hoy. La puerta está abierta.";

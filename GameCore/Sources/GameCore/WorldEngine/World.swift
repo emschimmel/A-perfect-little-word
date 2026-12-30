@@ -406,9 +406,13 @@ public struct World: Codable, Sendable {
         var staffSide: FairFoodStallSide? = nil
         let returnMinute: Int
         var phase: Phase
+        // Retains the route's site for delayed trips after fair week.
+        var movementBoundarySite: FairSite? = nil
     }
     // Optional for saves from before resident fair journeys.
     var fairResidentTrips: [FairResidentTrip]? = nil
+    // Absent by default and in old saves. This is not a LAN crossing permit.
+    var fairResidentMovementBoundary: FairResidentMovementBoundary? = nil
     var queenSpent = 0
     var queenSpentToday = 0
     var queenWood = 0
@@ -1078,7 +1082,23 @@ public struct World: Codable, Sendable {
         let insideBuildingID: ID? = isOutdoors || isOnBus ? nil :
             (diningRestaurant ?? (isInsideWorkplace ? workplace?.id : homeID))
         let now = (day - 1) * Balance.minutesPerDay + minute
-        let isDelayed = routeTiming.steps.isEmpty ? false : (person.slipDelayUntil.map { now < $0 } ?? false)
+        let boundaryDelay = !person.isDead && (person.journey.map {
+            fairResidentMovementBoundary?.preventsInterpolation($0, in: self) == true
+        } ?? false)
+        // A fair journey advances as one group: a slip by any living member
+        // pauses every member, not only the person whose timer is active.
+        let groupSlipDelay = !person.isDead && person.journey?.purpose == .fair &&
+            (fairResidentTrips ?? []).contains { trip in
+                (trip.adultID == person.id || trip.childIDs.contains(person.id)) &&
+                    people.contains { member in
+                        !member.isDead &&
+                            (member.id == trip.adultID || trip.childIDs.contains(member.id)) &&
+                            (member.slipDelayUntil.map { now < $0 } ?? false)
+                    }
+            }
+        let isDelayed = boundaryDelay ||
+            (!routeTiming.steps.isEmpty &&
+             (groupSlipDelay || (person.slipDelayUntil.map { now < $0 } ?? false)))
         let activityText = person.isDead ? "Died" : (activity == .idle ? "Idle" : activity.rawValue)
         let highestSkillLevel = person.skills.map(\.level).max() ?? 0
         let earnedToday = dailyDataDay == day ? person.earnedToday : nil
@@ -1392,7 +1412,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 91, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 92, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,

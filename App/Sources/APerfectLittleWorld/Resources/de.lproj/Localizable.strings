@@ -2,6 +2,8 @@
 "table.title.fair" = "Kirmes";
 "fair.entry.title" = "Kirmeseingang";
 "fair.entry.prompt" = "Der Eintritt kostet %@ Münzen pro Tag. Erneuter Eintritt am selben Tag ist kostenlos.";
+"fair.entry.remote" = "Der Eintritt wird einmal pro Tag bezahlt. Erneuter Eintritt am selben Tag ist kostenlos.";
+"fair.entry.received" = "Der Eintritt wurde bestätigt.";
 "fair.entry.action" = "Eintreten";
 "fair.entry.paid" = "Eintritt gespeichert. Das Tor ist offen.";
 "fair.entry.again" = "Heute bereits bezahlt. Das Tor ist offen.";

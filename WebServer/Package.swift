@@ -18,6 +18,14 @@ let package = Package(
                 .product(name: "GameCore", package: "GameCore"),
                 .product(name: "Persistence", package: "Persistence")
             ]
+        ),
+        .testTarget(
+            name: "APerfectLittleWorldWebServerTests",
+            dependencies: [
+                "APerfectLittleWorldWebServer",
+                .product(name: "GameCore", package: "GameCore"),
+                .product(name: "Persistence", package: "Persistence")
+            ]
         )
     ]
 )

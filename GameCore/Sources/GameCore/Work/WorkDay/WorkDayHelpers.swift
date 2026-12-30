@@ -332,7 +332,8 @@ extension GameEngine {
     }
 
     func hasOngoingSpecialWork(_ person: World.Person) -> Bool {
-        person.residentBusTrip != nil || person.newspaperFoodTrip != nil ||
+        hasConstrainedFairTrip(person.id) ||
+            person.residentBusTrip != nil || person.newspaperFoodTrip != nil ||
             person.job?.divineCraft != nil || person.job?.divineGathering != nil ||
             person.job?.divineFarm != nil || person.job?.divineMarket != nil ||
             (person.job?.divineSchool != nil && person.job?.finished != true) ||

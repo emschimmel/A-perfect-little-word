@@ -152,7 +152,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | castle.rename_castle | field/action | editable castle name | `VillageTables.swift` | Rename castle/main building when allowed | partial | `castle-rename-main` | |
 | cat.rename | field/action | editable cat name | `VillageTables.swift` (`CatEditor` / `EditableTableName`) | Rename cat when allowed | partial | `cat-rename` | |
 | coop.animal.rename | field/action | editable coop animal name | `VillageTables.swift` (`CoopAnimalEditor`) | Rename chicken/rooster/hen/chick when allowed | partial | `coop-animal-rename` | |
-| fair.attraction.rename | field/action | editable fair attraction name | `FairTab.swift` (`EditableTableName`) | Rename fair attraction when allowed | partial | `fair-attraction-rename` | |
+| fair.attraction.rename | field/action | editable fair attraction name | `FairTab.swift` (`EditableTableName`) | Rename fair attraction when allowed | partial | `fair-attraction-rename` | Enter saves; X, Escape or an outside click cancels, without a save button. |
 | fair.search_name | field | `fair.searchName` key context | `FairTab.swift` | Edit/search name input for fair | partial | `fair-search-name` | |
 | fair.cancel | button | cancel | `FairTab.swift` | Cancel fair edit/action | partial | `fair-cancel` | |
 
@@ -207,7 +207,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | detail.mood | state | mood presentation | `Features/WorldViews/PersonMoodPresentation.swift` | Shows mood/status indicators | partial | `detail-mood` | |
 | detail.risk_slider | slider | risk slider | `Features/WorldViews/RiskSlider.swift` | Adjust risk where permitted | partial | `detail-risk-slider` | |
 | detail.farm | state | farm details | `Features/WorldViews/FarmPresentation.swift` | Farm-specific details/visuals | partial | `detail-farm` | |
-| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | |
+| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. |
 
 ## Walk around / interiors / interactions (functional parity)
 

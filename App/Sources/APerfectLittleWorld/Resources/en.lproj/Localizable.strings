@@ -2,6 +2,8 @@
 "table.title.fair" = "Fair";
 "fair.entry.title" = "Fair entrance";
 "fair.entry.prompt" = "Admission costs %@ coins per day. Re-entry on the same day is free.";
+"fair.entry.remote" = "Admission is paid once per day. Re-entry on the same day is free.";
+"fair.entry.received" = "Admission confirmed.";
 "fair.entry.action" = "Enter";
 "fair.entry.paid" = "Admission saved. The gate is open.";
 "fair.entry.again" = "Already paid today. The gate is open.";

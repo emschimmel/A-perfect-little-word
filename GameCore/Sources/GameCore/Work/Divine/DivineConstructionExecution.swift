@@ -34,19 +34,24 @@ extension GameEngine {
             return true
         }
         guard let projectID = job.buildingID else { return false }
-        let units = builderWorkUnits(world.people[i])
-        guard units >= 0 else { return false }
+        let worker = world.people[i]
+        let day = world.day
         if var project = world.constructionProject(id: projectID) {
-            let (total, overflow) = project.workUnits.addingReportingOverflow(units)
+            // D-569/D-894: preserve the same earned credit as day-end settlement.
+            guard let credit = creditedBuilderWork([worker], remainder: project.workUnitRemainder) else { return false }
+            let (total, overflow) = project.workUnits.addingReportingOverflow(credit.units)
             guard !overflow else { return false }
             project.workUnits = total
-            project.divineWorkedDay = world.day
+            project.workUnitRemainder = credit.remainder
+            project.divineWorkedDay = day
             guard world.updateConstructionProject(project) else { return false }
         } else if let project = world.firstMarketProject, project.building.id == projectID {
-            let (total, overflow) = project.workUnits.addingReportingOverflow(units)
+            guard let credit = creditedBuilderWork([worker], remainder: project.workUnitRemainder) else { return false }
+            let (total, overflow) = project.workUnits.addingReportingOverflow(credit.units)
             guard !overflow else { return false }
             world.firstMarketProject?.workUnits = total
-            world.firstMarketProject?.divineWorkedDay = world.day
+            world.firstMarketProject?.workUnitRemainder = credit.remainder
+            world.firstMarketProject?.divineWorkedDay = day
         } else {
             return false
         }

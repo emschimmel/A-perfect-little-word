@@ -35,7 +35,8 @@ struct FairTab: View {
                                 EditableTableName(
                                     name: fair.attractionNames?[attraction] ??
                                         preferences.text(attractionDefaultKey(attraction)),
-                                    enabled: controller.canRenameVillage
+                                    enabled: controller.canRenameVillage,
+                                    cancelButtonOnly: true
                                 ) {
                                     controller.renameFairAttraction($0, attraction: attraction).message
                                 }
