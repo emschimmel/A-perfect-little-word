@@ -70,6 +70,43 @@ extension GameEngine {
         world.pendingRemoteFairActions ?? []
     }
 
+    /// Only replays a previously settled action. New actions require physical
+    /// access and ride-exclusivity checks that this lookup does not provide.
+    public func replayRemoteFairAction(_ request: RemoteFairActionRequest)
+        -> Result<RemoteFairActionReply?, RemoteFairActionError> {
+        guard request.isValid else { return .failure(.invalidRequest) }
+        guard let fair = world.fairState else { return .success(nil) }
+        let outcome: RemoteFairActionOutcome
+        switch request.action {
+        case .admission:
+            guard let result = fair.replayedAdmission(.remote(
+                playerID: request.sourceID, requestID: request.requestID, day: request.day
+            )) else { return .success(nil) }
+            switch result {
+            case .success(let admission): outcome = .admitted(admission)
+            case .failure: return .failure(.requestConflict)
+            }
+        case .food(let side):
+            guard let result = fair.replayedFoodPortion(
+                playerID: request.sourceID, requestID: request.requestID, day: request.day, side: side
+            ) else { return .success(nil) }
+            switch result {
+            case .success: outcome = .foodServed
+            case .failure: return .failure(.requestConflict)
+            }
+        case .ride(let attraction):
+            guard let result = fair.replayedRideStart(
+                playerID: request.sourceID, requestID: request.requestID, day: request.day,
+                attraction: attraction
+            ) else { return .success(nil) }
+            switch result {
+            case .success: outcome = .rideStarted
+            case .failure: return .failure(.requestConflict)
+            }
+        }
+        return .success(RemoteFairActionReply(request: request, outcome: outcome))
+    }
+
     /// A queued request must be saved before it is sent. It grants no access.
     public func queueRemoteFairAction(_ request: RemoteFairActionRequest)
         -> Result<RemoteFairActionRequest, RemoteFairActionError> {

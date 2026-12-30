@@ -67,6 +67,7 @@ USAGE
 die() { echo "Error: $*" >&2; exit 1; }
 info() { echo "==> $*" >&2; }
 
+ORIG_ARGS=("$@")
 BASE_REV=""
 HEAD_REV=""
 PRINT_PROMPT=0
@@ -129,7 +130,7 @@ if [[ "${REPEAT:-0}" -eq 1 ]]; then
   run=1
   child_args=()
   skip_next=0
-  for arg in "$@"; do
+  for arg in "${ORIG_ARGS[@]}"; do
     if [[ "$skip_next" -eq 1 ]]; then skip_next=0; continue; fi
     case "$arg" in
       --repeat) ;;

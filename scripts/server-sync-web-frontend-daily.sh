@@ -33,7 +33,29 @@ run_sync() {
   git config core.hooksPath scripts/git-hooks >/dev/null 2>&1 || true
   export OPENCODE_RUN_ARGS="${OPENCODE_RUN_ARGS:---auto}"
   git pull --ff-only >> "$LOG_FILE" 2>&1 || true
-  ./scripts/server-sync-web-frontend.sh --repeat --current --no-pull --allow-dirty --max-runs "${APLW_WEB_SYNC_MAX_RUNS:-20}" >> "$LOG_FILE" 2>&1
+
+  max_runs="${APLW_WEB_SYNC_MAX_RUNS:-500}"
+  run=1
+  while [[ "$run" -le "$max_runs" ]]; do
+    echo "==> sync pass $run/$max_runs $(date -Iseconds)" >> "$LOG_FILE"
+    PASS_LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-sync-pass.XXXXXX")"
+    set +e
+    ./scripts/server-sync-web-frontend.sh --current --no-pull --allow-dirty > "$PASS_LOG" 2>&1
+    status=$?
+    set -e
+    cat "$PASS_LOG" >> "$LOG_FILE"
+    if grep -Eq "No web frontend changes to commit\.|No new commits|Web frontend sync prompt not needed\.|Sync is up to date" "$PASS_LOG"; then
+      rm -f "$PASS_LOG"
+      echo "==> sync up to date $(date -Iseconds)" >> "$LOG_FILE"
+      break
+    fi
+    rm -f "$PASS_LOG"
+    if [[ "$status" -ne 0 ]]; then
+      echo "==> sync pass failed (status $status), retrying $(date -Iseconds)" >> "$LOG_FILE"
+    fi
+    run=$((run + 1))
+    sleep "${APLW_WEB_SYNC_SLEEP_SECONDS:-10}"
+  done
   echo "==== $(date -Iseconds) APLW web frontend sync done ====" >> "$LOG_FILE"
 }
 

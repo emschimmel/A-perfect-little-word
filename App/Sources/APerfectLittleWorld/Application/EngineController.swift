@@ -89,6 +89,13 @@ enum RemoteVillageActionFailure: Error {
     case saveFailed
 }
 
+enum RemoteFairActionFailure: Error {
+    case contextChanged
+    case unavailable
+    case engine(RemoteFairActionError)
+    case saveFailed
+}
+
 struct RemoteHouseStorageReactionNotice: Equatable {
     let id = UUID()
     let sourceID: String
@@ -1821,6 +1828,38 @@ final class EngineController: ObservableObject {
               reply.request.destinationID == sourceID else { return .failure(.contextChanged) }
         guard visitorTransferRecoveryAvailable, let engine else { return .failure(.unavailable) }
         switch engine.receiveRemoteVillageActionReply(reply, sourceID: sourceID) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success:
+            return saveGame() ? .success(()) : .failure(.saveFailed)
+        }
+    }
+
+    func pendingRemoteFairActions() -> [RemoteFairActionRequest]? {
+        guard let engine, persistenceIssue == nil else { return nil }
+        return engine.pendingRemoteFairActions
+    }
+
+    func replayRemoteFairAction(
+        _ request: RemoteFairActionRequest, sourceID: String, expectedGeneration: Int
+    ) -> Result<RemoteFairActionReply, RemoteFairActionFailure> {
+        guard expectedGeneration == gameGeneration, request.destinationID == activeGameID,
+              request.sourceID == sourceID else { return .failure(.contextChanged) }
+        guard visitorTransferRecoveryAvailable, let engine else { return .failure(.unavailable) }
+        switch engine.replayRemoteFairAction(request) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success(nil): return .failure(.unavailable)
+        case .success(let reply?):
+            return saveGame() ? .success(reply) : .failure(.saveFailed)
+        }
+    }
+
+    func receiveRemoteFairActionReply(
+        _ reply: RemoteFairActionReply, sourceID: String, expectedGeneration: Int
+    ) -> Result<Void, RemoteFairActionFailure> {
+        guard expectedGeneration == gameGeneration, reply.request.sourceID == activeGameID,
+              reply.request.destinationID == sourceID else { return .failure(.contextChanged) }
+        guard visitorTransferRecoveryAvailable, let engine else { return .failure(.unavailable) }
+        switch engine.receiveRemoteFairActionReply(reply, sourceID: sourceID) {
         case .failure(let error): return .failure(.engine(error))
         case .success:
             return saveGame() ? .success(()) : .failure(.saveFailed)

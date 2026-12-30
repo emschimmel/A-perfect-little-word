@@ -353,6 +353,8 @@ enum LANVisitorTransferMessage: Codable, Sendable {
     case deferredResidentReward(DeferredRemoteResidentReward)
     case villageAction(RemoteVillageActionRequest)
     case villageActionReply(RemoteVillageActionReply)
+    case fairAction(RemoteFairActionRequest)
+    case fairActionReply(RemoteFairActionReply)
     case scavengerSearchRequest(RemoteScavengerHuntSearchRequest)
     case scavengerSearchReply(RemoteScavengerHuntSearchReply)
     case scavengerSearchSettlement(RemoteScavengerHuntSearchSettlement)
@@ -362,7 +364,8 @@ enum LANVisitorTransferMessage: Codable, Sendable {
         switch self {
         case .request, .delivery, .rejection, .acknowledgement, .failed, .routeFailed, .ready,
              .residentInstruction, .residentInstructionReply, .deferredResidentReward,
-             .villageAction, .villageActionReply, .scavengerSearchRequest, .scavengerSearchReply,
+             .villageAction, .villageActionReply, .fairAction, .fairActionReply,
+             .scavengerSearchRequest, .scavengerSearchReply,
              .scavengerSearchSettlement, .scavengerSearchSettlementAcknowledgement:
             true
         case .marketPreviewRequest, .marketPreview, .busCommand, .busCommandReply,
@@ -390,6 +393,8 @@ enum LANVisitorTransferMessage: Codable, Sendable {
         case .deferredResidentReward(let delivery): delivery.reply.requestID
         case .villageAction(let request): request.requestID
         case .villageActionReply(let reply): reply.request.requestID
+        case .fairAction(let request): request.requestID
+        case .fairActionReply(let reply): reply.request.requestID
         case .scavengerSearchRequest(let request): request.requestID
         case .scavengerSearchReply(let reply): reply.requestID
         case .scavengerSearchSettlement(let settlement): settlement.requestID
@@ -449,6 +454,11 @@ enum LANVisitorTransferMessage: Codable, Sendable {
                 request.destinationID == destination
         case .villageActionReply(let reply):
             return reply.request.isValid && reply.request.destinationID == source &&
+                reply.request.sourceID == destination
+        case .fairAction(let request):
+            return request.isValid && request.sourceID == source && request.destinationID == destination
+        case .fairActionReply(let reply):
+            return reply.isValid && reply.request.destinationID == source &&
                 reply.request.sourceID == destination
         case .scavengerSearchRequest(let request):
             return request.isValid && request.sourceID == source &&
@@ -635,7 +645,7 @@ enum LANMultiplayerIssue {
 @MainActor
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
-        static let protocolVersion = 41
+        static let protocolVersion = 42
         static let snapshotSchemaVersion = 91
         static let railCrossingRegistrationVersion = 2
         static let railTrainStopVersion = 1
@@ -834,6 +844,7 @@ final class LANMultiplayerService: ObservableObject {
     var onPendingRemoteResidentInstructions: (() -> [RemoteResidentInstructionRequest]?)?
     var onPendingDeferredResidentRewards: (() -> [DeferredRemoteResidentReward]?)?
     var onPendingRemoteVillageActions: (() -> [RemoteVillageActionRequest]?)?
+    var onPendingRemoteFairActions: (() -> [RemoteFairActionRequest]?)?
     var onPendingRemoteScavengerHuntSearches: (() -> [RemoteScavengerHuntSearchRequest]?)?
     var onPendingRemoteScavengerHuntSearchSettlements: (() -> [RemoteScavengerHuntSearchSettlement]?)?
     var onMultiplayerHotelSleepPrepare: (([String]) -> Result<Void, LANHotelSleepFailureReason>)?
@@ -1618,6 +1629,7 @@ final class LANMultiplayerService: ObservableObject {
               let instructions = onPendingRemoteResidentInstructions?(),
               let deferredRewards = onPendingDeferredResidentRewards?(),
               let villageActions = onPendingRemoteVillageActions?(),
+              let fairActions = onPendingRemoteFairActions?(),
               let searches = onPendingRemoteScavengerHuntSearches?(),
               let searchSettlements = onPendingRemoteScavengerHuntSearchSettlements?() else { return }
         for request in requests where request.destinationID == participantID {
@@ -1634,6 +1646,9 @@ final class LANMultiplayerService: ObservableObject {
         }
         for request in villageActions where request.destinationID == participantID {
             _ = sendVisitorTransfer(.villageAction(request), destinationID: participantID)
+        }
+        for request in fairActions where request.destinationID == participantID {
+            _ = sendVisitorTransfer(.fairAction(request), destinationID: participantID)
         }
         if let request = onPendingRemoteBusCommand?(), request.destinationID == participantID {
             _ = sendVisitorTransfer(.busCommand(request), destinationID: participantID)
@@ -2637,6 +2652,9 @@ final class LANMultiplayerService: ObservableObject {
                             let pendingVillageAction = onPendingRemoteVillageActions?()?.contains(where: {
                                 $0.requestID == requestID && $0.destinationID == targetID
                             }) ?? false
+                            let pendingFairAction = onPendingRemoteFairActions?()?.contains(where: {
+                                $0.requestID == requestID && $0.destinationID == targetID
+                            }) ?? false
                             let pendingSearch = onPendingRemoteScavengerHuntSearches?()?.contains(where: {
                                 $0.requestID == requestID && $0.destinationID == targetID
                             }) ?? false
@@ -2644,7 +2662,7 @@ final class LANMultiplayerService: ObservableObject {
                                 $0.requestID == requestID && $0.destinationID == targetID
                             }) ?? false
                             guard sourceID == peer.participantID,
-                                  pendingVisitor || pendingDelivery || pendingInstruction || pendingDeferredReward || pendingVillageAction || pendingSearch ||
+                                  pendingVisitor || pendingDelivery || pendingInstruction || pendingDeferredReward || pendingVillageAction || pendingFairAction || pendingSearch ||
                                     pendingSearchSettlement else { continue }
                             latestVisitorTransferFailure = LANVisitorTransferFailure(
                                 requestID: requestID, sourceID: targetID, failure: failure)
@@ -2669,13 +2687,16 @@ final class LANMultiplayerService: ObservableObject {
                             let pendingVillageAction = onPendingRemoteVillageActions?()?.contains {
                                 $0.requestID == requestID && $0.destinationID == sourceID
                             } ?? false
+                            let pendingFairAction = onPendingRemoteFairActions?()?.contains {
+                                $0.requestID == requestID && $0.destinationID == sourceID
+                            } ?? false
                             let pendingSearch = onPendingRemoteScavengerHuntSearches?()?.contains {
                                 $0.requestID == requestID && $0.destinationID == sourceID
                             } ?? false
                             let pendingSearchSettlement = onPendingRemoteScavengerHuntSearchSettlements?()?.contains {
                                 $0.requestID == requestID && $0.destinationID == sourceID
                             } ?? false
-                            guard pendingRequest || pendingDelivery || pendingInstruction || pendingDeferredReward || pendingVillageAction || pendingSearch ||
+                            guard pendingRequest || pendingDelivery || pendingInstruction || pendingDeferredReward || pendingVillageAction || pendingFairAction || pendingSearch ||
                                 pendingSearchSettlement else { continue }
                             latestVisitorTransferFailure = LANVisitorTransferFailure(
                                 requestID: requestID, sourceID: sourceID, failure: failure)
@@ -2735,6 +2756,13 @@ final class LANMultiplayerService: ObservableObject {
                                                     payload.requestID, destinationID, .unavailable)),
                                      to: id)
                             } else if case .villageAction = payload {
+                                send(PeerMessage(kind: .visitorTransfer,
+                                                 sourceParticipantID: localParticipantID,
+                                                 destinationParticipantID: sourceID,
+                                                 visitorTransfer: .routeFailed(
+                                                    payload.requestID, destinationID, .unavailable)),
+                                     to: id)
+                            } else if case .fairAction = payload {
                                 send(PeerMessage(kind: .visitorTransfer,
                                                  sourceParticipantID: localParticipantID,
                                                  destinationParticipantID: sourceID,

@@ -42,8 +42,12 @@ its request receipt; replay does not repeat the sale, wage or ride count. This
 is settlement groundwork, not a network endpoint, evidence of physical access,
 exclusive ride access or permission to cross. The visiting world can also save
 outgoing admission, food and ride requests and their matching replies, so
-retries after reload can retain the same request ID. These records are not yet
-connected to LAN transport or the Walk interactions.
+retries after reload retain the same request ID. LAN protocol 42 can retransmit
+pending requests and recover previously saved successful receipts, saving
+before replying or acknowledging. New remote actions are still refused: LAN
+transport does not establish physical access, ride exclusivity or railway
+safety. Walk interactions are not connected. A request ID cannot be reused
+for a different kind of fair action.
 GameCore has internal, saved group-arrival and souvenir-purchase settlement:
 it checks actual presence, child escorts, household food reserves and fair
 wallet overflow, and records the applicable mood and next-day bonus eligibility.
