@@ -122,7 +122,6 @@ final class EngineController: ObservableObject {
     private var knownEventIDs: Set<ID> = []
     private var queuedNotifications: [GameEventView] = []
     private var engine: GameEngine?
-    var fairResidentSoloAvailable: () -> Bool = { false }
     var fairResidentRidesAvailable: () -> Bool = { false }
     private let clockNow: () -> UInt64
     private struct GatheringClock {
@@ -371,11 +370,11 @@ final class EngineController: ObservableObject {
     /// the visitor. A failed transaction never mutates the live admission state.
     func admitLocalFairVisitor(site: FairSiteView, day: Int, expectedGeneration: Int) -> FairAdmissionOutcome {
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
-              multiplayerClockSettings == nil, saveRoot != nil, activeGameID != nil,
+              saveRoot != nil, activeGameID != nil,
               store != nil, snapshot.visitorAction == nil else { return .unavailable }
         tick()
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
-              multiplayerClockSettings == nil, let engine, let store,
+              let engine, let store,
               snapshot.visitorAction == nil, snapshot.day == day,
               snapshot.fair?.siteAvailability?.status == .reserved,
               snapshot.fair?.siteAvailability?.site == site else { return .unavailable }
@@ -465,11 +464,11 @@ final class EngineController: ObservableObject {
         isClosed: (Failure) -> Bool, action: (GameEngine) -> Result<Void, Failure>
     ) -> FairCommitOutcome {
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
-              multiplayerClockSettings == nil, saveRoot != nil, activeGameID != nil,
+              saveRoot != nil, activeGameID != nil,
               store != nil, snapshot.visitorAction == nil, !snapshot.isPaused else { return .unavailable }
         tick()
         guard expectedGeneration == gameGeneration, canEditGame, !clockSuspended,
-              multiplayerClockSettings == nil, let engine, let store,
+              let engine, let store,
               snapshot.visitorAction == nil, !snapshot.isPaused, snapshot.day == day,
               snapshot.fair?.siteAvailability?.status == .reserved,
               snapshot.fair?.siteAvailability?.site == site else { return .unavailable }
@@ -1834,6 +1833,28 @@ final class EngineController: ObservableObject {
         }
     }
 
+    func queueRemoteFairAction(
+        destinationID: String, action: RemoteFairAction, expectedGeneration: Int,
+        contextIsValid: () -> Bool
+    ) -> Result<RemoteFairActionRequest, RemoteFairActionFailure> {
+        guard expectedGeneration == gameGeneration, contextIsValid(),
+              let sourceID = activeGameID else { return .failure(.contextChanged) }
+        guard visitorCommerceAvailable, let engine else { return .failure(.unavailable) }
+        tick()
+        guard expectedGeneration == gameGeneration, contextIsValid(), visitorCommerceAvailable else {
+            return .failure(.contextChanged)
+        }
+        let request = RemoteFairActionRequest(
+            requestID: UUID(), sourceID: sourceID, destinationID: destinationID,
+            day: snapshot.day, action: action
+        )
+        switch engine.queueRemoteFairAction(request) {
+        case .failure(let error): return .failure(.engine(error))
+        case .success:
+            return saveGame() ? .success(request) : .failure(.saveFailed)
+        }
+    }
+
     func pendingRemoteFairActions() -> [RemoteFairActionRequest]? {
         guard let engine, persistenceIssue == nil else { return nil }
         return engine.pendingRemoteFairActions
@@ -2496,18 +2517,9 @@ final class EngineController: ObservableObject {
         publishState()
     }
 
-    func prepareFairSafeNetworkSession() -> Bool {
-        tick()
-        guard let engine else { return false }
-        return engine.setFairResidentSoloEnabled(false)
-    }
-
     private func advanceSimulation(minutes: Int) -> Int {
         guard let engine else { return minutes }
-        guard engine.setFairResidentSoloEnabled(fairResidentSoloAvailable()) else {
-            failure = "Cannot enable a network session while fair residents are travelling."
-            return minutes
-        }
+        engine.setFairResidentSoloEnabled(true)
         engine.setFairResidentRidesEnabled(fairResidentRidesAvailable())
         var remaining = minutes
         while remaining > 0 {

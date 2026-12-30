@@ -273,23 +273,9 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
 
     private func configure() {
         multiplayer.updateLocalParticipantID(controller.activeGameID, generation: controller.gameGeneration)
-        let trainTravelBinding = $trainTravel
-        let visitedVillageBinding = $visitedVillageID
-        controller.fairResidentSoloAvailable = { [weak multiplayer] in
-            guard let multiplayer else { return false }
-            return multiplayer.permitsSoloFairWithoutRailway &&
-                trainTravelBinding.wrappedValue == nil && visitedVillageBinding.wrappedValue == nil
-        }
         controller.fairResidentRidesAvailable = { [weak walk] in
             guard let walk else { return false }
             return !walk.hasActiveFairRide
-        }
-        multiplayer.onPrepareFairSafeSession = {
-            controller.prepareFairSafeNetworkSession()
-        }
-        multiplayer.hasFairWalkAdmission = { [weak walk] in
-            guard let walk else { return true }
-            return walk.isActive && walk.hasFairAdmission
         }
         multiplayer.onHostClockReading = { [weak multiplayer] in
             guard let multiplayer, multiplayer.hasPlayablePeers,
@@ -1168,9 +1154,8 @@ struct ContentView: View {
         guard let visitedVillageID else { return connection }
         return LANRailConnection(localParticipantID: visitedVillageID, villages: connection.villages)
     }
-    private var fairSoloAllowed: Bool {
-        activeVillageContext.isLocal && multiplayer.permitsSoloFairWithoutRailway &&
-            !multiplayer.isBrowsing && trainTravel == nil && displayRailConnection == nil
+    private var fairLocalAllowed: Bool {
+        activeVillageContext.isLocal && trainTravel == nil
     }
     private var displayRemoteSnapshots: [String: WorldSnapshot] {
         var snapshots = multiplayer.participantSnapshots
@@ -1740,16 +1725,16 @@ struct ContentView: View {
                              trainBoardOriginID = villageID ?? visitedVillageID
                              showTrainBoard = true
                          },
-                         fairSoloAllowed: fairSoloAllowed,
+                         fairLocalAllowed: fairLocalAllowed,
                          onFairAdmission: { site, day in
-                             guard fairSoloAllowed, mapGeneration == controller.gameGeneration,
+                             guard fairLocalAllowed, mapGeneration == controller.gameGeneration,
                                    sceneRevision == mapSceneRevision, walk.isActive,
                                    trainTravel == nil, !hasPopup else { return .unavailable }
                              return controller.admitLocalFairVisitor(site: site, day: day,
                                                                      expectedGeneration: mapGeneration)
                          },
                          confirmFairAdmission: { attempt in
-                             guard fairSoloAllowed, walk.isActive, !hasPopup,
+                             guard fairLocalAllowed, walk.isActive, !hasPopup,
                                    let price = controller.fairAdmissionPrice else {
                                  walk.showNotice(preferences.text("fair.entry.unavailable"))
                                  return
@@ -1782,7 +1767,7 @@ struct ContentView: View {
                              }
                          },
                          onFairRideStart: { attraction, site, day in
-                             guard fairSoloAllowed, mapGeneration == controller.gameGeneration,
+                             guard fairLocalAllowed, mapGeneration == controller.gameGeneration,
                                    sceneRevision == mapSceneRevision, walk.isActive,
                                    trainTravel == nil, !hasPopup, !walkInteractionActive,
                                    !walkSchoolBellActive, walkGathering.id == nil,
@@ -1801,7 +1786,7 @@ struct ContentView: View {
                              walk.showNotice(preferences.text(key))
                          },
                          onFairFood: { side, site, day in
-                             guard fairSoloAllowed, mapGeneration == controller.gameGeneration,
+                             guard fairLocalAllowed, mapGeneration == controller.gameGeneration,
                                    sceneRevision == mapSceneRevision, walk.isActive,
                                    trainTravel == nil, !hasPopup, !walkInteractionActive,
                                    !walkSchoolBellActive, walkGathering.id == nil,

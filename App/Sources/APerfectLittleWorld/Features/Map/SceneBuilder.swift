@@ -1065,6 +1065,12 @@ struct SceneBuilder {
             if let worker {
                 let scale = WorkerFigureAppearance.childScale(for: worker)
                 passenger.scale = SCNVector3(scale, scale, scale)
+                if let souvenir = worker.fairSouvenir {
+                    let holder = SCNNode()
+                    holder.scale = SCNVector3(0.18, 0.18, 0.18)
+                    FairSouvenirScenery.add(to: holder, kind: souvenir, partyHatCenterY: 0.93)
+                    passenger.addChildNode(holder)
+                }
             }
         }
     }
@@ -3865,7 +3871,7 @@ struct SceneBuilder {
 }
 
 enum FairSouvenirScenery {
-    static func add(to group: SCNNode, kind: FairSouvenirKind?) {
+    static func add(to group: SCNNode, kind: FairSouvenirKind?, partyHatCenterY: CGFloat = 1.08) {
         switch kind {
         case .balloon:
             let string = SCNNode(geometry: SCNCylinder(radius: 0.008, height: 0.68))
@@ -3901,7 +3907,7 @@ enum FairSouvenirScenery {
             let hat = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.16, height: 0.3))
             hat.name = "fairSouvenirHat"
             hat.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e9ad45")
-            hat.position = SCNVector3(0, 1.08, 0)
+            hat.position = SCNVector3(0, partyHatCenterY, 0)
             group.addChildNode(hat)
         case nil:
             break
