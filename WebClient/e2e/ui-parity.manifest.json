@@ -1350,6 +1350,16 @@
     "notes": ""
   },
   {
+    "id": "walk.bus.passenger.souvenir",
+    "type": "state",
+    "label": "carried fair souvenir",
+    "source": "`WalkBusRideScene.swift`",
+    "action": "Show a passenger's current souvenir",
+    "status": "missing",
+    "test_id": "walk-bus-passenger-souvenir",
+    "notes": "Refresh when the snapshot changes; Mac presentation awaits interactive validation."
+  },
+  {
     "id": "walk.train.close",
     "type": "button",
     "label": "popup close",

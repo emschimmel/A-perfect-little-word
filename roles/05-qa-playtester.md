@@ -41,13 +41,19 @@
   Restaurant staff and stock commitments must prevent an individual from
   leaving as a visitor; check the household can choose when they are cleared.
   If a visiting group has no surviving members, its trip must be cleared without
-  stopping the simulation. A surviving child whose escort dies remains unresolved.
+  stopping the simulation. If the escort dies after the group starts home,
+  surviving children continue their existing journey alone, including after
+  save/reload; an escort dying before departure remains unresolved.
   A gatherer who completed the day's collection can visit without the work
   return handler interrupting the visit or ride.
   Ordinary newly planned walks go around the fair fence and its corners;
   existing occupants can leave, and fair groups still use the north gate.
   If a saved site's obstruction makes the fair unavailable, ordinary routes
   must not avoid an absent fence; restore the site and check that they avoid it.
+- Before enabling multiplayer fair food, verify that an admitted remote visitor
+  can receive a portion only at an authenticated, accessible counter. Retry a
+  request after saving and reconnecting: it must not repeat the sale or wage;
+  changed request details and requests without admission must be rejected.
   Try starting or joining LAN while a group is away, then
   again after it returns; no train connection may start while the group is away.
   With an already-listening host and no pending, connected or reserved peers,
@@ -81,9 +87,10 @@
   gathering, farming, construction and crafting. Continue a divine order over
   midnight and save/reload mid-order; verify earlier work is not recredited,
   interruption keeps earned output, and extra wooden products consume nails.
-- For D-888/D-916, inspect each souvenir
-  on its actual carrier, including a child receiving one from an escort. Check
-  village and fair views, the seven-day expiry boundary, multiple purchases,
+- For D-888/D-916, inspect each souvenir on its actual carrier, including a
+  child receiving one from an escort and a bus passenger whose souvenir changes
+  or expires while seated. Check village and fair views, the seven-day expiry
+  boundary, multiple purchases,
   weather changes and save/reload. Check purchases and expiry also refresh the
   village visible through building, bus, carriage and train windows.
 - For D-895/D-896, check that each actual free resident portion pays its
@@ -96,8 +103,10 @@
 - For D-876/D-879/D-896, check
   counts per attraction and stall for the current edition and all editions,
   including repeated rides and free portions. Save and reload, and check a new
-  edition starts separate counts while preserving the previous totals. Resident
-  rides remain unconnected.
+  edition starts separate counts while preserving the previous totals. For a
+  remote ride, repeat the same saved request after reload or closure and verify
+  the count remains unchanged; reject conflicting IDs and unadmitted riders.
+  Network delivery, physical access and exclusive ride occupancy remain open.
 - For D-899–D-904, check known biological siblings with a shared mother,
   shared father or recorded immigrant sibling link cannot start a pregnancy
   together; another eligible man can still be selected. Check deterministic selection,

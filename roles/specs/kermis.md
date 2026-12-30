@@ -1,6 +1,6 @@
 # Kermis
 
-Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914–D-922). The spring calendar,
+Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914–D-924). The spring calendar,
 opening-state projection and persistent fair wallet are implemented. Calendar
 values load from `Shared/Sources/Shared/Resources/game-config.yml`;
 the currently bundled partial rule set applies only the fair values at startup.
@@ -21,7 +21,10 @@ return fits before closing. Two replacement attendants serve free
 portions at the stalls; each portion is counted and paid, with the queen covering
 any shortfall. A portion served by 18:00 satisfies that resident's dinner once.
 A trip with no surviving group members is cleared without stopping the simulation.
-Recovery of surviving children after their escort dies is not implemented.
+After the parents die, a child is out of luck if no adult wants to accompany
+them (D-923). If an escort dies during the return from the fair, surviving
+children continue home alone (D-924). An escort dying before the group starts
+home remains unresolved.
 Residents with a current restaurant staff assignment or stock commitment do
 not leave as fair visitors; a household that could not yet choose can do so
 once it becomes free. A completed gatherer's home-return handler does not
@@ -33,7 +36,14 @@ returned. A host without connected, pending or reserved peers may still use the
 solo fair; an incoming connection is refused while visitors or resident groups
 are away. Visits remain disabled while peers or train recovery are active.
 Remote admission receipts exist in GameCore, but multiplayer access remains closed
-until the railway and recovery protocol are safe.
+until the railway and recovery protocol are safe. GameCore can also record a
+remote food portion or ride start against a previously admitted player and save
+its request receipt; replay does not repeat the sale, wage or ride count. This
+is settlement groundwork, not a network endpoint, evidence of physical access,
+exclusive ride access or permission to cross. The visiting world can also save
+outgoing admission, food and ride requests and their matching replies, so
+retries after reload can retain the same request ID. These records are not yet
+connected to LAN transport or the Walk interactions.
 GameCore has internal, saved group-arrival and souvenir-purchase settlement:
 it checks actual presence, child escorts, household food reserves and fair
 wallet overflow, and records the applicable mood and next-day bonus eligibility.
@@ -105,7 +115,7 @@ separate general calendar rule.
 | Food | Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable and receive the same payment (D-892/D-896). Food actually eaten at the fair before or at the 18:00 dinner can satisfy that dinner once; attendance alone does not (D-867/D-895). | Required; solo service and restaurant-experienced resident staffing connected; multiplayer remains open |
 | Wallet | The first fair starts with zero coins (D-874); the queen covers any shortfall paying employees (D-869). Money remaining after a fair stays in the wallet for the next fair (D-875). | Required |
 | Bonuses | A child who attends gets 25% extra learning efficiency the following day; an adult who accompanies at least one child gets 10% extra work efficiency the following day. Repeated visits or accompanying multiple children do not stack the same bonus; both are additional to mood, skill and other bonuses (D-865/D-894). | Required; solo attendance records eligibility, and school learning, ordinary productive work and divine gathering, farming, construction and crafting use the bonus. Other applicable work remains open |
-| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882); the buyer's household pays under its own risk rules (D-897). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). | Required; solo resident purchases connected, multiplayer remains open |
+| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882); the buyer's household pays under its own risk rules (D-897). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). | Required; solo resident purchases connected, including bus-passenger visuals awaiting interactive validation; multiplayer remains open |
 | Mood | Fair attendance gives a positive mood until 22:00 on the next day; if the resident bought a souvenir, it lasts until 22:00 on the second day after the visit (D-915). | Required; connected to solo resident arrivals and purchases |
 | Newspaper | The weekly newspaper carries an advertisement during fair week (D-866). It is informational and adds no separate attendance modifier (D-898). | Required |
 | Statistics | A separate fair tab shows visits per attraction, food stalls with individual sales counts, and the fair wallet balance (D-868). Visit and sales counts are available per edition and as totals across all editions (D-876). The tab is available year-round (D-877). Each person starting a ride counts once, including repeat rides and rides not completed (D-879). Each food portion served counts as one sale, including free portions (D-896). | Required |
@@ -120,11 +130,12 @@ The shared festival mood rules remain a separate unresolved dependency.
 
 - Establish exact safe site dimensions and access clear of tracks, plus the
   coaster's Walk-mode ride interaction and pause/exit behavior.
-- Extend the initial after-dinner solo visits to the other required visit
-  windows and multiplayer without bypassing escort or affordability rules.
-- Integrate fair meal settlement with the existing meal flow without counting
-  an obligation twice.
-- Detail staffing and souvenir selection, and any fair events.
+- Extend resident visits, meal service and souvenir purchases to multiplayer
+  without bypassing escort, affordability or railway-safety rules. Food
+  requests still need authenticated transport, physical counter validation
+  and durable saving before the caller acknowledges the result.
+- Verify the connected solo meal, staffing and souvenir flows interactively;
+  any additional fair events remain to be detailed.
 - Connect visitor admission to validated entrance and durable LAN request
   handling. GameCore retains successful request receipts and rejects stale
   unprocessed requests; the LAN integration must persist those receipts before

@@ -5,6 +5,11 @@ public enum FairFoodServiceError: Error, Equatable, Sendable {
     case invalidState, overflow
 }
 
+public enum FairRemoteFoodServiceError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, fairClosed, admissionRequired, siteUnavailable
+    case invalidVisitor, staleRequest, requestConflict, invalidState, overflow
+}
+
 extension GameEngine {
     /// Commits portions and replacement-attendant wages together. A served
     /// after-dinner portion is a snack, not another household dinner.
@@ -51,6 +56,39 @@ extension GameEngine {
         }
         guard case .reserved = fairSiteAvailability() else { return .failure(.siteUnavailable) }
         return settleFairFoodPortions(count: 1, side: side)
+    }
+
+    /// The caller must authenticate the player, validate counter access and
+    /// persist the resulting world before acknowledging the request. This
+    /// operation does not authorize railway crossing or fair entry.
+    public func recordRemoteFairFoodPortion(playerID: String, requestID: UUID, day: Int,
+                                            side: FairFoodStallSide) -> Result<Void, FairRemoteFoodServiceError> {
+        let current = world.fairState ?? FairState()
+        if let replay = current.replayedFoodPortion(playerID: playerID, requestID: requestID,
+                                                   day: day, side: side) { return replay }
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard day == world.day else { return .failure(.staleRequest) }
+        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute) else { return .failure(.fairClosed) }
+        guard current.hasRemoteAdmission(playerID: playerID, day: day) else { return .failure(.admissionRequired) }
+        guard case .reserved = fairSiteAvailability() else { return .failure(.siteUnavailable) }
+
+        let staged = GameEngine(projecting: world)
+        switch staged.settleFairFoodPortions(count: 1, side: side) {
+        case .success: break
+        case .failure(.gameOver): return .failure(.gameOver)
+        case .failure(.simulationFailed): return .failure(.simulationFailed)
+        case .failure(.fairClosed): return .failure(.fairClosed)
+        case .failure(.admissionRequired): return .failure(.admissionRequired)
+        case .failure(.siteUnavailable): return .failure(.siteUnavailable)
+        case .failure(.invalidState): return .failure(.invalidState)
+        case .failure(.overflow): return .failure(.overflow)
+        }
+        guard var fair = staged.world.fairState else { return .failure(.invalidState) }
+        fair.recordFoodReceipt(playerID: playerID, requestID: requestID, day: day, side: side)
+        staged.world.fairState = fair
+        world = staged.world
+        return .success(())
     }
 
     private func settleFairFoodPortions(count: Int, side: FairFoodStallSide)

@@ -64,8 +64,6 @@ Server-side scripts:
   frontend commits, checks that `App/` is untouched, then auto-commits only the
   resulting `WebClient/`/`WebServer/` changes (no push). It also instructs the
   run to use/update `roles/shared/ui-parity-manifest.md`.
-- `scripts/server-sync-web-frontend-repeat.sh` — repeats the sync for large
-  catch-ups until no web changes are produced.
 - `scripts/server-sync-web-frontend-daily.sh` — cron-friendly wrapper with log
   + lock.
 

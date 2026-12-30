@@ -40,6 +40,8 @@ Options:
   --auto-commit        Commit web-frontend changes after a successful sync (default)
   --no-auto-commit     Do not commit automatically
   --commit-message <m> Commit message to use with --auto-commit
+  --repeat             Repeat sync passes until no web changes are committed (or max runs)
+  --max-runs <n>       Max repeat runs (default: ${APLW_WEB_SYNC_MAX_RUNS:-20})
   -h, --help           Show this help
 
 Environment:
@@ -75,6 +77,8 @@ CURRENT_MODE=0
 ALLOW_DIRTY=0
 AUTO_COMMIT=1
 COMMIT_MESSAGE=""
+REPEAT=0
+MAX_RUNS="${APLW_WEB_SYNC_MAX_RUNS:-20}"
 EXTRA_OPENCODE_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -90,6 +94,8 @@ while [[ $# -gt 0 ]]; do
     --auto-commit) AUTO_COMMIT=1; shift ;;
     --no-auto-commit) AUTO_COMMIT=0; shift ;;
     --commit-message) COMMIT_MESSAGE="${2:-}"; shift 2 ;;
+    --repeat) REPEAT=1; shift ;;
+    --max-runs) MAX_RUNS="${2:-20}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --) shift; EXTRA_OPENCODE_ARGS+=("$@"); break ;;
     *) die "Unknown argument: $1 (use --help)" ;;
@@ -117,6 +123,49 @@ fi
 
 if [[ ! -d .git ]]; then
   die "not a git repository: $ROOT"
+fi
+
+if [[ "${REPEAT:-0}" -eq 1 ]]; then
+  run=1
+  child_args=()
+  skip_next=0
+  for arg in "$@"; do
+    if [[ "$skip_next" -eq 1 ]]; then skip_next=0; continue; fi
+    case "$arg" in
+      --repeat) ;;
+      --max-runs) skip_next=1 ;;
+      *) child_args+=("$arg") ;;
+    esac
+  done
+  # Repeat mode: first do one normal pass (may pull), then repeat current-state syncs.
+  first_args=("${child_args[@]}")
+  repeat_args=("${child_args[@]}" --no-pull --current --allow-dirty)
+  while [[ "$run" -le "$MAX_RUNS" ]]; do
+    echo "==> Repeat sync run $run/$MAX_RUNS" >&2
+    LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-sync-run.XXXXXX")"
+    set +e
+    if [[ "$run" -eq 1 ]]; then
+      APLW_FRONTEND_ROLE=server "$0" "${first_args[@]}" 2>&1 | tee "$LOG"
+    else
+      APLW_FRONTEND_ROLE=server "$0" "${repeat_args[@]}" 2>&1 | tee "$LOG"
+    fi
+    status=${PIPESTATUS[0]}
+    set -e
+    if grep -Eq "No web frontend changes to commit\.|No new commits|Web frontend sync prompt not needed\." "$LOG"; then
+      rm -f "$LOG"
+      echo "==> Sync is up to date (nothing left to do)." >&2
+      exit 0
+    fi
+    rm -f "$LOG"
+    if [[ "$status" -ne 0 ]]; then
+      echo "==> Sync run failed with status $status; stopping." >&2
+      exit "$status"
+    fi
+    run=$((run + 1))
+    sleep "${APLW_WEB_SYNC_SLEEP_SECONDS:-5}"
+  done
+  echo "==> Reached max runs ($MAX_RUNS) without clean state." >&2
+  exit 1
 fi
 
 if [[ "$ALLOW_DIRTY" -ne 1 ]]; then
@@ -332,23 +381,34 @@ fi
 info "App/ was not modified by this sync."
 
 # Regenerate manifest-driven web E2E fixture/tests after sync.
-if [[ -f "$ROOT/scripts/generate-web-ui-parity-fixture.py" ]]; then
-  info "Regenerating web UI parity test fixture"
-  python3 "$ROOT/scripts/generate-web-ui-parity-fixture.py" || echo "Warning: failed to regenerate web UI parity fixture" >&2
+if [[ -f "$ROOT/scripts/web-ui-parity.py" ]]; then
+  info "Regenerating web UI parity fixture/tests"
+  python3 "$ROOT/scripts/web-ui-parity.py" all || echo "Warning: failed to regenerate web UI parity artifacts" >&2
 fi
-if [[ -f "$ROOT/scripts/generate-web-ui-parity-tests.py" ]]; then
-  info "Regenerating web UI parity Playwright tests"
-  python3 "$ROOT/scripts/generate-web-ui-parity-tests.py" || echo "Warning: failed to regenerate web UI parity tests" >&2
-fi
-if [[ -f "$ROOT/scripts/check-web-ui-parity-testids.py" ]]; then
-  info "Checking manifest test-id coverage"
-  if ! python3 "$ROOT/scripts/check-web-ui-parity-testids.py"; then
-    if [[ "${APLW_REQUIRE_TESTIDS:-0}" == "1" ]]; then
-      echo "Error: manifest test-id coverage check failed." >&2
+if [[ -f "$ROOT/scripts/web-ui-parity.py" ]]; then
+  attempt=0
+  while true; do
+    info "Checking manifest test-id coverage"
+    TESTID_LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-testid.XXXXXX")"
+    if python3 "$ROOT/scripts/web-ui-parity.py" check >"$TESTID_LOG" 2>&1; then
+      rm -f "$TESTID_LOG"
+      break
+    fi
+    cat "$TESTID_LOG" >&2 || true
+    if [[ "${APLW_REQUIRE_TESTIDS:-1}" != "1" ]]; then
+      echo "Warning: manifest test-id coverage incomplete." >&2
+      rm -f "$TESTID_LOG"
+      break
+    fi
+    if [[ "$attempt" -ge "$MAX_FIX_PASSES" ]]; then
+      rm -f "$TESTID_LOG"
+      echo "Error: manifest test-id coverage check failed after $MAX_FIX_PASSES fix pass(es); not committing." >&2
       exit 4
     fi
-    echo "Warning: manifest test-id coverage incomplete." >&2
-  fi
+    attempt=$((attempt + 1))
+    run_opencode_fix "Manifest test-id coverage failed (attempt $attempt/$MAX_FIX_PASSES). Add real data-testid attributes to WebClient UI elements for missing manifest rows." "$TESTID_LOG"
+    rm -f "$TESTID_LOG"
+  done
 fi
 
 run_opencode_fix() {
@@ -397,9 +457,9 @@ PROMPT
 }
 
 # Verification gate before commit: only commit green code.
+MAX_FIX_PASSES="${APLW_WEB_FIX_PASSES:-2}"
 # WebClient build is the default gate when npm is available.
 RUN_WEB_BUILD="${APLW_RUN_WEB_BUILD:-1}"
-MAX_FIX_PASSES="${APLW_WEB_FIX_PASSES:-2}"
 if [[ "$RUN_WEB_BUILD" == "1" && -f "$ROOT/WebClient/package.json" ]]; then
   if command -v npm >/dev/null 2>&1; then
     attempt=0

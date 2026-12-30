@@ -32,7 +32,8 @@ run_sync() {
   # Automated guardrails: enforce repo hooks and non-interactive defaults.
   git config core.hooksPath scripts/git-hooks >/dev/null 2>&1 || true
   export OPENCODE_RUN_ARGS="${OPENCODE_RUN_ARGS:---auto}"
-  ./scripts/server-sync-web-frontend.sh >> "$LOG_FILE" 2>&1
+  git pull --ff-only >> "$LOG_FILE" 2>&1 || true
+  ./scripts/server-sync-web-frontend.sh --repeat --current --no-pull --allow-dirty --max-runs "${APLW_WEB_SYNC_MAX_RUNS:-20}" >> "$LOG_FILE" 2>&1
   echo "==== $(date -Iseconds) APLW web frontend sync done ====" >> "$LOG_FILE"
 }
 

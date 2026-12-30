@@ -15,16 +15,10 @@ if [[ "${APLW_FRONTEND_ROLE:-}" == "server" ]]; then
 fi
 
 # Guardrail: if web parity manifest/UI changed, keep manifest test IDs covered.
-if echo "$STAGED" | grep -qE '^(WebClient/|roles/shared/ui-parity-manifest.md|scripts/generate-web-ui-parity-|scripts/check-web-ui-parity-testids.py)'; then
-  if [[ -f scripts/check-web-ui-parity-testids.py ]]; then
-    python3 scripts/check-web-ui-parity-testids.py >/dev/null
+if echo "$STAGED" | grep -qE '^(WebClient/|roles/shared/ui-parity-manifest.md|scripts/web-ui-parity.py)'; then
+  if [[ -f scripts/web-ui-parity.py ]]; then
+    python3 scripts/web-ui-parity.py all >/dev/null
+    python3 scripts/web-ui-parity.py check >/dev/null
   fi
-  if [[ -f scripts/generate-web-ui-parity-fixture.py ]]; then
-    python3 scripts/generate-web-ui-parity-fixture.py >/dev/null
-  fi
-  if [[ -f scripts/generate-web-ui-parity-tests.py ]]; then
-    python3 scripts/generate-web-ui-parity-tests.py >/dev/null
-  fi
-  # ensure regenerated files are not forgotten
   git add -- WebClient/e2e/ui-parity.manifest.json WebClient/e2e/ui-parity.generated.spec.js 2>/dev/null || true
 fi
