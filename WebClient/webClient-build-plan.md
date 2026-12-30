@@ -51,9 +51,9 @@ Bronreferentie: `App/Sources/APerfectLittleWorld/Features/WalkAround/*` + `WebCl
 
 | ID | Status | Slice | App-referentie (indicatief) | Resultaat / check |
 |---|---|---|---|---|
-| W1 | ⬜ | Walk toggle/entry-exit | `WalkSessionTypes/State/Commands`, `main.js` | Walk mode aan/uit, UI-state duidelijk. |
-| W2 | ⬜ | Walk scene bootstrap | `WalkScene.swift`, `WalkMapScene.swift` | Aparte walk scene rendert zonder map-regressie. |
-| W3 | ⬜ | Input/movement loop | `WalkMapScene.swift` | Toetsen/pointer bewegen speler stabiel. |
+| W1 | 🔄 | Walk toggle/entry-exit | `WalkSessionTypes/State/Commands`, `main.js` | Build groen. Toggle enter/exit via kaartknop, exit via Terug-naar-kaart/Escape/tab-switch; walk-panel state zichtbaar. Visuele check user nog nodig voor ✅. |
+| W2 | 🔄 | Walk scene bootstrap | `WalkScene.swift`, `WalkMapScene.swift` | Build groen. Aparte `walkScene.js` top-down renderer (grond/wegen/gebouwen/huizen/kasteel/speler) op snapshot-posities; resize/enter/snapshot render. Visuele check user nodig. |
+| W3 | 🔄 | Input/movement loop | `WalkMapScene.swift` | Build groen. WASD/pijlen/QE bewegen + pointer-drag yaw; walk-loop met dt/bounds/reset bij enter. Visuele check user nodig. |
 | W4 | ⬜ | Speler-avatar/camera | `WalkFigureRig.swift` | Avatar zichtbaar; camera volgt. |
 | W5 | ⬜ | Terrain/bounds/collision basis | `WalkSurfaceMaterial.swift`, scene bounds | Speler blijft binnen wereld, geen val door grond. |
 | W6 | ⬜ | Snapshot positionering | `WalkSessionSnapshotBridge.swift` | Startpositie/spawns gebaseerd op snapshot. |
@@ -71,7 +71,7 @@ Bronreferentie: `App/Sources/APerfectLittleWorld/Features/WalkAround/*` + `WebCl
 ## Niet-kaart UI (4 slices, na kaart/walk waar logisch)
 | ID | Status | Slice | Resultaat / check |
 |---|---|---|---|
-| U1 | 🔄 | Tabellen read-only | Bezig: events/kolommen/testids uitlijnen op manifest; snapshot-tabellen zichtbaar en consistent. |
+| U1 | 🔄 | Tabellen read-only | Events af: dag/tijd/ernst/details, severity/type filters, load-more (cursor), go-to-building/missing fallback, manifest testids/keys. Overige snapshot-tabellen read-only aanwezig. Build+parity-id groen; visuele check gebruiker nodig voor ✅. |
 | U2 | ⬜ | Details + basisacties | Selectie/details en bestaande commands werken. |
 | U3 | ⬜ | Settings/sessiebeheer | Open/create/rename/delete/settings flow werkt. |
 | U4 | ⬜ | Status/meldingen/polish | Duidelijke states; geen kapotte knoppen. |

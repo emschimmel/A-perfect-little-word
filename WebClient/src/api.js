@@ -28,6 +28,13 @@ export const api = {
   heartbeat: (id, sessionID) => request(`/api/games/${id}/heartbeat`, { method: 'POST', body: JSON.stringify({ sessionID }) }),
   advance: (id, sessionID, minutes) => request(`/api/games/${id}/advance`, { method: 'POST', body: JSON.stringify({ sessionID, minutes }) }),
   settings: (id, sessionID, payload) => request(`/api/games/${id}/settings`, { method: 'POST', body: JSON.stringify({ sessionID, ...payload }) }),
+  events: (id, sessionID, params = {}) => {
+    const q = new URLSearchParams({ sessionID, limit: String(params.limit ?? 100) });
+    if (params.cursorDay != null) q.set('cursorDay', String(params.cursorDay));
+    if (params.cursorMinuteOfDay != null) q.set('cursorMinuteOfDay', String(params.cursorMinuteOfDay));
+    if (params.cursorID != null) q.set('cursorID', String(params.cursorID));
+    return request(`/api/games/${id}/events?${q.toString()}`);
+  },
   renameGame: (id, name) => request(`/api/games/${id}/rename`, { method: 'POST', body: JSON.stringify({ name }) }),
   deleteGame: (id) => request(`/api/games/${id}`, { method: 'DELETE' }),
   command: (id, sessionID, command) => request(`/api/games/${id}/command`, { method: 'POST', body: JSON.stringify({ sessionID, command }) })

@@ -28,6 +28,7 @@ export const state = {
   selection: null,
   workerFilter: { hideDead: false, sort: '' },
   events: [],
+  eventsCursor: null,
   eventPrefs: {
     disabled: new Set(loadJSON('aplw.eventDisabled', defaultEventDisabled)),
     severity: loadJSON('aplw.eventSeverity', defaultEventSeverity)

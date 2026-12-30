@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title data-i18n="web.title"></title>
+  <title data-i18n="app.title"></title>
 </head>
 <body>
   <div class="window" id="app" data-testid="app-main">
@@ -11,7 +11,7 @@
       <div class="toprow">
         <div>
           <p class="eyebrow" data-i18n="app.title"></p>
-          <h1><span id="snapshot-title" data-i18n="web.villageOverview"></span> — <span class="day" id="top-day">Dag 1</span></h1>
+          <h1><span id="snapshot-title" data-i18n="map.village"></span> — <span class="day" id="top-day">Dag 1</span></h1>
         </div>
         <div class="controls">
           <div class="village-clock" title="">
@@ -22,10 +22,11 @@
           </div>
           <button class="btn pause" id="toggle-pause" data-testid="btn-pause" disabled data-i18n="action.pause"></button>
           <button class="btn play" id="playBtn" style="display:none;" data-i18n="action.resume"></button>
-          <button class="btn speed" data-speed="0.5">0.5x</button>
-          <button class="btn speed active" data-speed="1" id="speed-btn-1">1x</button>
+          <button class="btn speed active" data-speed="1" id="speed-btn-1" data-testid="btn-speed-preset">1x</button>
           <button class="btn speed" data-speed="2">2x</button>
           <button class="btn speed" data-speed="5">5x</button>
+          <button class="btn speed" data-speed="20">20x</button>
+          <button class="btn speed" data-speed="60">60x</button>
           <button id="settings-open" class="btn" data-testid="btn-settings" data-i18n="settings.toolbar.label"></button>
         </div>
       </div>
@@ -33,7 +34,7 @@
         <div class="bar"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
         <div class="time-text" id="timeText"></div>
       </div>
-      <div class="subtle" id="active-game" data-testid="game-active-independent" data-i18n="status.noActiveGame"></div>
+      <div class="subtle" id="active-game" data-testid="game-active-independent" data-i18n="games.noneSelected"></div>
     </div>
 
     <div class="main-area">
@@ -54,16 +55,16 @@
       <div class="content panels">
         <div id="tab-map" class="tab-panel active">
           <h2 class="panel-title" data-i18n="nav.map"></h2>
-          <p class="panel-sub" id="lbl-touch-hint" data-i18n="label.touchHint"></p>
+          <p class="panel-sub" id="lbl-touch-hint" data-i18n="map.walkAround"></p>
           <div class="map-controls">
             <label class="subtle"><span id="lbl-map-zoom" data-i18n="map.zoom"></span> <input id="map-zoom" type="range" min="10" max="140" value="56" data-testid="map-zoom"></label>
             <button id="map-rotate-left" class="secondary btn" data-testid="map-rotate-left" data-i18n-aria-label="map.rotate.left">⟲</button>
             <button id="map-rotate-right" class="secondary btn" data-testid="map-rotate-right" data-i18n-aria-label="map.rotate.right">⟳</button>
-            <button id="map-reset" class="secondary btn" data-testid="map-reset" data-i18n="label.resetCamera"></button>
-            <button id="map-focus" class="secondary btn" data-testid="map-focus-entity" data-i18n="label.focusSelection"></button>
-            <button id="map-close" class="secondary btn" data-testid="map-close" data-i18n="map.close"></button>
-            <button id="toggle-walk" class="secondary btn" data-testid="map-walk-around" data-i18n="label.walkModeSoon"></button>
-            <label class="subtle" style="display:flex;gap:6px;align-items:center;"><input id="map-street-view" type="checkbox" data-testid="map-street-view"><span id="lbl-street-view" data-i18n="label.streetView"></span></label>
+            <button id="map-reset" class="secondary btn" data-testid="map-reset" data-i18n="map.reset"></button>
+            <button id="map-focus" class="secondary btn" data-testid="map-focus-entity" data-i18n="action.open"></button>
+            <button id="map-close" class="secondary btn" data-testid="map-close" data-i18n="action.close"></button>
+            <button id="toggle-walk" class="secondary btn" data-testid="map-walk-around" data-i18n="map.walkAround"></button>
+            <label class="subtle" style="display:flex;gap:6px;align-items:center;"><input id="map-street-view" type="checkbox" data-testid="map-street-view"><span id="lbl-street-view" data-i18n="map.walkAround"></span></label>
           </div>
           <div id="scene-wrap" data-testid="map-drag">
             <canvas id="scene" data-testid="map-canvas"></canvas>
@@ -78,12 +79,25 @@
             </div>
             <div id="map-selection-badge" class="map-selection-badge hidden" data-testid="map-selected-entity"></div>
           </div>
+
+          <div id="walk-panel" class="walk-panel hidden" data-testid="walk-enter" aria-hidden="true">
+            <div class="walk-panel-head">
+              <strong id="walk-title" data-i18n="map.walkAround"></strong>
+              <div class="row" style="margin:0;">
+                <button id="walk-back-to-map" class="secondary btn" data-testid="walk-back-to-map" data-i18n="walk.control.backToMap"></button>
+              </div>
+            </div>
+            <div id="walk-scene-wrap" class="walk-scene-wrap">
+              <canvas id="walk-scene" class="walk-scene" aria-label="Walk scene"></canvas>
+              <div id="walk-overlay" class="walk-overlay subtle" data-i18n="map.walkAround"></div>
+            </div>
+          </div>
           <div class="panel-block" style="margin-top:10px;">
             <div class="row" style="justify-content:space-between; align-items:center;">
-              <h2 id="hdr-details" data-i18n="label.detailsActions"></h2>
+              <h2 id="hdr-details" data-i18n="map.detail"></h2>
               <button id="detail-close" class="secondary small-btn" data-testid="detail-close" data-i18n="action.close"></button>
             </div>
-            <div id="details" class="subtle" data-testid="detail-entity" data-i18n="web.noDetails"></div>
+            <div id="details" class="subtle" data-testid="detail-entity" data-i18n="map.detail.empty"></div>
           </div>
         </div>
 
@@ -91,43 +105,43 @@
           <h2 class="panel-title" id="hdr-workers" data-i18n="nav.workers"></h2>
           <p class="panel-sub" data-i18n="workers.subtitle"></p>
           <div class="row wrap" style="margin-bottom:10px;">
-            <label class="subtle"><span data-i18n="web.generalRisk"></span>
+            <label class="subtle"><span data-i18n="settings.risk.general"></span>
               <select id="general-risk" data-testid="risk-general"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
             </label>
-            <button id="apply-general-risk" class="secondary btn" data-i18n="web.setRisk"></button>
-            <label class="subtle"><input type="checkbox" id="hide-dead-workers" data-testid="workers-hide-deceased"> <span id="lbl-hide-dead" data-i18n="web.hideDead"></span></label>
-            <label class="subtle"><span data-i18n="web.sort"></span>
-              <select id="worker-sort"><option value="" id="opt-sort-default" data-i18n="web.sort.default"></option><option value="workplace" id="opt-sort-workplace" data-testid="workers-sort-workplace" data-i18n="web.sort.workplace"></option><option value="home" id="opt-sort-home" data-testid="workers-sort-home" data-i18n="web.sort.home"></option><option value="name" id="opt-sort-name" data-i18n="web.sort.name"></option></select>
+            <button id="apply-general-risk" class="secondary btn" data-i18n="action.saveName"></button>
+            <label class="subtle"><input type="checkbox" id="hide-dead-workers" data-testid="workers-hide-deceased"> <span id="lbl-hide-dead" data-i18n="workers.hideDeceased"></span></label>
+            <label class="subtle"><span data-i18n="table.sort.workplace"></span>
+              <select id="worker-sort"><option value="" id="opt-sort-default" data-i18n="web.sort.default"></option><option value="workplace" id="opt-sort-workplace" data-testid="workers-sort-workplace" data-i18n="table.sort.workplace"></option><option value="home" id="opt-sort-home" data-testid="workers-sort-home" data-i18n="table.sort.house"></option><option value="name" id="opt-sort-name" data-i18n="action.rename"></option></select>
             </label>
           </div>
-          <div class="table-wrap"><table id="people-table" class="clickable" data-testid="workers-open-detail"><thead><tr><th id="th-w-name" data-i18n="web.name"></th><th id="th-w-sex" data-i18n="web.sex"></th><th id="th-w-age" data-i18n="web.age"></th><th id="th-w-activity" data-i18n="web.activity"></th><th id="th-w-home" data-i18n="web.home"></th><th id="th-w-workplace" data-i18n="web.workplace"></th><th id="th-w-skills" data-i18n="web.skills"></th></tr></thead><tbody></tbody></table></div>
+          <div class="table-wrap"><table id="people-table" class="clickable" data-testid="workers-open-detail"><thead><tr><th id="th-w-name" data-i18n="action.rename"></th><th id="th-w-sex" data-i18n="visitor.profile.sex"></th><th id="th-w-age" data-i18n="resident.card.age"></th><th id="th-w-activity" data-i18n="resident.card.activity"></th><th id="th-w-home" data-i18n="resident.detail.home"></th><th id="th-w-workplace" data-i18n="resident.detail.workplace"></th><th id="th-w-skills" data-i18n="resident.card.skills"></th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <div id="tab-houses" class="tab-panel hidden">
           <h2 class="panel-title" id="hdr-houses" data-i18n="nav.houses"></h2>
           <p class="panel-sub" data-i18n="houses.subtitle"></p>
-          <div class="table-wrap"><table id="houses-table" class="clickable" data-testid="house-rename"><thead><tr><th id="th-h-name" data-i18n="web.name"></th><th id="th-h-level" data-i18n="web.level"></th><th id="th-h-residents" data-i18n="web.residents"></th><th id="th-h-cats" data-i18n="web.cats"></th><th id="th-h-budget" data-i18n="web.budget"></th><th id="th-h-risk" data-i18n="web.risk"></th><th id="th-h-stock" data-i18n="web.stock"></th></tr></thead><tbody></tbody></table></div>
+          <div class="table-wrap"><table id="houses-table" class="clickable" data-testid="house-rename"><thead><tr><th id="th-h-name" data-i18n="action.rename"></th><th id="th-h-level" data-i18n="workplace.card.level"></th><th id="th-h-residents" data-i18n="house.card.residents"></th><th id="th-h-cats" data-i18n="house.card.cats"></th><th id="th-h-budget" data-i18n="house.card.budget"></th><th id="th-h-risk" data-i18n="house.card.riskSetting"></th><th id="th-h-stock" data-i18n="house.card.stock"></th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <div id="tab-buildings" class="tab-panel hidden">
           <h2 class="panel-title" id="hdr-buildings" data-i18n="nav.buildings"></h2>
           <p class="panel-sub" data-i18n="buildings.subtitle"></p>
-          <div class="table-wrap"><table id="buildings-table" class="clickable" data-testid="building-rename"><thead><tr><th id="th-b-name" data-i18n="web.name"></th><th id="th-b-type" data-i18n="web.type"></th><th id="th-b-level" data-i18n="web.level"></th><th id="th-b-workers" data-i18n="nav.workers"></th><th id="th-b-status" data-i18n="web.status"></th><th id="th-b-today" data-i18n="web.today"></th><th id="th-b-info" data-i18n="web.info"></th></tr></thead><tbody></tbody></table></div>
+          <div class="table-wrap"><table id="buildings-table" class="clickable" data-testid="building-rename"><thead><tr><th id="th-b-name" data-i18n="action.rename"></th><th id="th-b-type" data-i18n="label.difficulty"></th><th id="th-b-level" data-i18n="workplace.card.level"></th><th id="th-b-workers" data-i18n="nav.workers"></th><th id="th-b-status" data-i18n="house.card.status"></th><th id="th-b-today" data-i18n="building.detail.output"></th><th id="th-b-info" data-i18n="map.detail"></th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <div id="tab-farms" class="tab-panel hidden">
           <h2 class="panel-title" id="hdr-farms" data-i18n="nav.farms"></h2>
           <p class="panel-sub" data-i18n="farms.subtitle"></p>
-          <div class="table-wrap"><table id="farms-table" class="clickable" data-testid="farm-rename"><thead><tr><th id="th-f-name" data-i18n="web.name"></th><th id="th-f-type" data-i18n="web.type"></th><th id="th-f-level" data-i18n="web.level"></th><th id="th-f-status" data-i18n="web.status"></th><th id="th-f-today" data-i18n="web.today"></th><th id="th-f-stock" data-i18n="web.stock"></th></tr></thead><tbody></tbody></table></div>
-          <h3 style="margin-top:14px;" data-i18n="web.meadows"></h3>
-          <div class="table-wrap"><table id="meadows-table" class="clickable" data-testid="meadow-overview"><thead><tr><th id="th-m-name" data-i18n="web.name"></th><th id="th-m-horses" data-i18n="web.horses"></th><th id="th-m-names" data-i18n="web.name"></th><th id="th-m-position" data-i18n="web.position"></th></tr></thead><tbody></tbody></table></div>
+          <div class="table-wrap"><table id="farms-table" class="clickable" data-testid="farm-rename"><thead><tr><th id="th-f-name" data-i18n="action.rename"></th><th id="th-f-type" data-i18n="label.difficulty"></th><th id="th-f-level" data-i18n="workplace.card.level"></th><th id="th-f-status" data-i18n="house.card.status"></th><th id="th-f-today" data-i18n="building.detail.output"></th><th id="th-f-stock" data-i18n="house.card.stock"></th></tr></thead><tbody></tbody></table></div>
+          <h3 style="margin-top:14px;" data-i18n="map.animal.meadows"></h3>
+          <div class="table-wrap"><table id="meadows-table" class="clickable" data-testid="meadow-overview"><thead><tr><th id="th-m-name" data-i18n="action.rename"></th><th id="th-m-horses" data-i18n="animal.kind.horse"></th><th id="th-m-names" data-i18n="action.rename"></th><th id="th-m-position" data-i18n="map.detail"></th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <div id="tab-coops" class="tab-panel hidden">
           <h2 class="panel-title" id="hdr-coops" data-i18n="nav.coops"></h2>
           <p class="panel-sub" data-i18n="coops.subtitle"></p>
-          <div style="margin-bottom:12px;"><button id="add-coop" class="btn secondary" data-testid="coop-add" data-i18n="web.newCoop"></button></div>
-          <div class="table-wrap"><table id="coops-table" class="clickable" data-testid="coop-rename"><thead><tr><th id="th-c-name" data-i18n="web.name"></th><th id="th-c-animals" data-i18n="web.animals"></th><th id="th-c-eggs" data-i18n="web.eggs"></th><th id="th-c-food" data-i18n="web.food"></th><th id="th-c-actions" data-i18n="web.actions"></th></tr></thead><tbody></tbody></table></div>
+          <div style="margin-bottom:12px;"><button id="add-coop" class="btn secondary" data-testid="coop-add" data-i18n="coop.action.new"></button></div>
+          <div class="table-wrap"><table id="coops-table" class="clickable" data-testid="coop-rename"><thead><tr><th id="th-c-name" data-i18n="action.rename"></th><th id="th-c-animals" data-i18n="coop.animals.title"></th><th id="th-c-eggs" data-i18n="coop.eggs.title"></th><th id="th-c-food" data-i18n="coop.detail.food"></th><th id="th-c-actions" data-i18n="events.table.details"></th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <div id="tab-main" class="tab-panel hidden">
@@ -135,27 +149,28 @@
           <p class="panel-sub" data-i18n="castle.subtitle"></p>
           <div class="cards" id="castle-cards"></div>
           <div class="panel-block" style="margin-top:10px;">
-            <div class="row"><button id="open-bridge" class="btn secondary" data-testid="castle-open-bridge" data-i18n="web.openBridge"></button>
-            <button id="toggle-immigration" class="btn secondary" data-testid="castle-immigration-toggle" data-i18n="web.immigrationToggle"></button>
-            <button id="toggle-scavenger" class="btn secondary" data-testid="castle-scavenger-toggle" data-i18n="web.scavengerToggle"></button></div>
-            <div class="row" style="margin-top:10px;"><label class="subtle"><span data-i18n="web.villageName"></span> <input id="rename-village" type="text" maxlength="40"></label><button id="rename-village-btn" class="secondary btn" data-testid="castle-rename-village" data-i18n="web.renameVillage"></button></div>
-            <div class="row" style="margin-top:10px;"><label class="subtle"><span data-i18n="web.queenName"></span> <input id="rename-queen" type="text" maxlength="40"></label><button id="rename-queen-btn" class="secondary btn" data-testid="castle-rename-queen" data-i18n="web.renameQueen"></button></div>
+            <div class="row"><button id="open-bridge" class="btn secondary" data-testid="castle-open-bridge" data-i18n="action.openBridge"></button>
+            <button id="toggle-immigration" class="btn secondary" data-testid="castle-immigration-toggle" data-i18n="settings.immigration"></button>
+            <button id="toggle-scavenger" class="btn secondary" data-testid="castle-scavenger-toggle" data-i18n="settings.scavengerHunt"></button></div>
+            <div class="row" style="margin-top:10px;"><label class="subtle"><span data-i18n="action.renameVillage"></span> <input id="rename-village" type="text" maxlength="40"></label><button id="rename-village-btn" class="secondary btn" data-testid="castle-rename-village" data-i18n="action.renameVillage"></button></div>
+            <div class="row" style="margin-top:10px;"><label class="subtle"><span data-i18n="castle.queen.label"></span> <input id="rename-queen" type="text" maxlength="40"></label><button id="rename-queen-btn" class="secondary btn" data-testid="castle-rename-queen" data-i18n="action.rename"></button></div>
           </div>
           <div id="castle-panel" class="subtle"></div>
-          <h3 id="hdr-markets" style="margin-top:12px;" data-i18n="web.markets"></h3>
-          <div class="table-wrap"><table id="markets-table" class="clickable"><thead><tr><th id="th-mk-name" data-i18n="web.name"></th><th id="th-mk-level" data-i18n="web.level"></th><th id="th-mk-status" data-i18n="web.status"></th><th id="th-mk-info" data-i18n="web.info"></th></tr></thead><tbody></tbody></table></div>
+          <h3 id="hdr-markets" style="margin-top:12px;" data-i18n="building.type.market"></h3>
+          <div class="table-wrap"><table id="markets-table" class="clickable"><thead><tr><th id="th-mk-name" data-i18n="action.rename"></th><th id="th-mk-level" data-i18n="workplace.card.level"></th><th id="th-mk-status" data-i18n="house.card.status"></th><th id="th-mk-info" data-i18n="map.detail"></th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <div id="tab-events" class="tab-panel hidden">
           <h2 class="panel-title" id="hdr-events-main" data-i18n="nav.events"></h2>
           <p class="panel-sub" data-i18n="events.subtitle"></p>
           <div class="row" style="margin-bottom:10px;">
-            <button id="refresh-events" class="secondary btn" data-i18n="web.refreshEvents"></button>
+            <button id="refresh-events" class="secondary btn" data-i18n="action.refresh"></button>
             <button id="refresh-events-main" class="secondary btn" data-i18n="action.refresh"></button>
-            <select id="event-severity" data-testid="events-filter-severity"><option value="" id="opt-events-all-sev" data-i18n="web.all"></option><option value="error" id="opt-events-error" data-i18n="error"></option><option value="normal" id="opt-events-normal" data-i18n="web.type"></option></select>
-            <select id="event-type" data-testid="events-filter-type"><option value="" id="opt-events-all-types" data-i18n="web.all"></option></select>
+            <select id="event-severity" data-testid="events-filter-severity"><option value="" id="opt-events-all-sev" data-i18n="events.filter.allSeverity"></option><option value="low" data-i18n="event.severity.low">low</option><option value="normal" data-i18n="event.severity.normal">normal</option><option value="high" data-i18n="event.severity.high">high</option><option value="critical" data-i18n="event.severity.critical">critical</option></select>
+            <select id="event-type" data-testid="events-filter-type"><option value="" id="opt-events-all-types" data-i18n="events.filter.allSeverity"></option></select>
           </div>
-          <div class="table-wrap"><table id="events-main" class="clickable" data-testid="events-row"><thead><tr><th id="th-e-day" data-testid="events-col-day" data-i18n="web.day"></th><th id="th-e-time" data-testid="events-col-time" data-i18n="web.time"></th><th id="th-e-severity" data-testid="events-col-severity" data-i18n="web.severity"></th><th id="th-e-type" data-i18n="web.type"></th><th id="th-e-details" data-testid="events-col-details" data-i18n="web.details"></th></tr></thead><tbody></tbody></table></div>
+          <div class="table-wrap"><table id="events-main" class="clickable" data-testid="events-row"><thead><tr><th id="th-e-day" data-testid="events-col-day" data-i18n="events.table.day"></th><th id="th-e-time" data-testid="events-col-time" data-i18n="events.table.time"></th><th id="th-e-severity" data-testid="events-col-severity" data-i18n="events.table.severity"></th><th id="th-e-details" data-testid="events-col-details" data-i18n="events.table.details"></th></tr></thead><tbody></tbody></table></div>
+          <div class="row" style="margin-top:10px;"><button id="events-load-more" class="secondary btn hidden" data-testid="events-load-more" data-i18n="action.loadMore"></button></div>
           <div id="events" class="hidden"></div>
         </div>
 
@@ -179,7 +194,7 @@
   <div id="settings-modal" class="house-modal" style="display:none;" role="dialog" aria-modal="true">
     <div class="house-modal-card" style="max-width:760px;">
       <div class="house-modal-head">
-        <div><h3 class="house-modal-title" id="hdr-settings" data-i18n="label.settingsBrowser"></h3></div>
+        <div><h3 class="house-modal-title" id="hdr-settings" data-i18n="settings.sheet.title"></h3></div>
         <button id="settings-close" class="house-modal-close" data-testid="settings-close" aria-label="Close">✕</button>
       </div>
       <div class="content" style="padding:14px 0;">
@@ -189,11 +204,11 @@
             <select id="language-select" data-testid="settings-language"></select>
           </div>
           <div>
-            <label class="subtle" for="sound-select" id="lbl-sound" data-i18n="label.sound"></label>
-            <select id="sound-select" data-testid="settings-sound"><option value="on" data-i18n="label.on"></option><option value="off" data-i18n="label.off"></option></select>
+            <label class="subtle" for="sound-select" id="lbl-sound" data-i18n="settings.sound"></label>
+            <select id="sound-select" data-testid="settings-sound"><option value="on" data-i18n="action.resume"></option><option value="off" data-i18n="action.pause"></option></select>
           </div>
           <div>
-            <label class="subtle" for="strictness-select" id="lbl-strictness" data-i18n="label.strictness"></label>
+            <label class="subtle" for="strictness-select" id="lbl-strictness" data-i18n="settings.strictness.label"></label>
             <select id="strictness-select" data-testid="settings-strictness">
               <option value="friendly" data-i18n="strictness.friendly"></option>
               <option value="lessEasy" data-i18n="strictness.lessEasy"></option>
@@ -205,11 +220,11 @@
             </select>
           </div>
         </div>
-        <div class="subtle" id="lbl-settings-hint" style="margin-top:8px;" data-i18n="label.settingsHint"></div>
-        <label class="subtle" for="settings-general-risk" id="lbl-settings-general-risk" style="display:block;margin-top:10px;" data-i18n="web.generalRisk"></label>
+        <div class="subtle" id="lbl-settings-hint" style="margin-top:8px;" data-i18n="settings.sheet.title"></div>
+        <label class="subtle" for="settings-general-risk" id="lbl-settings-general-risk" style="display:block;margin-top:10px;" data-i18n="settings.risk.general"></label>
         <select id="settings-general-risk" data-testid="settings-risk-general"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
         <label class="subtle" style="display:block;margin-top:10px;"><input id="settings-hunt-animals" type="checkbox" data-testid="settings-hunt-animals"> <span id="lbl-settings-hunt" data-i18n="hunt.setting.title"></span></label>
-        <div class="subtle" id="lbl-settings-multiplayer" style="margin-top:10px;" data-testid="settings-multiplayer-status" data-i18n="web.multiplayerUnavailable"></div>
+        <div class="subtle" id="lbl-settings-multiplayer" style="margin-top:10px;" data-testid="settings-multiplayer-status" data-i18n="settings.multi.open"></div>
         <div class="row" style="margin-top:8px;">
           <button id="settings-multiplayer-open" class="secondary small-btn" data-testid="settings-multiplayer-open" disabled data-i18n="settings.multi.open"></button>
           <button id="settings-multiplayer-disconnect" class="secondary small-btn" data-testid="settings-multiplayer-disconnect" disabled data-i18n="settings.multi.disconnect"></button>
@@ -217,18 +232,18 @@
           <button id="settings-multiplayer-close" class="secondary small-btn" data-testid="settings-multiplayer-close" disabled data-i18n="action.close"></button>
           <button id="settings-multiplayer-cancel" class="secondary small-btn" data-testid="settings-multiplayer-cancel" disabled data-i18n="action.cancel"></button>
         </div>
-        <details style="margin-top:10px;"><summary class="subtle" data-i18n="web.localDialogueMacOnly"></summary>
-          <div class="row"><button id="settings-local-dialogue-enabled" class="secondary small-btn" data-testid="settings-local-dialogue-enabled" disabled data-i18n="label.on"></button>
+        <details style="margin-top:10px;"><summary class="subtle" data-i18n="chat.settings.title"></summary>
+          <div class="row"><button id="settings-local-dialogue-enabled" class="secondary small-btn" data-testid="settings-local-dialogue-enabled" disabled data-i18n="action.resume"></button>
           <button id="settings-local-dialogue-model" class="secondary small-btn" data-testid="settings-local-dialogue-model" disabled data-i18n="chat.settings.model"></button>
           <button id="settings-local-dialogue-program" class="secondary small-btn" data-testid="settings-local-dialogue-program" disabled data-i18n="chat.settings.model"></button>
-          <button id="settings-local-dialogue-disable" class="secondary small-btn" data-testid="settings-local-dialogue-disable" disabled data-i18n="label.off"></button></div>
+          <button id="settings-local-dialogue-disable" class="secondary small-btn" data-testid="settings-local-dialogue-disable" disabled data-i18n="action.pause"></button></div>
         </details>
         <details style="margin-top:10px;">
-          <summary id="hdr-event-settings" class="subtle" style="cursor:pointer;" data-i18n="web.eventNotifications"></summary>
+          <summary id="hdr-event-settings" class="subtle" style="cursor:pointer;" data-i18n="settings.notifications"></summary>
           <div id="event-prefs" class="event-prefs" data-testid="settings-event-subscription"></div>
         </details>
         <hr style="margin:14px 0;border:none;border-top:1px solid #e6ebf6;">
-        <h4 data-i18n="label.newGame"></h4>
+        <h4 data-i18n="action.createGame"></h4>
         <div class="row wrap">
           <input id="new-game-name" type="text" data-i18n-placeholder="label.name" placeholder="" maxlength="40" />
           <select id="new-game-difficulty" data-testid="game-new-difficulty"></select>
@@ -237,21 +252,22 @@
         </div>
         <div id="games" class="games" style="margin-top:10px;"></div>
         <div class="row" style="margin-top:10px;">
-          <button id="close-game" class="secondary" data-testid="game-select" disabled data-i18n="label.saveAndClose"></button>
-          <button id="refresh-snapshot" class="secondary" data-testid="btn-save-retry" disabled data-i18n="label.refreshSnapshot"></button>
+          <button id="close-game" class="secondary" data-testid="game-select" disabled data-i18n="action.close"></button>
+          <button id="refresh-snapshot" class="secondary" data-testid="btn-save-retry" disabled data-i18n="action.refresh"></button>
         </div>
         <div class="row" style="margin-top:10px;">
-          <button id="advance-1" class="secondary" disabled data-i18n="web.plus1Min"></button>
-          <button id="advance-60" class="secondary" disabled data-i18n="web.plus1Hour"></button>
-          <button id="advance-day" class="secondary" disabled data-i18n="web.plus1Day"></button>
+          <button id="advance-1" class="secondary" disabled data-i18n="time.minute.abbrev"></button>
+          <button id="advance-60" class="secondary" disabled data-i18n="time.hour.abbrev"></button>
+          <button id="advance-day" class="secondary" disabled data-i18n="clock.day.label"></button>
         </div>
         <div class="row" style="margin-top:10px;">
-          <label class="subtle" for="speed" id="lbl-speed" data-i18n="label.speed"></label>
+          <label class="subtle" for="speed" id="lbl-speed" data-i18n="controls.speed.label"></label>
           <select id="speed" data-testid="slider-speed" disabled>
-            <option value="0.5">0.5x</option>
-            <option value="1" selected data-testid="btn-speed-preset">1x</option>
+            <option value="1" selected>1x</option>
             <option value="2">2x</option>
             <option value="5">5x</option>
+            <option value="20">20x</option>
+            <option value="60">60x</option>
           </select>
         </div>
       </div>
@@ -263,7 +279,7 @@
     <button id="notice-dismiss" class="secondary small-btn" data-testid="btn-close-notice" data-i18n="action.close"></button>
   </div>
   <div id="notifications" class="notifications" aria-live="polite" data-testid="notifications" style="display:none">
-    <div class="notifications-head"><span class="subtle" id="lbl-notifications" data-i18n="notifications.title"></span><button id="notifications-dismiss-all" class="secondary small-btn" data-testid="notification-dismiss-stack" data-i18n="web.symbolDismiss"></button></div>
+    <div class="notifications-head"><span class="subtle" id="lbl-notifications" data-i18n="settings.notifications"></span><button id="notifications-dismiss-all" class="secondary small-btn" data-testid="notification-dismiss-stack" data-i18n="action.close"></button></div>
     <div id="notifications-list"></div>
   </div>
 

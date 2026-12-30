@@ -67,5 +67,11 @@ export const el = {
   mapLoading: document.getElementById('map-state-loading'),
   settingsHuntAnimals: document.getElementById('settings-hunt-animals'),
   focusQueen: document.getElementById('focus-queen'),
-  focusJester: document.getElementById('focus-jester')
+  focusJester: document.getElementById('focus-jester'),
+  walkPanel: document.getElementById('walk-panel'),
+  walkSceneWrap: document.getElementById('walk-scene-wrap'),
+  walkScene: document.getElementById('walk-scene'),
+  walkBackToMap: document.getElementById('walk-back-to-map'),
+  walkOverlay: document.getElementById('walk-overlay'),
+  mapWalkAround: document.getElementById('toggle-walk')
 };

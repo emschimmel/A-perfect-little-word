@@ -322,7 +322,7 @@ final class GameHost: @unchecked Sendable {
             try sweepExpiredLocks(now: now)
             var session = try requireSession(gameID: gameID, sessionID: sessionID, now: now)
             if let isPaused { session.isPaused = isPaused }
-            if let speed { session.speed = max(0.1, min(speed, 20.0)) }
+            if let speed { session.speed = max(0.1, min(speed, 60.0)) }
             session.lastSeen = now
             sessions[sessionID] = session
             return SnapshotResponse(gameID: gameID, sessionID: sessionID, snapshot: session.engine.snapshot)

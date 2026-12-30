@@ -2,6 +2,7 @@ import './style.css';
 import { api } from './api.js';
 import { i18n } from './i18n.js';
 import { createMap3D } from './map3d.js';
+import { createWalkScene } from './walkScene.js';
 import { state, gameConfig } from './state.js';
 import { el } from './ui/dom.js';
 import { t, fmtTime, seasonName, esc } from './ui/format.js';
@@ -109,7 +110,8 @@ function setupTabs() {
       menu.classList.remove('open');
       toggle.setAttribute('aria-expanded', 'false');
     }
-    if (target === 'map') requestAnimationFrame(() => resize());
+    if (target === 'map') requestAnimationFrame(() => { resize(); if (walkMode) resizeWalk(); });
+    if (target !== 'map' && walkMode) exitWalkMode();
   };
   for (const tab of tabs) {
     tab.addEventListener('click', (e) => {
@@ -293,6 +295,7 @@ function applySnapshot(responseOrSnapshot, game = null) {
     el.meta.textContent = `${el.meta.textContent} · ${t('event.kind.gameOver')}`;
   }
   map3d.renderSnapshot(snapshot, state.selection);
+  if (walkMode) renderWalkScene();
   renderAll(snapshot, state.workerFilter);
   renderDetails(snapshot, state.selection);
   syncSelectionHighlight();
@@ -307,6 +310,7 @@ function clearActiveState() {
   state.snapshot = null;
   state.selection = null;
   ui.follow = null;
+  if (walkMode) exitWalkMode();
   saveSession();
   setActiveControls(false);
   el.active.textContent = t('status.noActiveGame');
@@ -420,27 +424,50 @@ async function pushSettings() {
   }
 }
 
-async function refreshEvents() {
+async function refreshEvents(opts = {}) {
   if (!state.activeGameID || !state.sessionID) {
+    state.events = [];
+    state.eventsCursor = null;
     renderEvents([]);
     const msg = `<li class="subtle">${t('web.openToSeeEvents')}</li>`;
     if (el.events) el.events.innerHTML = msg;
     if (el.eventsMain) el.eventsMain.innerHTML = msg;
     return;
   }
+  const append = !!opts.append;
   try {
-    const res = await fetch(`/api/games/${state.activeGameID}/events?sessionID=${encodeURIComponent(state.sessionID)}&limit=100`);
-    const page = await res.json();
-    state.events = page.events || [];
-    renderEvents(state.events, { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
+    const params = { limit: 100 };
+    if (append && state.eventsCursor) {
+      params.cursorDay = state.eventsCursor.day;
+      params.cursorMinuteOfDay = state.eventsCursor.minuteOfDay;
+      params.cursorID = state.eventsCursor.id;
+    }
+    const page = await api.events(state.activeGameID, state.sessionID, params);
+    const incoming = Array.isArray(page?.events) ? page.events : [];
+    state.events = append ? [...state.events, ...incoming] : incoming;
+    state.eventsCursor = (page?.nextCursorID != null)
+      ? { day: page.nextCursorDay, minuteOfDay: page.nextCursorMinuteOfDay, id: page.nextCursorID }
+      : null;
+    renderEvents(state.events, {
+      severity: el.eventSeverity?.value || '',
+      type: el.eventType?.value?.trim() || '',
+      hasMore: !!state.eventsCursor,
+      loadingMore: false
+    });
   } catch (err) {
     const msg = `<li class="subtle">${t('web.status.eventsFailed')} ${err.message}</li>`;
-    if (el.events) el.events.innerHTML = msg;
-    if (el.eventsMain) el.eventsMain.innerHTML = msg;
+    if (!append) {
+      if (el.events) el.events.innerHTML = msg;
+      if (el.eventsMain) el.eventsMain.innerHTML = msg;
+    } else {
+      setStatus(`${t('web.status.eventsFailed')} ${err.message}`);
+    }
+    if (el.eventsLoadMore) el.eventsLoadMore.disabled = false;
   }
 }
 
 const map3d = createMap3D(document.getElementById('scene'));
+const walkScene = createWalkScene(document.getElementById('walk-scene'));
 map3d.setOnCameraChange(() => {
   if (el.mapZoom) {
     const next = String(Math.round(map3d.getZoomDistance()));
@@ -448,6 +475,7 @@ map3d.setOnCameraChange(() => {
   }
   if (el.mapStreetView) el.mapStreetView.checked = map3d.isStreetView();
 });
+
 
 function focusSelection() {
   if (!state.selection || !state.snapshot) return false;
@@ -518,8 +546,125 @@ map3d.setOnPick((hit) => {
   syncSelectionHighlight();
   requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
 });
-function resize() { const wrap = document.getElementById('scene-wrap'); map3d.resize(wrap.clientWidth, wrap.clientHeight); }
-function animate() { requestAnimationFrame(animate); map3d.frame(); }
+let walkMode = false;
+const walkInput = { keys: new Set(), pointer: null, lastTs: 0 };
+const walkState = { x: 0, y: 0, yaw: 0, speed: 2.4 };
+
+function resetWalkState() {
+  walkState.x = 0; walkState.y = 0; walkState.yaw = 0;
+}
+
+function renderWalkScene() {
+  if (!walkMode) return;
+  walkScene.render(state.snapshot || {}, { x: walkState.x, y: walkState.y, yaw: walkState.yaw });
+  if (el.walkOverlay) {
+    el.walkOverlay.textContent = t('map.walkAround');
+  }
+}
+
+function setWalkMode(on) {
+  walkMode = !!on;
+  document.body.classList.toggle('walk-mode', walkMode);
+  if (el.walkPanel) {
+    el.walkPanel.classList.toggle('hidden', !walkMode);
+    el.walkPanel.setAttribute('aria-hidden', walkMode ? 'false' : 'true');
+  }
+  if (el.mapWalkAround) {
+    el.mapWalkAround.setAttribute('aria-pressed', walkMode ? 'true' : 'false');
+    el.mapWalkAround.classList.toggle('active', walkMode);
+  }
+  if (walkMode) {
+    walkInput.keys.clear();
+    walkInput.lastTs = 0;
+    resizeWalk();
+    renderWalkScene();
+  } else {
+    requestAnimationFrame(() => resize());
+  }
+}
+function enterWalkMode() {
+  if (!walkMode) {
+    resetWalkState();
+    // start near castle or village center if available
+    const c = state.snapshot?.castle?.gridPosition || state.snapshot?.castle?.position || null;
+    if (c && typeof c.x === 'number' && typeof c.y === 'number') {
+      walkState.x = c.x;
+      walkState.y = c.y + 2;
+    }
+  }
+  setWalkMode(true);
+}
+function exitWalkMode() { setWalkMode(false); }
+function toggleWalkMode() { if (walkMode) exitWalkMode(); else enterWalkMode(); }
+function resizeWalk() {
+  if (!el.walkScene || !el.walkSceneWrap) return;
+  const w = Math.max(320, Math.floor(el.walkSceneWrap.clientWidth || 320));
+  const h = Math.max(280, Math.floor(w * 0.56));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  walkScene.resize(w, h, dpr);
+  renderWalkScene();
+}
+
+function isWalkInputTarget(target) {
+  const tag = (target?.tagName || '').toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || !!target?.isContentEditable;
+}
+
+function updateWalk(dt) {
+  if (!walkMode) return;
+  const k = walkInput.keys;
+  let forward = 0;
+  let strafe = 0;
+  if (k.has('w') || k.has('arrowup')) forward += 1;
+  if (k.has('s') || k.has('arrowdown')) forward -= 1;
+  if (k.has('a')) strafe -= 1;
+  if (k.has('d')) strafe += 1;
+  if (k.has('arrowleft') && !k.has('a') && !k.has('d')) walkState.yaw -= 1.8 * dt;
+  if (k.has('arrowright') && !k.has('a') && !k.has('d')) walkState.yaw += 1.8 * dt;
+  if (k.has('q')) walkState.yaw -= 1.8 * dt;
+  if (k.has('e')) walkState.yaw += 1.8 * dt;
+  if (forward !== 0 || strafe !== 0) {
+    const len = Math.hypot(forward, strafe) || 1;
+    const nx = (strafe / len);
+    const ny = (forward / len);
+    const cos = Math.cos(walkState.yaw);
+    const sin = Math.sin(walkState.yaw);
+    const dx = (nx * cos - ny * sin) * walkState.speed * dt;
+    const dy = (nx * sin + ny * cos) * walkState.speed * dt;
+    walkState.x += dx;
+    walkState.y += dy;
+    // soft bounds around origin (bootstrap safety)
+    const limit = 18;
+    walkState.x = Math.max(-limit, Math.min(limit, walkState.x));
+    walkState.y = Math.max(-limit, Math.min(limit, walkState.y));
+  }
+}
+
+function frameWalk(ts) {
+  if (walkMode) {
+    if (!walkInput.lastTs) walkInput.lastTs = ts;
+    const dt = Math.min(0.05, Math.max(0, (ts - walkInput.lastTs) / 1000));
+    walkInput.lastTs = ts;
+    updateWalk(dt);
+    renderWalkScene();
+  } else {
+    walkInput.lastTs = 0;
+  }
+}
+
+function resize() {
+  const wrap = document.getElementById('scene-wrap');
+  if (wrap) map3d.resize(wrap.clientWidth, wrap.clientHeight);
+  if (walkMode) resizeWalk();
+}
+function animate(ts = 0) {
+  requestAnimationFrame(animate);
+  if (walkMode) {
+    frameWalk(ts);
+  } else {
+    map3d.frame();
+  }
+}
 
 function selectionLabel(sel) {
   if (!sel || !state.snapshot) return '';
@@ -698,7 +843,7 @@ function renderEventPrefs() {
     cb.onchange = () => {
       if (cb.checked) state.eventPrefs.disabled.delete(type); else state.eventPrefs.disabled.add(type);
       saveEventPrefs();
-      renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
+      renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '', hasMore: !!state.eventsCursor });
     };
     const label = document.createElement('label');
     label.className = 'subtle';
@@ -721,7 +866,7 @@ function renderEventPrefs() {
     sel.onchange = () => {
       if (sel.value) state.eventPrefs.severity[type] = sel.value; else delete state.eventPrefs.severity[type];
       saveEventPrefs();
-      renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
+      renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '', hasMore: !!state.eventsCursor });
     };
     row.append(label, sel);
     root.append(row);
@@ -761,8 +906,13 @@ function wireControls() {
   if (el.settingsClose) el.settingsClose.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const m = settingsModal(); if (m) m.style.display = 'none'; };
   const sm = settingsModal();
   if (sm) sm.addEventListener('click', (e) => { if (e.target === sm) sm.style.display = 'none'; });
-  const walkBtn = document.getElementById('toggle-walk');
-  if (walkBtn) { walkBtn.disabled = false; walkBtn.onclick = () => setStatus(t('web.walkNotAvailable')); }
+  if (el.mapWalkAround) el.mapWalkAround.onclick = () => toggleWalkMode();
+  if (el.walkBackToMap) el.walkBackToMap.onclick = () => exitWalkMode();
+
+  if (el.walkScene) {
+    el.walkScene.tabIndex = 0;
+    el.walkScene.addEventListener('click', () => el.walkScene.focus?.());
+  }
   if (el.applyGeneralRisk) el.applyGeneralRisk.onclick = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk?.value ?? 0) }, t('status.updated'));
   if (el.settingsGeneralRisk) el.settingsGeneralRisk.onchange = () => runCommand({ type: 'setGeneralRisk', level: Number(el.settingsGeneralRisk.value) }, t('status.updated'));
   if (el.hideDeadWorkers) el.hideDeadWorkers.onchange = () => { state.workerFilter.hideDead = !!el.hideDeadWorkers.checked; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
@@ -772,8 +922,11 @@ function wireControls() {
   if (el.openBridge) el.openBridge.onclick = () => runCommand({ type: 'openCastleBridge' }, t('status.updated'));
   if (el.renameVillageBtn) el.renameVillageBtn.onclick = () => { const name = el.renameVillage?.value?.trim(); if (name) runCommand({ type: 'renameVillage', name }, t('status.renamed')); };
   if (el.renameQueenBtn) el.renameQueenBtn.onclick = () => { const name = el.renameQueen?.value?.trim(); if (name) runCommand({ type: 'renameQueen', name }, t('status.renamed')); };
-  if (el.eventSeverity) el.eventSeverity.onchange = () => renderEvents(state.events || [], { severity: el.eventSeverity.value || '', type: el.eventType?.value?.trim() || '' });
-  if (el.eventType) el.eventType.oninput = () => renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType.value?.trim() || '' });
+  if (el.eventSeverity) el.eventSeverity.onchange = () => renderEvents(state.events || [], { severity: el.eventSeverity.value || '', type: el.eventType?.value?.trim() || '', hasMore: !!state.eventsCursor });
+  if (el.eventType) el.eventType.oninput = () => renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType.value?.trim() || '', hasMore: !!state.eventsCursor });
+  if (el.eventsLoadMore) el.eventsLoadMore.onclick = () => { el.eventsLoadMore.disabled = true; refreshEvents({ append: true }); };
+  if (el.refreshEvents) el.refreshEvents.onclick = () => refreshEvents();
+  if (el.refreshEventsMain) el.refreshEventsMain.onclick = () => refreshEvents();
   if (el.addCoop) el.addCoop.onclick = () => runCommand({ type: 'addCoop' }, t('status.updated'));
   document.addEventListener('click', async (e) => {
     const btn = e.target?.closest?.('button[data-action]');
@@ -784,6 +937,19 @@ function wireControls() {
       if (!Number.isFinite(coopID)) return;
       if (!confirm(t('web.deleteConfirm'))) return;
       await runCommand({ type: 'removeCoop', coopID }, t('status.deleted'));
+    }
+    if (action === 'event-goto-building') {
+      const targetID = Number(btn.dataset.targetId ?? btn.dataset.buildingId ?? btn.dataset.houseId);
+      if (!Number.isFinite(targetID)) return;
+      const s = state.snapshot || {};
+      if ((s.houses || []).some((h) => Number(h.id) === targetID)) state.selection = { kind: 'house', id: targetID };
+      else if ((s.buildings || []).some((b) => Number(b.id) === targetID)) state.selection = { kind: 'building', id: targetID };
+      else { setStatus(t('events.building.missing', t('web.noDetails'))); return; }
+      renderDetails(state.snapshot, state.selection);
+      syncSelectionHighlight();
+      requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
+      focusSelection();
+      return;
     }
     if (action === 'save-fair-price') {
       const kind = btn.dataset.fairKind;
@@ -844,7 +1010,7 @@ function wireControls() {
 }
 
 function applyLanguageToStaticUI() {
-  const set = (id, key) => { const n = document.getElementById(id); if (n) n.textContent = t(key); };
+  const set = (id, key, fb) => { const n = document.getElementById(id); if (n) n.textContent = t(key, fb); };
   const setPh = (id, key) => { const n = document.getElementById(id); if (n) n.placeholder = t(key); };
   document.querySelectorAll('[data-i18n]').forEach((n) => { const k = n.getAttribute('data-i18n'); if (k) n.textContent = t(k); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((n) => { const k = n.getAttribute('data-i18n-placeholder'); if (k) n.setAttribute('placeholder', t(k)); });
@@ -859,7 +1025,7 @@ function applyLanguageToStaticUI() {
   if (el.active && !state.activeGameID) el.active.textContent = t('status.noActiveGame');
   set('close-game','label.saveAndClose');
   set('refresh-snapshot','label.refreshSnapshot');
-  set('lbl-speed','label.speed');
+  set('lbl-speed','controls.speed.label');
   set('toggle-pause', state.isPaused ? 'label.resume':'label.pause');
   set('settings-open','settings.toolbar.label');
   set('hdr-settings','label.settingsBrowser');
@@ -874,8 +1040,8 @@ function applyLanguageToStaticUI() {
     const labels = {friendly:'strictness.friendly',lessEasy:'strictness.lessEasy',medium:'strictness.medium',moreStrict:'strictness.moreStrict',strict:'strictness.strict',veryStrict:'strictness.veryStrict',extremelyStrict:'strictness.extremelyStrict'};
     for (const opt of strict.options) opt.textContent = t(labels[opt.value] || opt.value);
   }
-  set('lbl-settings-hint','label.settingsHint');
-  set('lbl-settings-general-risk','web.generalRisk');
+  set('lbl-settings-hint','label.settingsBrowser');
+  set('lbl-settings-general-risk','settings.risk.general');
   set('lbl-settings-hunt','hunt.setting.title');
   set('lbl-settings-style','settings.visualStyle');
   const styleSel = document.getElementById('settings-style'); if (styleSel?.options[0]) styleSel.options[0].textContent = t('events.severity.default');
@@ -893,51 +1059,51 @@ function applyLanguageToStaticUI() {
   set('settings-local-dialogue-disable','label.off');
   const localDlg = document.querySelector('#settings-modal summary'); if (localDlg) localDlg.textContent = t('web.localDialogueMacOnly');
   set('hdr-events-side','label.events'); set('hdr-events-main','label.events');
-  set('refresh-events','web.refreshEvents'); set('refresh-events-main','action.refresh');
+  set('refresh-events','action.refresh'); set('refresh-events-main','action.refresh');
   set('hdr-event-settings','web.eventNotifications');
   set('hdr-status','label.status');
   if (el.status && (el.status.textContent === 'Ready.' || el.status.textContent === t('web.status.ready'))) el.status.textContent = t('status.ready');
   set('tabbtn-map','tab.map'); set('tabbtn-workers','tab.workers'); set('tabbtn-houses','tab.houses');
   set('tabbtn-buildings','tab.buildings'); set('tabbtn-farms','tab.farms'); set('tabbtn-coops','tab.coops');
   set('tabbtn-main','tab.castle'); set('tabbtn-fair','tab.fair'); set('tabbtn-events','tab.events');
-  set('lbl-mapview','label.mapView');
+  set('lbl-mapview','nav.map');
   set('map-reset','label.resetCamera');
-  set('map-focus','label.focusSelection');
+  set('map-focus','action.open');
   set('map-close','map.close');
-  set('toggle-walk','label.walkModeSoon');
+  set('toggle-walk','map.walkAround');
   set('lbl-map-zoom','map.zoom');
-  set('lbl-street-view','label.streetView');
+  const sv=document.getElementById('lbl-street-view'); if(sv) sv.textContent = t('map.walkAround');
   const overlay=document.getElementById('overlay'); if(overlay) overlay.textContent=t('label.touchHint');
   set('map-state-loading','storage.loadingGames');
   set('map-follow-stop','action.stop');
   set('lbl-notifications','notifications.title');
   set('notice-dismiss','action.close');
-  set('hdr-details','label.detailsActions');
+  set('hdr-details','map.detail');
   set('detail-close','action.close');
   if (el.details && !(el.details.textContent || '').trim()) el.details.textContent = t('web.noDetails');
   set('refresh-games','action.refresh');
   set('hdr-workers','tab.workers'); set('hdr-houses','tab.houses'); set('hdr-buildings','tab.buildings');
   set('hdr-farms','tab.farms'); set('hdr-meadows','web.meadows'); set('hdr-coops','tab.coops');
   set('hdr-castle','tab.castle'); set('hdr-fair','tab.fair');
-  set('lbl-general-risk','web.generalRisk'); set('apply-general-risk','web.setRisk');
-  set('lbl-hide-dead','web.hideDead'); set('lbl-sort','web.sort');
-  set('opt-sort-default','web.sort.default'); set('opt-sort-workplace','web.sort.workplace');
-  set('opt-sort-home','web.sort.home'); set('opt-sort-name','web.sort.name');
+  set('lbl-general-risk','settings.risk.general'); set('apply-general-risk','action.saveName');
+  set('lbl-hide-dead','workers.hideDeceased'); set('lbl-sort','table.sort.workplace');
+  set('opt-sort-default','web.sort.default'); set('opt-sort-workplace','table.sort.workplace');
+  set('opt-sort-home','table.sort.house'); set('opt-sort-name','action.rename');
   const th=(id,key,fb)=>set(id,key,fb);
-  th('th-w-name','web.name','Name'); th('th-w-sex','web.sex','Sex'); th('th-w-age','web.age','Age'); th('th-w-activity','web.activity','Activity'); th('th-w-home','web.home','Home'); th('th-w-workplace','web.workplace','Workplace'); th('th-w-skills','web.skills','Skills');
-  th('th-h-name','web.name','Name'); th('th-h-level','web.level','Level'); th('th-h-residents','web.residents','Residents'); th('th-h-cats','web.cats','Cats'); th('th-h-budget','web.budget','Budget'); th('th-h-risk','web.risk','Risk'); th('th-h-stock','web.stock','Stock');
-  th('th-b-name','web.name','Name'); th('th-b-type','web.type','Type'); th('th-b-level','web.level','Level'); th('th-b-workers','tab.workers','Workers'); th('th-b-status','web.status','Status'); th('th-b-today','web.today','Today'); th('th-b-info','web.info','Info');
-  th('th-f-name','web.name','Name'); th('th-f-type','web.type','Type'); th('th-f-level','web.level','Level'); th('th-f-status','web.status','Status'); th('th-f-production','web.production','Production'); th('th-f-stock','web.stock','Stock');
-  th('th-m-name','web.name','Name'); th('th-m-horses','web.horses','Horses'); th('th-m-names','web.name','Name'); th('th-m-position','web.position','Position');
-  th('th-c-name','tab.coops'); th('th-c-animals','web.animals'); th('th-c-eggs','web.eggs'); th('th-c-food','web.food'); th('th-c-actions','web.actions');
-  th('th-e-day','web.day'); th('th-e-time','web.time'); th('th-e-severity','web.severity'); th('th-e-details','web.details');
-  set('open-bridge','web.openBridge'); set('toggle-immigration','web.immigrationToggle'); set('toggle-scavenger','web.scavengerToggle');
+  th('th-w-name','action.rename','Name'); th('th-w-sex','visitor.profile.sex','Sex'); th('th-w-age','resident.card.age','Age'); th('th-w-activity','resident.card.activity','Activity'); th('th-w-home','resident.detail.home','Home'); th('th-w-workplace','resident.detail.workplace','Workplace'); th('th-w-skills','resident.card.skills','Skills');
+  th('th-h-name','action.rename','Name'); th('th-h-level','house.card.level','Level'); th('th-h-residents','house.card.residents','Residents'); th('th-h-cats','house.card.cats','Cats'); th('th-h-budget','house.card.budget','Budget'); th('th-h-risk','house.card.riskSetting','Risk'); th('th-h-stock','house.card.stock','Stock');
+  th('th-b-name','action.rename','Name'); th('th-b-type','label.difficulty','Type'); th('th-b-level','workplace.card.level','Level'); th('th-b-workers','nav.workers','Workers'); th('th-b-status','web.status','Status'); th('th-b-today','building.detail.output','Today'); th('th-b-info','label.detailsActions','Info');
+  th('th-f-name','action.rename','Name'); th('th-f-type','label.difficulty','Type'); th('th-f-level','workplace.card.level','Level'); th('th-f-status','web.status','Status'); th('th-f-production','farm.detail.output','Production'); th('th-f-stock','farm.card.stock','Stock');
+  th('th-m-name','action.rename','Name'); th('th-m-horses','animal.kind.horse','Horses'); th('th-m-names','action.rename','Name'); th('th-m-position','map.detail','Position');
+  th('th-c-name','nav.coops'); th('th-c-animals','coop.animals.title','Animals'); th('th-c-eggs','coop.eggs.title','Eggs'); th('th-c-food','coop.detail.food','Food'); th('th-c-actions','web.actions','Actions');
+  th('th-e-day','events.table.day','Day'); th('th-e-time','events.table.time','Time'); th('th-e-severity','events.table.severity','Severity'); th('th-e-details','events.table.details','Details');
+  set('open-bridge','action.openBridge'); set('toggle-immigration','settings.immigration'); set('toggle-scavenger','settings.scavengerHunt');
   setPh('rename-village','web.villageName'); setPh('rename-queen','web.queenName');
   set('rename-village-btn','web.renameVillage'); set('rename-queen-btn','web.renameQueen');
   set('focus-queen','action.findQueen'); set('focus-jester','action.findJester');
-  set('add-coop','web.newCoop');
-  set('lbl-severity','web.severity'); set('lbl-type','web.type');
-  set('opt-sev-all','web.all');
+  set('add-coop','coop.action.new');
+  set('lbl-severity','events.table.severity'); set('lbl-type','label.difficulty');
+  set('opt-sev-all','events.filter.allSeverity');
   renderEventTypeFilter();
   document.title = t('web.title');
 }
@@ -958,11 +1124,14 @@ function setupLanguage() {
   select.onchange = () => {
     state.language = select.value;
     localStorage.setItem('aplw.language', state.language);
-    document.documentElement.lang = state.language;
+    if (el.mapWalkAround) el.mapWalkAround.setAttribute('aria-pressed', 'false');
+  if (el.walkPanel) el.walkPanel.classList.add('hidden');
+  document.documentElement.lang = state.language;
     applyLanguageToStaticUI();
     renderEventPrefs();
     renderGames();
     if (state.snapshot) applySnapshot(state.snapshot);
+    if (walkMode) renderWalkScene();
     renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
     setStatus(t('status.languageUpdated'), { language: state.language });
   };
@@ -1031,6 +1200,8 @@ async function boot() {
   wireDetailsActions();
   wireControls();
   renderEventPrefs();
+  if (el.mapWalkAround) el.mapWalkAround.setAttribute('aria-pressed', 'false');
+  if (el.walkPanel) el.walkPanel.classList.add('hidden');
   document.documentElement.lang = state.language;
   const health = await api.health().catch(() => null);
   setStatus(t('web.status.loaded'), { language: state.language, availableLanguages: i18n.languages, configDefaultDifficulty: gameConfig?.global?.app?.default_difficulty ?? null, health });
@@ -1038,7 +1209,38 @@ async function boot() {
   await tryRestoreSession();
 }
 
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); if (walkMode) resizeWalk(); });
+
+window.addEventListener('keydown', (e) => {
+  if (!walkMode || isWalkInputTarget(e.target)) return;
+  const key = String(e.key || '').toLowerCase();
+  if (['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
+    walkInput.keys.add(key);
+    e.preventDefault();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  const key = String(e.key || '').toLowerCase();
+  walkInput.keys.delete(key);
+});
+if (el.walkScene) {
+  el.walkScene.addEventListener('pointerdown', (e) => {
+    if (!walkMode) return;
+    walkInput.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    el.walkScene.setPointerCapture?.(e.pointerId);
+  });
+  el.walkScene.addEventListener('pointermove', (e) => {
+    if (!walkMode || !walkInput.pointer || walkInput.pointer.id !== e.pointerId) return;
+    const dx = e.clientX - walkInput.pointer.x;
+    walkInput.pointer.x = e.clientX;
+    walkInput.pointer.y = e.clientY;
+    walkState.yaw += dx * 0.005;
+  });
+  const clearPtr = (e) => { if (walkInput.pointer && walkInput.pointer.id === e.pointerId) walkInput.pointer = null; };
+  el.walkScene.addEventListener('pointerup', clearPtr);
+  el.walkScene.addEventListener('pointercancel', clearPtr);
+  el.walkScene.addEventListener('pointerleave', () => { walkInput.pointer = null; });
+}
 document.getElementById('refresh-games').onclick = () => loadGames().catch(err => setStatus(err.message));
 document.getElementById('new-game').onclick = createGame;
 el.close.onclick = closeGame;
@@ -1062,6 +1264,10 @@ document.querySelectorAll('.btn.speed[data-speed]').forEach((btn) => {
   };
 });
 el.togglePause.onclick = () => { state.isPaused = !state.isPaused; el.togglePause.textContent = state.isPaused ? t('label.resume') : t('label.pause'); pushSettings(); };
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && walkMode) { e.preventDefault(); exitWalkMode(); }
+});
 
 resize();
 animate();
