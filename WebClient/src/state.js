@@ -1,5 +1,5 @@
 import { parse as parseYAML } from 'yaml';
-import gameConfigRaw from '@shared/game-config.yml?raw';
+import gameConfigRaw from './config/game-config.yml?raw';
 
 const gameConfig = parseYAML(gameConfigRaw);
 

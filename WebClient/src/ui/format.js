@@ -149,13 +149,20 @@ function humanizeKey(key) {
   return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : String(key || '');
 }
 
-export function t(key, fallback) {
-  const hasFallback = fallback !== undefined && fallback !== null;
-  const value = i18n.t(key, state.language, hasFallback ? fallback : (FALLBACK[key] ?? undefined));
-  if (value !== key) return value;
-  if (hasFallback) return fallback;
-  if (Object.prototype.hasOwnProperty.call(FALLBACK, key)) return FALLBACK[key];
-  return humanizeKey(key);
+export function t(key, vars = undefined) {
+  const isFallbackStr = typeof vars === 'string';
+  const fallback = isFallbackStr ? vars : undefined;
+  const raw = i18n.t(key, state.language, fallback ?? (Object.prototype.hasOwnProperty.call(FALLBACK, key) ? FALLBACK[key] : undefined));
+  let value = raw;
+  if (value === key) {
+    if (isFallbackStr) value = fallback;
+    else if (Object.prototype.hasOwnProperty.call(FALLBACK, key)) value = FALLBACK[key];
+    else value = humanizeKey(key);
+  }
+  if (vars == null || isFallbackStr) return value;
+  if (typeof vars === 'number') return String(value).replace('%d', String(vars));
+  if (typeof vars === 'object') return String(value).replace(/%\{(\w+)\}@/g, (_, k) => String(vars[k] ?? ''));
+  return value;
 }
 
 export function esc(s) {
