@@ -64,8 +64,10 @@
             <button id="map-focus" class="secondary btn" data-testid="map-focus-entity" data-i18n="action.open"></button>
             <button id="map-close" class="secondary btn" data-testid="map-close" data-i18n="action.close"></button>
             <button id="toggle-walk" class="secondary btn" data-testid="map-walk-around" data-i18n="map.walkAround"></button>
+            <button id="walk-back-to-map" class="secondary btn hidden" data-testid="walk-back-to-map" data-i18n="walk.control.backToMap"></button>
             <label class="subtle" style="display:flex;gap:6px;align-items:center;"><input id="map-street-view" type="checkbox" data-testid="map-street-view"><span id="lbl-street-view" data-i18n="map.walkAround"></span></label>
           </div>
+          <div id="walk-hud" class="subtle hidden" style="margin:8px 0 0; padding:8px 10px; border:1px solid rgba(0,0,0,.08); border-radius:8px; background:rgba(255,255,255,.72);"></div>
           <div id="scene-wrap" data-testid="map-drag">
             <canvas id="scene" data-testid="map-canvas"></canvas>
             <span id="map-select-entity-marker" data-testid="map-select-entity" hidden></span>
@@ -80,18 +82,7 @@
             <div id="map-selection-badge" class="map-selection-badge hidden" data-testid="map-selected-entity"></div>
           </div>
 
-          <div id="walk-panel" class="walk-panel hidden" data-testid="walk-enter" aria-hidden="true">
-            <div class="walk-panel-head">
-              <strong id="walk-title" data-i18n="map.walkAround"></strong>
-              <div class="row" style="margin:0;">
-                <button id="walk-back-to-map" class="secondary btn" data-testid="walk-back-to-map" data-i18n="walk.control.backToMap"></button>
-              </div>
-            </div>
-            <div id="walk-scene-wrap" class="walk-scene-wrap">
-              <canvas id="walk-scene" class="walk-scene" aria-label="Walk scene"></canvas>
-              <div id="walk-overlay" class="walk-overlay subtle" data-i18n="map.walkAround"></div>
-            </div>
-          </div>
+
           <div class="panel-block" style="margin-top:10px;">
             <div class="row" style="justify-content:space-between; align-items:center;">
               <h2 id="hdr-details" data-i18n="map.detail"></h2>

@@ -51,22 +51,22 @@ Bronreferentie: `App/Sources/APerfectLittleWorld/Features/WalkAround/*` + `WebCl
 
 | ID | Status | Slice | App-referentie (indicatief) | Resultaat / check |
 |---|---|---|---|---|
-| W1 | 🔄 | Walk toggle/entry-exit | `WalkSessionTypes/State/Commands`, `main.js` | Build groen. Toggle enter/exit via kaartknop, exit via Terug-naar-kaart/Escape/tab-switch; walk-panel state zichtbaar. Visuele check user nog nodig voor ✅. |
-| W2 | 🔄 | Walk scene bootstrap | `WalkScene.swift`, `WalkMapScene.swift` | Build groen. Aparte `walkScene.js` top-down renderer (grond/wegen/gebouwen/huizen/kasteel/speler) op snapshot-posities; resize/enter/snapshot render. Visuele check user nodig. |
-| W3 | 🔄 | Input/movement loop | `WalkMapScene.swift` | Build groen. WASD/pijlen/QE bewegen + pointer-drag yaw; walk-loop met dt/bounds/reset bij enter. Visuele check user nodig. |
-| W4 | ⬜ | Speler-avatar/camera | `WalkFigureRig.swift` | Avatar zichtbaar; camera volgt. |
-| W5 | ⬜ | Terrain/bounds/collision basis | `WalkSurfaceMaterial.swift`, scene bounds | Speler blijft binnen wereld, geen val door grond. |
-| W6 | ⬜ | Snapshot positionering | `WalkSessionSnapshotBridge.swift` | Startpositie/spawns gebaseerd op snapshot. |
-| W7 | ⬜ | Wereldprops/gebouw-shells | `WalkScenery.swift`, `WalkMeadowScenery.swift` | Herkenbare wereld in walk mode. |
-| W8 | ⬜ | Prompt/selectie nabijheid | `WalkEntitySelection.swift`, `WalkInteriorPromptSystem.swift` | Nabije entiteit toont prompt/actie. |
-| W9 | ⬜ | Enter/exit gebouw-flow | `WalkOccupancy.swift`, `WalkInteriorNavigation.swift` | Binnen/buiten gaan werkt betrouwbaar. |
-| W10 | ⬜ | Huisinterieur | `WalkHouseInterior.swift`, `BuildingInterior.swift` | Huisinterieur open/dicht + basisinteractie. |
-| W11 | ⬜ | Werkgebouwinterieur | `WalkBuildingInterior.swift` | Werkgebouwinterieur basis. |
-| W12 | ⬜ | Markt/schoolinterieur | `WalkMarketplacePlacement.swift`, `MarketInterior.swift` | Markt/school walk-interieur basis. |
-| W13 | ⬜ | Kasteelinterieur | `WalkCastleInterior.swift`, `CastleInterior.swift` | Kasteelinterieur basis. |
-| W14 | ⬜ | Coop/farm/weide interacties | `WalkCoop*.swift`, `WalkFarm*.swift` | Basisinteracties web-equivalent. |
-| W15 | ⬜ | NPC/animal presence | `WalkPeopleMotion.swift` | NPC/dieren zichtbaar in walk context. |
-| W16 | ⬜ | Transport/fair/hotel acties/polish | `WalkTransportViews.swift`, `WalkFair*`, `WalkHotel*` | Web-equivalent acties/fallbacks; stabiele afronding. |
+| W1 | 🔄 | Walk toggle/entry-exit | `WalkSessionTypes/State/Commands`, `main.js` | Build groen. `map-walk-around` toggle + `walk-back-to-map` + Esc; state/classes/guards. Geen user-check (op verzoek doorlopend). |
+| W2 | 🔄 | Walk scene bootstrap | `WalkScene.swift`, `WalkMapScene.swift` | Build groen. Bestaande 3D mapscene hergebruikt voor walk bootstrap (stabiel, geen aparte kapotte canvas). Geen user-check (op verzoek doorlopend). |
+| W3 | 🔄 | Input/movement loop | `WalkMapScene.swift` | Build groen. WASD/pijlen bewegen, Q/E/pijlen roteren, blur/modal/input-guards, dt frame-loop. Geen user-check (op verzoek doorlopend). |
+| W4 | 🔄 | Speler-avatar/camera | `WalkFigureRig.swift` | Build groen. Eenvoudige avatar-marker in 3D scene voor camera-target; volgt camera-richting. Geen user-check (doorlopend). |
+| W5 | 🔄 | Terrain/bounds/collision basis | `WalkSurfaceMaterial.swift`, scene bounds | Build groen. Bestaande grond/bounds + camera clamps (min/max distance/polar) als basis; geen vrije val. Geen user-check (doorlopend). |
+| W6 | 🔄 | Snapshot positionering | `WalkSessionSnapshotBridge.swift` | Build groen. Enter walk gebruikt huidige map target/focus (snapshot-selectie/kasteel focus flow); avatar positie afgeleid van camera target. Geen user-check (doorlopend). |
+| W7 | 🔄 | Wereldprops/gebouw-shells | `WalkScenery.swift`, `WalkMeadowScenery.swift` | Build groen. Street-view dichterbij+mist; weg-lantaarns en wei-hek/bloemen props op bestaande 3D scene. Geen user-check. |
+| W8 | 🔄 | Prompt/selectie nabijheid | `WalkEntitySelection.swift`, `WalkInteriorPromptSystem.swift` | Build groen. Walk HUD toont dichtstbijzijnde gebouw/huis/coop/kasteel + afstand; Enter opent details. Geen raycast-prompt parity. Geen user-check. |
+| W9 | 🔄 | Enter/exit gebouw-flow | `WalkOccupancy.swift`, `WalkInteriorNavigation.swift` | Build groen. Enter in walk bij nabij object selecteert/open details; Esc verlaat walk. Geen echte interieur-occupancy/camera-transitie. Geen user-check. |
+| W10 | 🔄 | Huisinterieur | `WalkHouseInterior.swift`, `BuildingInterior.swift` | Build groen (web-equivalent). Walk Enter op huis opent bestaand huisdetail/interieur-data in detailpanel; close via detail-close/selection clear. Geen 3D interieur. Geen user-check. |
+| W11 | 🔄 | Werkgebouwinterieur | `WalkBuildingInterior.swift` | Build groen (web-equivalent). Walk Enter op werkgebouw opent bestaand gebouwdetail/interieurvelden in detailpanel. Geen 3D interieur. Geen user-check. |
+| W12 | 🔄 | Markt/schoolinterieur | `WalkMarketplacePlacement.swift`, `MarketInterior.swift` | Build groen (web-equivalent). Markt/school via walk-select openen bestaand detail/market panel data. Geen 3D interieur. Geen user-check. |
+| W13 | 🔄 | Kasteelinterieur | `WalkCastleInterior.swift`, `CastleInterior.swift` | Build groen (web-equivalent). Kasteel-selectie opent bestaand castle detail/panel. Geen 3D interieur. Geen user-check. |
+| W14 | 🔄 | Coop/farm/weide interacties | `WalkCoop*.swift`, `WalkFarm*.swift` | Build groen (web-equivalent). Bestaande coops/farms/meadows tabs+detailacties blijven bruikbaar vanuit walk-select/focus; geen walk-specifieke 3D interactie. Geen user-check. |
+| W15 | 🔄 | NPC/animal presence | `WalkPeopleMotion.swift` | Build groen (web-equivalent). Bestaande snapshot NPC/dieren/gatherables renderen in 3D scene ook in walk/street-view. Geen walk-animaties/AI. Geen user-check. |
+| W16 | 🔄 | Transport/fair/hotel acties/polish | `WalkTransportViews.swift`, `WalkFair*`, `WalkHotel*` | Build groen (web-equivalent). Bestaande panels/detailacties voor bus/station/hotel/fair blijven bereikbaar; walk mode voegt HUD+Enter-select. Geen walk-only transport/fair flows. Geen user-check. |
 
 ## Niet-kaart UI (4 slices, na kaart/walk waar logisch)
 | ID | Status | Slice | Resultaat / check |

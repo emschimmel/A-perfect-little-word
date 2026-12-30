@@ -2,7 +2,6 @@ import './style.css';
 import { api } from './api.js';
 import { i18n } from './i18n.js';
 import { createMap3D } from './map3d.js';
-import { createWalkScene } from './walkScene.js';
 import { state, gameConfig } from './state.js';
 import { el } from './ui/dom.js';
 import { t, fmtTime, seasonName, esc } from './ui/format.js';
@@ -110,7 +109,7 @@ function setupTabs() {
       menu.classList.remove('open');
       toggle.setAttribute('aria-expanded', 'false');
     }
-    if (target === 'map') requestAnimationFrame(() => { resize(); if (walkMode) resizeWalk(); });
+    if (target === 'map') requestAnimationFrame(() => { resize(); });
     if (target !== 'map' && walkMode) exitWalkMode();
   };
   for (const tab of tabs) {
@@ -295,7 +294,6 @@ function applySnapshot(responseOrSnapshot, game = null) {
     el.meta.textContent = `${el.meta.textContent} · ${t('event.kind.gameOver')}`;
   }
   map3d.renderSnapshot(snapshot, state.selection);
-  if (walkMode) renderWalkScene();
   renderAll(snapshot, state.workerFilter);
   renderDetails(snapshot, state.selection);
   syncSelectionHighlight();
@@ -467,7 +465,6 @@ async function refreshEvents(opts = {}) {
 }
 
 const map3d = createMap3D(document.getElementById('scene'));
-const walkScene = createWalkScene(document.getElementById('walk-scene'));
 map3d.setOnCameraChange(() => {
   if (el.mapZoom) {
     const next = String(Math.round(map3d.getZoomDistance()));
@@ -547,123 +544,130 @@ map3d.setOnPick((hit) => {
   requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
 });
 let walkMode = false;
-const walkInput = { keys: new Set(), pointer: null, lastTs: 0 };
-const walkState = { x: 0, y: 0, yaw: 0, speed: 2.4 };
+const walkKeys = new Set();
+let walkLastTs = 0;
 
-function resetWalkState() {
-  walkState.x = 0; walkState.y = 0; walkState.yaw = 0;
+
+function walkNearbyEntity() {
+  if (!walkMode || !state.snapshot) return null;
+  const t = map3d.controlsTarget;
+  if (!t) return null;
+  const candidates = [];
+  for (const b of (state.snapshot.buildings || [])) {
+    const p = b.position; if (!p) continue;
+    const d = Math.hypot((Number(p.x)||0) - t.x, (Number(p.y)||0) - t.z);
+    candidates.push({ kind: 'building', id: b.id, name: b.name || `building.type.${b.type||'unknown'}`, d });
+  }
+  for (const h of (state.snapshot.houses || [])) {
+    const p = h.position; if (!p) continue;
+    const d = Math.hypot((Number(p.x)||0) - t.x, (Number(p.y)||0) - t.z);
+    candidates.push({ kind: 'house', id: h.id, name: h.name || 'nav.houses', d });
+  }
+  for (const c of (state.snapshot.coops || [])) {
+    const p = c.position; if (!p) continue;
+    const d = Math.hypot((Number(p.x)||0) - t.x, (Number(p.y)||0) - t.z);
+    candidates.push({ kind: 'coop', id: c.buildingID ?? c.id, name: c.name || 'building.type.coop', d });
+  }
+  if (state.snapshot.castle?.position) {
+    const p = state.snapshot.castle.position;
+    const d = Math.hypot((Number(p.x)||0) - t.x, (Number(p.y)||0) - t.z);
+    candidates.push({ kind: 'castle', id: state.snapshot.castle.id ?? 1, name: state.snapshot.castle.name || 'building.type.castle', d });
+  }
+  candidates.sort((a,b)=>a.d-b.d);
+  return candidates[0] || null;
 }
 
-function renderWalkScene() {
-  if (!walkMode) return;
-  walkScene.render(state.snapshot || {}, { x: walkState.x, y: walkState.y, yaw: walkState.yaw });
-  if (el.walkOverlay) {
-    el.walkOverlay.textContent = t('map.walkAround');
+function updateWalkHud() {
+  if (!el.walkHud) return;
+  if (!walkMode) { el.walkHud.classList.add('hidden'); el.walkHud.textContent = ''; return; }
+  el.walkHud.classList.remove('hidden');
+  const near = walkNearbyEntity();
+  if (!near || near.d > 10) {
+    el.walkHud.textContent = `${tText('map.walkAround')} — WASD / ${tText('map.rotate')} Q/E — Esc`;
+    return;
   }
+  const name = near.name.startsWith('building.type.') || near.name.startsWith('nav.') ? tText(near.name) : near.name;
+  el.walkHud.textContent = `${name} (${near.d.toFixed(1)}m) — Enter: ${tText('action.open')}`;
+}
+
+function syncWalkAvatar() {
+  if (!walkMode) { map3d.setWalkAvatar({ enabled: false }); updateWalkHud(); return; }
+  const dist = Math.max(2.5, Math.min(6, map3d.getZoomDistance() * 0.18));
+  const t = map3d.controlsTarget;
+  const cam = map3d.getCameraPosition?.();
+  let dx = 0, dz = 1;
+  if (cam && t) { dx = t.x - cam.x; dz = t.z - cam.z; const len=Math.hypot(dx,dz)||1; dx/=len; dz/=len; }
+  const x = (t?.x ?? 0) - dx * dist;
+  const z = (t?.z ?? 0) - dz * dist;
+  const yaw = Math.atan2(dx, dz);
+  map3d.setWalkAvatar({ enabled: true, x, z, yaw });
+  updateWalkHud();
 }
 
 function setWalkMode(on) {
   walkMode = !!on;
   document.body.classList.toggle('walk-mode', walkMode);
-  if (el.walkPanel) {
-    el.walkPanel.classList.toggle('hidden', !walkMode);
-    el.walkPanel.setAttribute('aria-hidden', walkMode ? 'false' : 'true');
-  }
   if (el.mapWalkAround) {
     el.mapWalkAround.setAttribute('aria-pressed', walkMode ? 'true' : 'false');
     el.mapWalkAround.classList.toggle('active', walkMode);
+    el.mapWalkAround.classList.toggle('hidden', walkMode);
   }
+  if (el.walkBackToMap) el.walkBackToMap.classList.toggle('hidden', !walkMode);
   if (walkMode) {
-    walkInput.keys.clear();
-    walkInput.lastTs = 0;
-    resizeWalk();
-    renderWalkScene();
+    walkKeys.clear();
+    walkLastTs = 0;
+    if (state.selection) focusSelection();
+    else if (state.snapshot?.castle?.position) map3d.focusOn(state.snapshot.castle.position.x, state.snapshot.castle.position.y);
+    map3d.setStreetView(true);
+    syncWalkAvatar();
+    map3d.renderSnapshot(state.snapshot || {}, state.selection);
+    requestAnimationFrame(() => { resize(); map3d.frame(); });
   } else {
+    map3d.setWalkAvatar({ enabled: false });
+    map3d.setStreetView(false);
     requestAnimationFrame(() => resize());
   }
 }
-function enterWalkMode() {
-  if (!walkMode) {
-    resetWalkState();
-    // start near castle or village center if available
-    const c = state.snapshot?.castle?.gridPosition || state.snapshot?.castle?.position || null;
-    if (c && typeof c.x === 'number' && typeof c.y === 'number') {
-      walkState.x = c.x;
-      walkState.y = c.y + 2;
-    }
-  }
-  setWalkMode(true);
-}
+function enterWalkMode() { setWalkMode(true); }
 function exitWalkMode() { setWalkMode(false); }
 function toggleWalkMode() { if (walkMode) exitWalkMode(); else enterWalkMode(); }
-function resizeWalk() {
-  if (!el.walkScene || !el.walkSceneWrap) return;
-  const w = Math.max(320, Math.floor(el.walkSceneWrap.clientWidth || 320));
-  const h = Math.max(280, Math.floor(w * 0.56));
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  walkScene.resize(w, h, dpr);
-  renderWalkScene();
-}
 
 function isWalkInputTarget(target) {
   const tag = (target?.tagName || '').toLowerCase();
   return tag === 'input' || tag === 'textarea' || tag === 'select' || !!target?.isContentEditable;
 }
-
-function updateWalk(dt) {
-  if (!walkMode) return;
-  const k = walkInput.keys;
+function isWalkBlocked() {
+  if (!walkMode) return true;
+  const modal = el.settingsPanel || document.getElementById('settings-modal');
+  if (modal && modal.style.display !== 'none') return true;
+  return false;
+}
+function updateWalk(ts) {
+  if (!walkMode || isWalkBlocked()) { walkLastTs = ts; return; }
+  if (!walkLastTs) walkLastTs = ts;
+  const dt = Math.min(0.05, Math.max(0, (ts - walkLastTs) / 1000));
+  walkLastTs = ts;
   let forward = 0;
   let strafe = 0;
-  if (k.has('w') || k.has('arrowup')) forward += 1;
-  if (k.has('s') || k.has('arrowdown')) forward -= 1;
-  if (k.has('a')) strafe -= 1;
-  if (k.has('d')) strafe += 1;
-  if (k.has('arrowleft') && !k.has('a') && !k.has('d')) walkState.yaw -= 1.8 * dt;
-  if (k.has('arrowright') && !k.has('a') && !k.has('d')) walkState.yaw += 1.8 * dt;
-  if (k.has('q')) walkState.yaw -= 1.8 * dt;
-  if (k.has('e')) walkState.yaw += 1.8 * dt;
-  if (forward !== 0 || strafe !== 0) {
-    const len = Math.hypot(forward, strafe) || 1;
-    const nx = (strafe / len);
-    const ny = (forward / len);
-    const cos = Math.cos(walkState.yaw);
-    const sin = Math.sin(walkState.yaw);
-    const dx = (nx * cos - ny * sin) * walkState.speed * dt;
-    const dy = (nx * sin + ny * cos) * walkState.speed * dt;
-    walkState.x += dx;
-    walkState.y += dy;
-    // soft bounds around origin (bootstrap safety)
-    const limit = 18;
-    walkState.x = Math.max(-limit, Math.min(limit, walkState.x));
-    walkState.y = Math.max(-limit, Math.min(limit, walkState.y));
-  }
-}
-
-function frameWalk(ts) {
-  if (walkMode) {
-    if (!walkInput.lastTs) walkInput.lastTs = ts;
-    const dt = Math.min(0.05, Math.max(0, (ts - walkInput.lastTs) / 1000));
-    walkInput.lastTs = ts;
-    updateWalk(dt);
-    renderWalkScene();
-  } else {
-    walkInput.lastTs = 0;
-  }
+  if (walkKeys.has('w') || walkKeys.has('arrowup')) forward += 1;
+  if (walkKeys.has('s') || walkKeys.has('arrowdown')) forward -= 1;
+  if (walkKeys.has('a')) strafe -= 1;
+  if (walkKeys.has('d')) strafe += 1;
+  if (walkKeys.has('q') || walkKeys.has('arrowleft')) { map3d.rotateBy(1.8 * dt); }
+  if (walkKeys.has('e') || walkKeys.has('arrowright')) { map3d.rotateBy(-1.8 * dt); }
+  const speed = 10 * dt;
+  if (forward !== 0 || strafe !== 0) map3d.moveBy(forward * speed, strafe * speed);
+  syncWalkAvatar();
 }
 
 function resize() {
   const wrap = document.getElementById('scene-wrap');
   if (wrap) map3d.resize(wrap.clientWidth, wrap.clientHeight);
-  if (walkMode) resizeWalk();
 }
 function animate(ts = 0) {
   requestAnimationFrame(animate);
-  if (walkMode) {
-    frameWalk(ts);
-  } else {
-    map3d.frame();
-  }
+  if (walkMode) updateWalk(ts);
+  map3d.frame();
 }
 
 function selectionLabel(sel) {
@@ -908,11 +912,6 @@ function wireControls() {
   if (sm) sm.addEventListener('click', (e) => { if (e.target === sm) sm.style.display = 'none'; });
   if (el.mapWalkAround) el.mapWalkAround.onclick = () => toggleWalkMode();
   if (el.walkBackToMap) el.walkBackToMap.onclick = () => exitWalkMode();
-
-  if (el.walkScene) {
-    el.walkScene.tabIndex = 0;
-    el.walkScene.addEventListener('click', () => el.walkScene.focus?.());
-  }
   if (el.applyGeneralRisk) el.applyGeneralRisk.onclick = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk?.value ?? 0) }, t('status.updated'));
   if (el.settingsGeneralRisk) el.settingsGeneralRisk.onchange = () => runCommand({ type: 'setGeneralRisk', level: Number(el.settingsGeneralRisk.value) }, t('status.updated'));
   if (el.hideDeadWorkers) el.hideDeadWorkers.onchange = () => { state.workerFilter.hideDead = !!el.hideDeadWorkers.checked; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
@@ -1124,14 +1123,13 @@ function setupLanguage() {
   select.onchange = () => {
     state.language = select.value;
     localStorage.setItem('aplw.language', state.language);
-    if (el.mapWalkAround) el.mapWalkAround.setAttribute('aria-pressed', 'false');
-  if (el.walkPanel) el.walkPanel.classList.add('hidden');
+    if (el.mapWalkAround) { el.mapWalkAround.setAttribute('aria-pressed', 'false'); el.mapWalkAround.classList.remove('hidden'); }
+  if (el.walkBackToMap) el.walkBackToMap.classList.add('hidden');
   document.documentElement.lang = state.language;
     applyLanguageToStaticUI();
     renderEventPrefs();
     renderGames();
     if (state.snapshot) applySnapshot(state.snapshot);
-    if (walkMode) renderWalkScene();
     renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
     setStatus(t('status.languageUpdated'), { language: state.language });
   };
@@ -1200,8 +1198,8 @@ async function boot() {
   wireDetailsActions();
   wireControls();
   renderEventPrefs();
-  if (el.mapWalkAround) el.mapWalkAround.setAttribute('aria-pressed', 'false');
-  if (el.walkPanel) el.walkPanel.classList.add('hidden');
+  if (el.mapWalkAround) { el.mapWalkAround.setAttribute('aria-pressed', 'false'); el.mapWalkAround.classList.remove('hidden'); }
+  if (el.walkBackToMap) el.walkBackToMap.classList.add('hidden');
   document.documentElement.lang = state.language;
   const health = await api.health().catch(() => null);
   setStatus(t('web.status.loaded'), { language: state.language, availableLanguages: i18n.languages, configDefaultDifficulty: gameConfig?.global?.app?.default_difficulty ?? null, health });
@@ -1209,38 +1207,25 @@ async function boot() {
   await tryRestoreSession();
 }
 
-window.addEventListener('resize', () => { resize(); if (walkMode) resizeWalk(); });
+window.addEventListener('resize', () => { resize(); });
 
 window.addEventListener('keydown', (e) => {
-  if (!walkMode || isWalkInputTarget(e.target)) return;
+  if (isWalkInputTarget(e.target)) return;
+  if (e.key === 'Escape' && walkMode) { e.preventDefault(); exitWalkMode(); return; }
+  if (e.key === 'Enter' && walkMode && !isWalkInputTarget(e.target)) {
+    const near = walkNearbyEntity();
+    if (near && near.d <= 10) { e.preventDefault(); selectEntity(near.kind, near.id, near.name); }
+  }
+  if (!walkMode || isWalkBlocked()) return;
   const key = String(e.key || '').toLowerCase();
   if (['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
-    walkInput.keys.add(key);
+    walkKeys.add(key);
     e.preventDefault();
   }
 });
-window.addEventListener('keyup', (e) => {
-  const key = String(e.key || '').toLowerCase();
-  walkInput.keys.delete(key);
-});
-if (el.walkScene) {
-  el.walkScene.addEventListener('pointerdown', (e) => {
-    if (!walkMode) return;
-    walkInput.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    el.walkScene.setPointerCapture?.(e.pointerId);
-  });
-  el.walkScene.addEventListener('pointermove', (e) => {
-    if (!walkMode || !walkInput.pointer || walkInput.pointer.id !== e.pointerId) return;
-    const dx = e.clientX - walkInput.pointer.x;
-    walkInput.pointer.x = e.clientX;
-    walkInput.pointer.y = e.clientY;
-    walkState.yaw += dx * 0.005;
-  });
-  const clearPtr = (e) => { if (walkInput.pointer && walkInput.pointer.id === e.pointerId) walkInput.pointer = null; };
-  el.walkScene.addEventListener('pointerup', clearPtr);
-  el.walkScene.addEventListener('pointercancel', clearPtr);
-  el.walkScene.addEventListener('pointerleave', () => { walkInput.pointer = null; });
-}
+window.addEventListener('keyup', (e) => { walkKeys.delete(String(e.key || '').toLowerCase()); });
+window.addEventListener('blur', () => { walkKeys.clear(); walkLastTs = 0; });
+
 document.getElementById('refresh-games').onclick = () => loadGames().catch(err => setStatus(err.message));
 document.getElementById('new-game').onclick = createGame;
 el.close.onclick = closeGame;
@@ -1265,9 +1250,7 @@ document.querySelectorAll('.btn.speed[data-speed]').forEach((btn) => {
 });
 el.togglePause.onclick = () => { state.isPaused = !state.isPaused; el.togglePause.textContent = state.isPaused ? t('label.resume') : t('label.pause'); pushSettings(); };
 
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && walkMode) { e.preventDefault(); exitWalkMode(); }
-});
+
 
 resize();
 animate();

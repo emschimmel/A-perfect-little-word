@@ -385,11 +385,3 @@ button:disabled { opacity:.5; cursor:default; }
 @media (max-width: 900px) { #scene-wrap { height: 52vh; min-height: 42vh; } }
 
 
-/* Walk mode (W1 scaffold) */
-.walk-panel { margin-top: 12px; border: 2px solid #dbe5f7; border-radius: 14px; background: #f7fbff; padding: 12px; }
-.walk-panel-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
-.walk-scene-wrap { position:relative; border-radius:12px; overflow:hidden; border:1px solid #d5dced; background:#dcefd0; min-height:320px; }
-.walk-scene { width:100%; height:420px; display:block; touch-action:none; }
-.walk-overlay { position:absolute; left:10px; bottom:10px; background:rgba(255,255,255,.85); padding:4px 8px; border-radius:8px; font-size:12px; }
-body.walk-mode #scene-wrap { display:none; }
-body.walk-mode #walk-panel { display:block; }

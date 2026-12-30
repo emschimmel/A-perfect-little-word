@@ -264,10 +264,24 @@ export function createMap3D(canvas) {
       default: return 0x5d8b57;
     }
   }
+  function hash01(n) {
+    const x = Math.sin((Number(n) || 0) * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  function addPropBox(x,y,z,w,h,d,color, pick=null, ry=0) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+    m.position.set(x,y,z); m.rotation.y = ry; root.add(m);
+    if (pick) mark(m, pick.kind, pick.id, pick.label);
+    return m;
+  }
 
   let selected = null;
   let streetView = false;
   let onCameraChange = null;
+  let walkAvatar = null; // {x,z,yaw,enabled}
+  const walk = { enabled:false, x:0, z:0, yaw:0, speed:8 };
+
+  function setWalkAvatar(next) { walkAvatar = next; }
 
   function renderSnapshot(snapshot, selection = null) {
     clear();
@@ -310,6 +324,15 @@ export function createMap3D(canvas) {
       if (horiz) stripe.rotation.y = Math.PI / 2;
       stripe.position.set(p.x, 0.065, p.z);
       root.add(stripe);
+      // simple walk-visible prop
+      if (((x + y) % 7) === 0) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.05,0.9,6), new THREE.MeshStandardMaterial({color:0x7a6a55}));
+        post.position.set(p.x + (horiz ? 0 : 0.85), 0.45, p.z + (horiz ? 0.85 : 0));
+        root.add(post);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09,8,8), new THREE.MeshStandardMaterial({color:0xffefb0, emissive:0xffdd88, emissiveIntensity:0.2}));
+        lamp.position.set(post.position.x, 0.92, post.position.z);
+        root.add(lamp);
+      }
     }
     for (const f of footpaths) {
       const p = toWorld(f);
@@ -398,6 +421,18 @@ export function createMap3D(canvas) {
       patch.position.set(p.x, 0.08, p.z);
       root.add(patch);
       mark(patch, 'meadow', m.id, m.name || t('web.meadow'));
+      // simple fence/flower props for walk readability
+      for (let i=0;i<4;i++) {
+        const a = i*Math.PI/2;
+        const fx = p.x + Math.cos(a)*1.05;
+        const fz = p.z + Math.sin(a)*1.05;
+        addPropBox(fx,0.22,fz,1.1,0.18,0.08,0xd8c89a,null,a);
+      }
+      for (let i=0;i<3;i++) {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.08,6,6), new THREE.MeshStandardMaterial({color:[0xf4d45e,0xf28ab2,0xffffff][i%3]}));
+        fl.position.set(p.x - 0.5 + i*0.5, 0.2, p.z + 0.55);
+        root.add(fl);
+      }
     }
     for (const c of coops) {
       const p = wpos(c); if (!p) continue;
@@ -471,6 +506,22 @@ export function createMap3D(canvas) {
     if (bus?.route?.length) {
       const pts = bus.route.slice(0, 120).map(pt => { const w=toWorld(pt); return new THREE.Vector3(w.x,0.08,w.z); });
       if (pts.length > 1) root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xd9b24c })));
+    }
+
+    if (walkAvatar?.enabled) {
+      const x = Number(walkAvatar.x) || 0;
+      const z = Number(walkAvatar.z) || 0;
+      const yaw = Number(walkAvatar.yaw) || 0;
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -yaw;
+      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.28, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18 }));
+      shadow.rotation.x = -Math.PI/2; shadow.position.y = 0.03; g.add(shadow);
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.42, 4, 8), new THREE.MeshStandardMaterial({ color: 0x3f63c8, roughness: 0.8 }));
+      body.position.y = 0.39; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf2d2b6, roughness: 0.8 }));
+      head.position.y = 0.76; g.add(head);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0x2f5ea8 }));
+      nose.rotation.x = Math.PI/2; nose.position.set(0, 0.42, 0.22); g.add(nose);
+      root.add(g);
     }
 
     if (selected) {
@@ -558,6 +609,22 @@ export function createMap3D(canvas) {
     controls.update();
     onCameraChange?.();
   }
+
+  function moveBy(forward, strafe) {
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    dir.y = 0;
+    if (dir.lengthSq() < 0.0001) dir.set(0, 0, -1);
+    dir.normalize();
+    const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+    const delta = new THREE.Vector3();
+    delta.addScaledVector(dir, forward);
+    delta.addScaledVector(right, strafe);
+    controls.target.add(delta);
+    camera.position.add(delta);
+    controls.update();
+    onCameraChange?.();
+  }
   function setZoomDistance(distance) {
     const offset = camera.position.clone().sub(controls.target);
     const spherical = new THREE.Spherical().setFromVector3(offset);
@@ -572,12 +639,18 @@ export function createMap3D(canvas) {
     const dir = new THREE.Vector3().subVectors(camera.position, controls.target).setY(0).normalize();
     if (dir.lengthSq() === 0) dir.set(1, 0, 1).normalize();
     if (streetView) {
+      controls.minDistance = 2;
+      controls.maxDistance = 30;
       controls.maxPolarAngle = Math.PI * 0.495;
-      camera.position.copy(controls.target).addScaledVector(dir, 12).setY(6);
+      camera.position.copy(controls.target).addScaledVector(dir, 7).setY(3.2);
+      scene.fog = new THREE.Fog(0xdbe8f2, 35, 220);
     } else {
+      controls.minDistance = 12;
+      controls.maxDistance = 420;
       controls.maxPolarAngle = Math.PI * 0.49;
       const dist = Math.max(20, getZoomDistance());
       camera.position.copy(controls.target).addScaledVector(dir, dist * 0.72).setY(Math.max(16, dist * 0.68));
+      scene.fog = null;
     }
     controls.update();
     onCameraChange?.();
@@ -585,9 +658,10 @@ export function createMap3D(canvas) {
   function getZoomDistance() {
     return camera.position.distanceTo(controls.target);
   }
+  function getCameraPosition() { return { x: camera.position.x, y: camera.position.y, z: camera.position.z }; }
   function isStreetView() { return streetView; }
   function setOnCameraChange(fn) { onCameraChange = fn; }
   controls.addEventListener('change', () => onCameraChange?.());
 
-  return { renderSnapshot, resize, frame, clear, setOnPick, resetCamera, focusOn, rotateBy, setZoomDistance, setStreetView, getZoomDistance, isStreetView, setOnCameraChange };
+  return { renderSnapshot, resize, frame, clear, setOnPick, resetCamera, focusOn, rotateBy, moveBy, setZoomDistance, setStreetView, getZoomDistance, isStreetView, setOnCameraChange, setWalkAvatar, controlsTarget: controls.target, getCameraPosition };
 }
