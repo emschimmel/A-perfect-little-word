@@ -820,7 +820,7 @@ function applyLanguageToStaticUI() {
   set('refresh-events','web.refreshEvents'); set('refresh-events-main','action.refresh');
   set('hdr-event-settings','web.eventNotifications');
   set('hdr-status','label.status');
-  if (el.status && (el.status.textContent === 'Ready.' || el.status.textContent === 'Web basis geladen.' || el.status.textContent === t('web.status.ready'))) el.status.textContent = t('status.ready');
+  if (el.status && (el.status.textContent === 'Ready.' || el.status.textContent === t('web.status.ready'))) el.status.textContent = t('status.ready');
   set('tabbtn-map','tab.map'); set('tabbtn-workers','tab.workers'); set('tabbtn-houses','tab.houses');
   set('tabbtn-buildings','tab.buildings'); set('tabbtn-farms','tab.farms'); set('tabbtn-coops','tab.coops');
   set('tabbtn-main','tab.castle'); set('tabbtn-fair','tab.fair'); set('tabbtn-events','tab.events');
@@ -900,7 +900,7 @@ function setupNewGameForm() {
   for (const key of (difficulties.length ? difficulties : [fallback])) {
     const option = document.createElement('option');
     option.value = key;
-    option.textContent = key;
+    option.textContent = t(`difficulty.${key}`, key);
     select.append(option);
   }
   select.value = difficulties.includes(fallback) ? fallback : (difficulties[0] || fallback);

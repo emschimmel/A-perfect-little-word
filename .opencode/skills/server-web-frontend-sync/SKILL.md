@@ -38,13 +38,13 @@ If OpenCode CLI flags differ on the server, use `OPENCODE_RUN_ARGS` or `OPENCODE
 
 ## Manual sync (when not using script)
 - Read `roles/shared/ui-parity-manifest.md` first; treat it as the parity checklist.
-- **First step:** replace hardcoded user-facing strings in `WebClient/` with localization keys (`i18n.t(...)`). Reuse existing App/shared/WebClient keys where possible; if missing, add keys consistently to WebClient i18n catalogs. Do not create a separate localization list; record keys in `roles/shared/ui-parity-manifest.md` (`label / i18n key`) when relevant.
 - Inspect current `App/` UI/flow changes and relevant shared contract/localization.
 - Inspect current `WebClient/`/`WebServer/` implementation.
 - Apply minimal web-side changes for parity where applicable.
 - Keep GameCore rules in GameCore; no duplicated rules in WebClient.
 - Keep LAN/local-only/session-lock/save behavior intact.
-- **No hardcoded UI strings in WebClient.** Use existing localization keys (`i18n.t(...)` / project localization files).
+- **Translation/i18n/config files are forbidden on this server:** NEVER create, edit, rename, delete, or reformat any translation/localization/i18n/config catalog file (`WebClient/src/i18n/*`, `WebClient/src/i18n.js`, `WebClient/src/config/*`, `Shared/**/i18n*`, `*.lproj/*`, `*Localizable*`, locale/translation catalogs). Do NOT convert config formats (no YAML/other -> JSON).
+- Use existing localization keys/patterns already in the repo only. If a key is missing, do not add/modify catalogs; make the smallest safe web-side fallback and report the missing key.
 - **Test IDs required:** add `data-testid="<manifest test_id>"` to the real WebClient UI elements for manifest rows you touch/implement. Do not rely on hidden placeholder anchors.
 - Update affected `roles/shared/ui-parity-manifest.md` rows (`web_status`/notes/`test_id`) when web UI changes; do not mark `done` without verification evidence.
 

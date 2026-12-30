@@ -254,15 +254,14 @@ Requirements:
 - Preserve the existing macOS app as leading/native implementation; web is an additional frontend.
 - Keep GameCore rules in GameCore (no duplicated rules in WebClient).
 - Keep local-only/LAN behavior and existing save/session/lock behavior intact.
-- For WebClient UI text, keep localization consistent with existing project localization patterns.
 - If something is Mac-only (for example SwiftUI/SceneKit internals with no web equivalent), make no web code change and report why.
-- **First step (before other web UI changes):** find hardcoded user-facing strings in `WebClient/` and replace them with localization keys (`i18n.t(...)`). Reuse existing App/shared/WebClient keys where possible; if a key is missing, add it consistently to the WebClient i18n catalogs (and keep naming aligned with existing project localization). Do not create a separate localization list; record keys in `roles/shared/ui-parity-manifest.md` (`label / i18n key`) when relevant.
-- After that, continue with the requested web frontend sync/parity work.
+- **Translation/i18n/config files are forbidden to change on this server:** NEVER create, edit, rename, delete, or reformat any translation/localization/i18n/config-catalog file. This includes `WebClient/src/i18n/*`, `WebClient/src/i18n.js`, `WebClient/src/config/*`, `Shared/**/i18n*`, `*.lproj/*`, `*Localizable*`, and any locale/translation catalog. Do NOT convert config formats (e.g. do not convert YAML/other config to JSON).
+- For WebClient UI text, use existing localization keys/patterns already present in the repo. Do not add or modify translation keys or catalogs. If a needed key is missing, make the smallest safe web-side change using existing keys/fallback behavior and report the missing key; do not touch translation files.
 - Read `roles/shared/ui-parity-manifest.md` before changing web UI. Use it as the parity checklist for App -> WebClient/WebServer.
 - If you change web UI behavior, update affected rows in `roles/shared/ui-parity-manifest.md` (`web_status`/notes/test_id) to reflect reality; do not mark `done` without verification evidence.
 - If App UI changed but the manifest is missing the affected item, add/update the manifest row too.
-- **Localization required (no hardcoded UI strings):** in WebClient use `i18n.t(...)` / existing key-based localization. Do not add new hardcoded user-facing strings.
 - **Test IDs required:** when adding/changing WebClient UI, put `data-testid="<manifest test_id>"` on the real UI element for the matching row in `roles/shared/ui-parity-manifest.md`. Do not rely on hidden placeholder anchors; replace them with real element test IDs.
+- **Do NOT write/regenerate frontend e2e tests or parity fixture/test artifacts on this server** (`WebClient/e2e/ui-parity.generated.spec.js`, `WebClient/e2e/ui-parity.manifest.json`, Playwright specs, etc.). Mac owns frontend look/tests.
 - After changes, run the smallest relevant verification you can actually run (for WebClient build/lint/tests that exist). If you cannot run something, say so.
 - Do not create git commits yourself; the sync script handles committing after verification.
 PROMPT
@@ -288,7 +287,7 @@ TASK
     echo "Relevant current shared/core/contract files:"
     printf '%s\n' "$SHARED_CHANGED_FILES"
     echo
-    echo "Start by replacing hardcoded user-facing strings in WebClient with localization keys (i18n.t + existing/new keys in WebClient catalogs). Then compare current App/ frontend features/strings/flows with WebClient/WebServer and apply the minimal web changes needed."
+    echo "Compare current App/ frontend features/strings/flows with WebClient/WebServer and apply the minimal web changes needed. NEVER modify i18n/translation/config catalog files on this server; use existing keys only and report missing keys."
   else
     cat <<'TASK'
 Task:
@@ -331,7 +330,7 @@ TASK
     echo
     echo "=== End of diff ==="
     echo
-    echo "Now update only the web frontend as needed. Start by replacing hardcoded user-facing strings in WebClient with localization keys (i18n.t + existing/new keys in WebClient catalogs), then inspect the changed App/ files and the current WebClient/WebServer implementation and make the minimal corresponding web changes."
+    echo "Now update only the web frontend as needed. Inspect the changed App/ files and the current WebClient/WebServer implementation and make the minimal corresponding web changes. NEVER modify i18n/translation/config catalog files on this server; use existing keys only and report missing keys."
   fi
 } > "$PROMPT_FILE"
 
@@ -381,35 +380,22 @@ fi
 
 info "App/ was not modified by this sync."
 
-# Regenerate manifest-driven web E2E fixture/tests after sync.
+# Do NOT regenerate/write frontend e2e tests or fixtures on this server.
+# Mac owns frontend look/tests and e2e test authoring. Only run read-only checks below.
 if [[ -f "$ROOT/scripts/web-ui-parity.py" ]]; then
-  info "Regenerating web UI parity fixture/tests"
-  python3 "$ROOT/scripts/web-ui-parity.py" all || echo "Warning: failed to regenerate web UI parity artifacts" >&2
-fi
-if [[ -f "$ROOT/scripts/web-ui-parity.py" ]]; then
-  attempt=0
-  while true; do
-    info "Checking manifest test-id coverage"
-    TESTID_LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-testid.XXXXXX")"
-    if python3 "$ROOT/scripts/web-ui-parity.py" check >"$TESTID_LOG" 2>&1; then
-      rm -f "$TESTID_LOG"
-      break
-    fi
+  info "Checking manifest test-id coverage (report-only during conversion; set APLW_REQUIRE_TESTIDS=1 to enforce)"
+  TESTID_LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-testid.XXXXXX")"
+  if python3 "$ROOT/scripts/web-ui-parity.py" check >"$TESTID_LOG" 2>&1; then
+    rm -f "$TESTID_LOG"
+  else
     cat "$TESTID_LOG" >&2 || true
-    if [[ "${APLW_REQUIRE_TESTIDS:-1}" != "1" ]]; then
-      echo "Warning: manifest test-id coverage incomplete." >&2
-      rm -f "$TESTID_LOG"
-      break
-    fi
-    if [[ "$attempt" -ge "$MAX_FIX_PASSES" ]]; then
-      rm -f "$TESTID_LOG"
-      echo "Error: manifest test-id coverage check failed after $MAX_FIX_PASSES fix pass(es); not committing." >&2
+    rm -f "$TESTID_LOG"
+    if [[ "${APLW_REQUIRE_TESTIDS:-0}" == "1" ]]; then
+      echo "Error: manifest test-id coverage check failed (APLW_REQUIRE_TESTIDS=1)." >&2
       exit 4
     fi
-    attempt=$((attempt + 1))
-    run_opencode_fix "Manifest test-id coverage failed (attempt $attempt/$MAX_FIX_PASSES). Add real data-testid attributes to WebClient UI elements for missing manifest rows." "$TESTID_LOG"
-    rm -f "$TESTID_LOG"
-  done
+    echo "Warning: manifest test-id coverage incomplete; continuing (conversion mode)." >&2
+  fi
 fi
 
 run_opencode_fix() {
@@ -428,7 +414,9 @@ HARD RULES (must follow):
 - Do not touch GameCore/ or Persistence/ unless explicitly requested.
 - Do not invent game rules or balance numbers.
 - Do not commit/push/rewrite history.
-- No hardcoded user-facing UI strings in WebClient; use i18n.t(...) and existing/new keys in WebClient catalogs.
+- NEVER modify i18n/translation/config catalog files on this server (WebClient/src/i18n/*, WebClient/src/i18n.js, WebClient/src/config/*, Shared i18n, *.lproj, *Localizable*). Do not convert config formats.
+- Use existing i18n keys/patterns only. If a key is missing, do not add it to catalogs; make smallest safe fallback and report missing key.
+- Do NOT write/regenerate frontend e2e tests or parity fixture/test artifacts (Mac owns frontend tests).
 - Work autonomously end-to-end. Do not ask questions.
 
 Task: Fix the failing web verification so code becomes green. Make minimal safe changes.
@@ -544,6 +532,8 @@ fi
 
 info "Auto-committing web frontend changes"
 git add -- WebClient WebServer roles/shared/ui-parity-manifest.md
+# Mac owns frontend e2e/tests/fixtures and server must not stage i18n/config catalogs.
+git reset -q --   WebClient/e2e/ui-parity.generated.spec.js   WebClient/e2e/ui-parity.manifest.json   'WebClient/e2e/*.spec.js'   'WebClient/e2e/*.spec.ts'   WebClient/src/i18n WebClient/src/i18n.js WebClient/src/config   'WebClient/src/**/i18n*' 'WebClient/src/**/locales*' 2>/dev/null || true
 
 STAGED="$(git diff --cached --name-only -- WebClient WebServer roles/shared/ui-parity-manifest.md)"
 if [[ -z "$STAGED" ]]; then
@@ -554,6 +544,15 @@ fi
 # Final safety check: never commit App/ as part of this workflow.
 if git diff --cached --name-only -- App/ | grep -q .; then
   die "Refusing to commit: App/ is staged, which violates the server/web-sync rule."
+fi
+
+# Safety check: server must not touch i18n/translation/config catalogs or e2e parity artifacts.
+FORBIDDEN_CHANGED="$(git diff --cached --name-only --   'WebClient/src/i18n/*' 'WebClient/src/i18n.js' 'WebClient/src/config/*'   'Shared/**/i18n*' 'Shared/**/Localizable*' '*/**/*.lproj/*' '*Localizable*'   'WebClient/e2e/ui-parity.generated.spec.js' 'WebClient/e2e/ui-parity.manifest.json'   'WebClient/e2e/*.spec.js' 'WebClient/e2e/*.spec.ts' || true)"
+if [[ -n "$FORBIDDEN_CHANGED" ]]; then
+  echo "Error: refusing to commit forbidden server-side changes (i18n/config/e2e tests are Mac-owned):" >&2
+  printf '%s
+' "$FORBIDDEN_CHANGED" >&2
+  exit 4
 fi
 
 git commit -m "$COMMIT_MESSAGE"

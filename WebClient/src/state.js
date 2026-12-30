@@ -1,4 +1,7 @@
-import gameConfig from './config/game-config.json';
+import { parse as parseYAML } from 'yaml';
+import gameConfigRaw from '@shared/game-config.yml?raw';
+
+const gameConfig = parseYAML(gameConfigRaw);
 
 function loadJSON(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v ?? fallback; } catch { return fallback; }

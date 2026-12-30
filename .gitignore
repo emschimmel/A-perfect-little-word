@@ -17,6 +17,7 @@ backups/
 /scripts/*/*.txt
 
 # WebClient (LAN web frontend)
+WebClient/test-results/
 WebClient/node_modules/
 WebClient/dist/
 WebClient/.vite/
