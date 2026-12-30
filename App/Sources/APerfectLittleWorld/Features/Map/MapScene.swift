@@ -1156,6 +1156,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         if time > 0, visualBaseline == nil { visualBaseline = time }
         let elapsed = visualPaused ? 0 : min(1, max(0, time - (visualBaseline ?? time)) * visualSpeed * Double(Balance.minutesPerDay) / Balance.realSecondsPerDay)
         VisualMovement.updateFish(in: root, minute: visualMinute + elapsed)
+        VisualMovement.updateMoatCrocodiles(in: root, minute: visualMinute + elapsed)
         if let snapshot = interactionSnapshot { weatherTraces.update(time: time, snapshot: snapshot) }
         let puddleDelta: TimeInterval
         if time > 0 {

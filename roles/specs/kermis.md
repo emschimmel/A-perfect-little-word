@@ -12,18 +12,24 @@ outside click cancels it, without a separate save button.
 Price and attraction-name edits are saved before changing the live setting;
 a failed save leaves the previous value in use.
 Custom attraction names also appear on plaques facing the fair's central aisle;
-unnamed rides do not receive an invented plaque name.
+unnamed rides do not receive an invented plaque name. A small boarding frame at
+the coaster platform's aisle edge carries the plaque and gives the visitor a
+clickable coaster target within reach of the boarding strip; boarding position
+and reach checks are unchanged.
 Interactive validation remains open. The terrain, attendance and rides remain
 incomplete. A solo Walk visitor can request admission to a reserved site and
 start either ride; payment and ride starts are saved before confirmation.
+Decorative placements avoid the immediate approach outside the gate; this does
+not establish a complete Walk route or a safe railway crossing.
 In solo play, eligible residents can visit before or after dinner as a household group;
 children travel with an adult, admission is settled on arrival, and souvenirs
 are selected and purchased separately. Unaffordable admission skips a visit;
 invalid household financial state encountered while evaluating admission stops
 the simulation instead of silently discarding the choice. A household that
 becomes available later in the evening can still make its daily choice if the
-return fits before closing. Two replacement attendants serve free
-portions at the stalls; each portion is counted and paid, with the queen covering
+return fits before closing. A group can choose either food stall if that
+stall's route permits the required meal and return times. Two replacement
+attendants serve free portions at the stalls; each portion is counted and paid, with the queen covering
 any shortfall. A portion served by 18:00 satisfies that resident's dinner once.
 A trip with no surviving group members is cleared without stopping the simulation.
 If a slip delays a group beyond closing, it returns without a late food sale;
@@ -65,6 +71,9 @@ occupied or uncertain. This does not cover every way animals are placed or
 all visible body footprints. Neither observation is clearance for other
 traffic; the queen, Walk visitors and vehicles are not protected and this
 does not establish a safe railway crossing.
+While a resident boundary is closed, an invalid boundary or malformed journey
+index stops entry; malformed routes are not sliced or extrapolated in the
+snapshot instead of implying clearance.
 Resident checks can optionally expand the boundary by a caller-supplied
 whole-grid envelope; the caller must certify that it covers each body and all
 presentation and hidden-resident offsets. The envelope-aware report is
@@ -113,9 +122,17 @@ D-925 permits the temporary railway
 exception only in the player's own village. Ride exclusivity and railway
 safety across participants are not yet established. A request ID cannot be reused for a different
 kind of fair action.
+The LAN village layout does not currently include the reserved fair plot in
+its bounds, so another village's placement may overlap it. Including the plot
+also changes the layout when the fair appears or disappears; active train
+journeys and reserved station positions must be coordinated before relying on
+such a change.
 GameCore has internal, saved group-arrival and souvenir-purchase settlement:
 it checks actual presence, child escorts, household food reserves and fair
 wallet overflow, and records the applicable mood and next-day bonus eligibility.
+Admission and souvenir affordability use the existing risk-scaled one-day
+food-money reserve, based on the last food price or the basic market price;
+the food-price choice for that reserve remains an existing design TODO.
 The child's school-learning bonus and the snapshot's seven-day souvenir
 projection are connected to those records. Some other applicable work remains
 unconnected. The adult bonus
@@ -126,7 +143,8 @@ construction credit.
 Recorded lessons retain the teacher's earned fair bonus even if the teacher
 dies before the lesson is settled.
 Current souvenirs are also shown on awake residents in house, school, workplace
-and market interiors, and on miniature bus passengers on the map; these
+and market interiors, on miniature bus passengers on the map, and on the
+outdoor residents in the simplified castle balcony view; these
 presentations await interactive validation.
 The web host also enables local resident trips and rides, including when
 resuming a saved trip; the web frontend does not yet support Walk mode.
@@ -253,6 +271,14 @@ coordinate frame. Under an active hold, a participant with no local train and
 no train presentation explicitly reports that absence; old idle, stale or
 incomplete reports remain uncertain. This is train-only evidence: it does not
 release a train, establish pedestrian clearance or grant access.
+Later invalid train presentations or updates that contradict a held or absent
+report invalidate the stop round; a held train's travel phase must agree with
+its reported destination as well as its position. Queue changes also invalidate
+earlier clear reports. Delayed updates can therefore invalidate a round
+conservatively; they never release the train hold. An invalid local presentation
+also invalidates local registration and stop evidence. Without a registration
+message to relay the invalidation, the host detects a client-side failure by
+the stop heartbeat timeout, not immediately.
 
 Engine groundwork, not a safe crossing: the opt-in movement boundary can also
 cover the two village buses (`includesBuses`). A parked bus then does not

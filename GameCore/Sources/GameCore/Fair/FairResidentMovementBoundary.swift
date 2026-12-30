@@ -137,7 +137,7 @@ public struct FairResidentMovementBoundary: Codable, Equatable, Sendable {
             guard isValid, validResidentJourney(journey, in: world),
                   position == journey.points[journey.next - 1] else { return true }
         }
-        guard isValid, journey.next >= 1, journey.next < journey.points.count else { return false }
+        guard isValid, journey.next >= 1, journey.next < journey.points.count else { return true }
         let duration = world.journeyStepMinutes(journey, at: journey.next - 1)
         guard duration.isFinite, duration > 0, journey.remainingOnEdge.isFinite,
               journey.remainingOnEdge >= 0, journey.remainingOnEdge <= duration else { return true }
@@ -154,7 +154,8 @@ public struct FairResidentMovementBoundary: Codable, Equatable, Sendable {
         if residentFootprint != nil {
             guard isValid, validResidentJourney(journey, in: world) else { return true }
         }
-        guard isValid, journey.next >= 1, journey.next < journey.points.count else { return false }
+        guard isValid, journey.next >= 1, journey.next <= journey.points.count else { return true }
+        guard journey.next < journey.points.count else { return false }
         var probe = journey
         var minutes = 0.0
         while probe.next < probe.points.count {

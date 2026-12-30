@@ -109,6 +109,8 @@ struct RailCrossingInterlock {
         }
         usedClaimIDs.insert(claim.id)
         waiting.append(claim)
+        clearRound = UUID()
+        confirmedMembers.removeAll()
         return .waiting
     }
 
@@ -150,6 +152,8 @@ struct RailCrossingInterlock {
         }
         guard waiting[index].participantID == participantID else { throw InterlockError.wrongOwner }
         waiting.remove(at: index)
+        clearRound = UUID()
+        confirmedMembers.removeAll()
     }
 
     private static func validID(_ value: String) -> Bool {

@@ -3,6 +3,7 @@
 Status: `Decided` 2026-12-07 by D-343, D-344, D-346, D-347 and D-367–D-375;
 all original Q-C questions are closed. Contract fields were added in v5 (D-399).
 The carriage, stable and courtyard clarifications are D-550–D-552 and D-556–D-557.
+Bridge controls are clarified by D-523 and D-535; safe manual closing remains open.
 Engine and App wiring have focused tests; running-window visual acceptance
 remains open.
 Confirmation owner:
@@ -24,6 +25,13 @@ UI text.
   continue with their saved destination, position, route progress and remaining
   time; the carriage is used on the next trip. A carriage leg retains its saved
   destination and route if the world changes (D-552).
+- New carriage legs to or from the castle follow the straight bridge approach
+  for three grid cells before turning, leaving room for the carriage and
+  horses to clear the bridge. If that road approach is missing or blocked,
+  the leg is unavailable; saved legs are not rerouted.
+- On a carriage return, the bridge is requested before the approach rather
+  than at the final castle edge. The final edge retriggers an open bridge.
+  Occupancy and timer expiry during a long crossing remain unresolved.
 - A new castle stable contains three stalls, water, hay, saddles and decorative
   tools. The third horse stays there while the other two pull the carriage.
   A horse-keeper NPC works with them during the day and has his own bedroom in
@@ -46,8 +54,8 @@ UI text.
 | ID | Requirement | Technical form | Layer |
 |----|-------------|----------------|-------|
 | C-01 | Castle on a hill outside the village, visible on first load | Fixed map anchor `castleHill`; drawn from `CastleView`. No build action in v1; always present because it is the main building (D-369) | Presentation |
-| C-02 | Moat with swimming crocodiles around the hill | Cosmetic moat ring; crocodile count supplied by `CastleView.moatCrocodileCount`; `CastleMoatRule` makes them dangerous only when a character swims in the moat/water (D-343). No land, bridge or bank danger | Presentation + engine rule |
-| C-03 | Drawbridge opens/closes automatically when a character enters or leaves | Automatic in v1; a future available guard controls it instead. `DrawbridgeController` opens for 60 in-game minutes per trigger, resets while open, reverses while closing, and is passable only when open (D-344). Animation duration/angle remain presentation | Shared state + presentation |
+| C-02 | Moat with swimming crocodiles around the hill | Two cosmetic crocodiles swim in the moat. D-343 limits danger to swimming in water; a swimming action and its consequences are not implemented. | Presentation; water danger remains open |
+| C-03 | Drawbridge opens/closes automatically when a character enters or leaves | A trigger opens the bridge for 60 in-game minutes, resets while open, reverses while closing, and it is passable only when open (D-344). Levers open a closed bridge (D-535); safe manual closing remains open (D-523). Animation duration/angle remain presentation | Shared state + presentation |
 | C-04 | Road from the drawbridge to the village | Cosmetic path segment between `castleHill` bridge exit and village paths. Travel time over the road is 0.75× (D-370) | Presentation |
 | C-05 | Ground floor: throne room, luxury kitchen, luxury dining hall | `CastleRoomID.throneRoom`, `.kitchen`, `.diningHall`; luxury styling is UI-owned | Presentation |
 | C-06 | Balcony above the throne room, overlooking the villagers | `.balcony` at `CastleLevel.balcony`; view direction is cosmetic | Presentation |
@@ -66,7 +74,7 @@ UI text.
 | Item | Owner now | Blocked on designer |
 |------|-----------|---------------------|
 | Castle silhouette, moat, crocodiles, bridge rendering, road | Front-end | Crocodiles as gatherable/hunt target; guard-controlled bridge replacement |
-| Bridge open/timer/trigger logic | Engine + shared state | Guards are visual only (D-368); animation timing is presentation |
+| Bridge open/timer/trigger logic | Engine + shared state | Guards are visual only (D-368); safe manual closing needs occupancy and unknown-state handling (D-523); animation timing is presentation |
 | Room drawings, luxury decoration, popup navigation | Front-end | Whether rooms have gameplay effects or capacity |
 | Queen's current room and activity target | Simulation, via contract | Real engine data, not the mockup clock (D-375) |
 | Jester animation and popup row | Front-end + simulation | Seed and queen reaction are decided in D-374 and D-446–D-448 |
@@ -143,8 +151,10 @@ infer the target from a label.
 
 ### Drawbridge
 
-The v1 bridge is automatic. A future available guard replaces the automatic
-trigger; the guard UI and assignment rules are not part of v1 (Q-C05).
+The bridge retains automatic triggers. Levers on both sides open a closed bridge
+(D-535). D-523 also permits manual closing only when nobody occupies it; that
+control remains unimplemented pending occupancy and unknown-state handling.
+The guard UI and assignment rules are not part of v1 (Q-C05).
 
 | From | Event | To | Timer |
 |------|-------|----|-------|
@@ -165,7 +175,7 @@ Rules and edge cases:
 - A trigger while closing reverses the motion; a trigger while opening keeps the
   opening motion and does not add a second timer.
 - `isPassable` is true only in `open`. Opening/closing animation duration and
-  angle are presentation details; no player bridge control appears in v1.
+  angle are presentation details.
 - Travel still follows [`travel-distances.md`](travel-distances.md).
 - The current minute-resolution implementation uses one in-game minute for
   each visual transition. Market route planning reserves this time before
@@ -201,7 +211,7 @@ See `roles/shared/data-contract.md` and `WorldSnapshot.swift` for the current
 | ID | Question |
 |----|----------|
 | ✅ Q-C01 | Answered by D-343: crocodiles are dangerous only when a character swims in the moat/water. They are not gatherable (D-89). |
-| ✅ Q-C02 | Answered by D-344: automatic in v1, guard-controlled later; 60 in-game minutes per trigger, timer reset while open, reverse while closing. Animation duration/angle remains presentation. |
+| ✅ Q-C02 | D-344 specifies automatic triggers, 60 in-game minutes per trigger, timer reset and reversal. D-523/D-535 add player controls; safe manual closing remains open. Animation duration/angle remains presentation. |
 | ✅ Q-C03 (D-369) | Is the castle always present, or tied to main-building existence/level? |
 | ✅ Q-C04 (D-370: 0.75×) | Does the road change travel distance or reachability? |
 | ✅ Q-C05 (D-368: visual only) | Are guards/servants visual only? D-195 says the queen has no staff in v1; a guard-controlled bridge is future only. |
@@ -215,9 +225,9 @@ See `roles/shared/data-contract.md` and `WorldSnapshot.swift` for the current
 | ID | Scenario | Expected result |
 |----|----------|-----------------|
 | T-C01 | Fresh load | Castle hill, moat, bridge and road are visible before any interaction |
-| T-C02 | Crossing in either direction | Bridge opens automatically, stays open 60 in-game minutes, and shows no player control |
+| T-C02 | Crossing in either direction | Bridge opens automatically and stays open 60 in-game minutes from the latest trigger; either lever opens it while closed |
 | T-C03 | Crocodiles | Swimming in the moat is the only danger; land, bank and bridge remain safe |
-| T-C04 | Popup navigation | Every original room and the new stable are reachable from the throne room by doors/stairs only; the stable link remains to be designed |
+| T-C04 | Popup navigation | Every original room and the stable are reachable from the throne room by doors/stairs through the decided courtyard links |
 | T-C05 | Overlay close | X, Escape and backdrop close the popup; door clicks do not start a map drag |
 | T-C06 | Jester placement | Main-building popup row, but no bottom tracker row; selecting the popup row opens his room. No map body or worker-table row (D-367/D-489) |
 | T-C07 | Jester cadence | Animation lasts 15 in-game minutes, then idle for 30; the popup row remains visible |

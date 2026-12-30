@@ -79,22 +79,33 @@ extension GameEngine {
                 available.contains { $0.id == child.id }
             }) else { continue }
             guard let route = fairResidentRoute(from: house.position, site: site),
-                  let longestStallPath = site.residentStallPath(for: .west),
-                  longestStallPath.first == route.points.last,
                   route.minutes.isFinite, route.minutes < Double(Int.max) else { continue }
-            let longestJourney = World.Journey(purpose: .fair, points: longestStallPath)
-            let longestStallMinutes = (0..<(longestStallPath.count - 1)).reduce(0.0) {
-                $0 + world.journeyStepMinutes(longestJourney, at: $1)
+            var stallPlans: [(side: FairFoodStallSide, points: [GridPoint], travelMinutes: Int)] = []
+            for side in [FairFoodStallSide.west, .east] {
+                guard let points = site.residentStallPath(for: side),
+                      points.first == route.points.last else { continue }
+                let journey = World.Journey(purpose: .fair, points: points)
+                let stallMinutes = (0..<(points.count - 1)).reduce(0.0) {
+                    $0 + world.journeyStepMinutes(journey, at: $1)
+                }
+                let totalMinutes = ceil(route.minutes) + ceil(stallMinutes) + 2
+                guard totalMinutes.isFinite, totalMinutes >= 0, totalMinutes < Double(Int.max) else {
+                    world.simulationError = "Invalid fair trip duration."
+                    return
+                }
+                let travelMinutes = Int(totalMinutes)
+                if beforeDinner {
+                    let (arrival, overflow) = world.minute.addingReportingOverflow(travelMinutes)
+                    guard !overflow, arrival <= Balance.dinnerMinute else { continue }
+                }
+                let (roundTrip, overflow) = travelMinutes.multipliedReportingOverflow(by: 2)
+                let (earliestReturn, addOverflow) = world.minute.addingReportingOverflow(roundTrip)
+                guard !overflow, !addOverflow,
+                      earliestReturn < Balance.fairCloseMinute - 1 else { continue }
+                stallPlans.append((side, points, travelMinutes))
             }
-            let longestTravel = ceil(route.minutes) + ceil(longestStallMinutes) + 2
-            guard longestTravel.isFinite, longestTravel < Double(Int.max) else {
-                world.simulationError = "Invalid fair trip duration."
-                return
-            }
-            if beforeDinner {
-                let (arrival, overflow) = world.minute.addingReportingOverflow(Int(longestTravel))
-                guard !overflow, arrival <= Balance.dinnerMinute else { continue }
-            }
+            // D-919: a pre-dinner visit reaches a stall by dinner; all trips return before closing.
+            guard !stallPlans.isEmpty else { continue }
             guard let houseIndex = world.houses.firstIndex(where: { $0.id == house.id }) else {
                 world.simulationError = "Fair household is missing."
                 return
@@ -121,7 +132,8 @@ extension GameEngine {
                 world.simulationError = "Invalid fair admission total."
                 return
             }
-            let stallSide: FairFoodStallSide = Bool.random(using: &world.rng) ? .west : .east
+            let chosenSide: FairFoodStallSide = Bool.random(using: &world.rng) ? .west : .east
+            let stallPlan = stallPlans.first { $0.side == chosenSide } ?? stallPlans[0]
             switch fairHouseIndex(for: house.id, spending: charge) {
             case .success: break
             case .failure(.insufficientFunds): continue
@@ -129,21 +141,8 @@ extension GameEngine {
                 world.simulationError = "Cannot evaluate fair admission: \(error)."
                 return
             }
-            guard let stallPoints = site.residentStallPath(for: stallSide),
-                  stallPoints.first == route.points.last else { continue }
-            let stallJourney = World.Journey(purpose: .fair, points: stallPoints)
-            let stallMinutes = (0..<(stallPoints.count - 1)).reduce(0.0) {
-                $0 + world.journeyStepMinutes(stallJourney, at: $1)
-            }
-            let totalMinutes = ceil(route.minutes) + ceil(stallMinutes) + 2
-            guard totalMinutes.isFinite, totalMinutes < Double(Int.max) else {
-                world.simulationError = "Invalid fair trip duration."
-                return
-            }
-            let travelMinutes = Int(totalMinutes)
-            let (roundTrip, overflow) = travelMinutes.multipliedReportingOverflow(by: 2)
-            let (earliestReturn, addOverflow) = world.minute.addingReportingOverflow(roundTrip)
-            guard !overflow, !addOverflow, earliestReturn < Balance.fairCloseMinute - 1 else { continue }
+            let stallPoints = stallPlan.points
+            let travelMinutes = stallPlan.travelMinutes
             let returnMinute = Balance.fairCloseMinute - travelMinutes - 1
             var trip = World.FairResidentTrip(day: world.day, adultID: escort.id, childIDs: childIDs,
                 homeID: house.id, outwardPoints: route.points, stallPoints: stallPoints,

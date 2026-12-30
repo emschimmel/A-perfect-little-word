@@ -32,4 +32,18 @@ enum VisualMovement {
             }
         }
     }
+
+    static func updateMoatCrocodiles(in root: SCNNode, minute: Double) {
+        guard let water = root.childNode(withName: "castleMoatWater", recursively: false) else { return }
+        let crocodiles = root.childNodes.filter { $0.name == "decorativeMoatCrocodile" }
+        for (index, crocodile) in crocodiles.enumerated() {
+            let side: CGFloat = index.isMultiple(of: 2) ? -1 : 1
+            let angle = phase(minute: minute, rate: 0.2, offset: Double(index) * .pi)
+            crocodile.position.x = water.position.x + side * 1.53
+            crocodile.position.z = water.position.z + side * -0.52 + CGFloat(0.10 * sin(angle))
+            crocodile.eulerAngles.y = side * 0.1
+            crocodile.childNode(withName: "crocodileTail", recursively: false)?.eulerAngles.y =
+                CGFloat(0.25 * sin(angle * 4))
+        }
+    }
 }

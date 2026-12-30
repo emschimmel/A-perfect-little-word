@@ -1,6 +1,22 @@
 import Foundation
 
 extension GameEngine {
+    func prepareQueenReturnBridge(next: GridPoint, usesCarriage: Bool,
+                                  requested: inout Bool) -> Bool {
+        let castle = world.main.position
+        let (offset, overflow) = next.y.subtractingReportingOverflow(castle.y)
+        let carriageApproach = usesCarriage && next.x == castle.x &&
+            !overflow && (1...2).contains(offset)
+        guard next == castle || carriageApproach else { return true }
+        if !requested || (usesCarriage && (world.castleBridge.state == .closed ||
+                                           world.castleBridge.state == .closing ||
+                                           (next == castle && world.castleBridge.state == .open))) {
+            triggerCastleBridge()
+            requested = true
+        }
+        return world.castleBridge.state == .open
+    }
+
     func carriageJourney(from source: GridPoint, to destination: GridPoint,
                          purpose: World.Journey.Purpose) -> World.Journey? {
         guard let formerRoute = route(source, destination) else { return nil }

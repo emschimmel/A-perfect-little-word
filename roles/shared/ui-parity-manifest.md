@@ -75,13 +75,14 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 |---|---|---|---|---|---|---|---|
 | map.canvas | state | 3D village map | `Features/Map/MapScene.swift`, `SceneBuilder.swift` | Renders current world snapshot on 3D map | partial | `map-canvas` | Web uses browser 3D renderer. |
 | map.building.snow | state | n/a | `Features/Map/SceneBuilder.swift` | Show snow on configured building roofs at their current height | partial | `map-building-snow` | Mac presentation awaits interactive validation. |
+| map.castle.crocodiles | state | decorative moat crocodiles | `Features/Map/SceneBuilder.swift`, `VisualMovement.swift` | Animate crocodiles within the castle moat | missing | `map-castle-crocodiles` | Mac presentation awaits interactive validation; no swimming hazard is implied. |
 | map.zoom | slider | `map.mapZoom` | `ContentView` | Zoom map in/out | partial | `map-zoom` | |
 | map.street_view | toggle | `Street view` | `ContentView` | Toggle low-angle/street view mode | partial | `map-street-view` | WebClient uses `label.streetView` key (localized); no Mac street-view camera parity proven. |
 | map.walk_around.enter | button | `map.walkAround` | `ContentView` | Enter walk-around mode | partial | `map-walk-around` | |
 | map.rotate.left | button | `map.rotate.left` | `ContentView` (`mapButton`) | Rotate map left | partial | `map-rotate-left` | |
 | map.rotate.right | button | `map.rotate.right` | `ContentView` (`mapButton`) | Rotate map right | partial | `map-rotate-right` | |
 | map.reset | button | `map.reset` | `ContentView` (`mapButton`) | Reset map orientation/view | partial | `map-reset` | |
-| map.close_popup | button | `map.close` | `ContentView` | Close map popup/meadow picker overlay | partial | `map-close` | Used in multiple overlay contexts. |
+| map.close_popup | button | `map.close` / `action.close` | `ContentView` | Close map popup/meadow picker overlay | partial | `map-close` | Meadow overview uses the standard red close button; visual verification remains open. |
 | map.select.entity | action | select house/building/person/animal | `MapScene` / `ContentView` | Select map entity and open details/focus | partial | `map-select-entity` | |
 | map.focus.entity | action | focus/go-to | `VillageTables` / detail controls | Focus map/camera on selected entity | partial | `map-focus-entity` | |
 | map.follow.worker.stop | button | `action.stop` | `ContentView` | Stop following worker on map | partial | `map-follow-worker-stop` | Visible only while following worker. |
@@ -210,6 +211,8 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | detail.farm | state | farm details | `Features/WorldViews/FarmPresentation.swift` | Farm-specific details/visuals | partial | `detail-farm` | |
 | detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. Food-stall totals with unknown historical editions are shown as unknown; known stalls use the colors of their map canopies. A failed souvenir-price save reports that the price was not changed. |
 | walk.fair.access | state | n/a | `Features/Map/MapScene.swift` | Close fair access and safely remove the visitor when admission is revoked | missing | `walk-fair-access` | Emergency repositioning excludes the known track corridor with a collision margin, including after a disconnect. Mac presentation awaits interactive validation. |
+| walk.fair.approach | state | n/a | `Features/Map/FairSiteScenery.swift` / `SceneBuilder.swift` | Keep scenery away from the fair gate approach | missing | `walk-fair-approach` | Two rows of cells before the gate are reserved from decorative placements while the site is present; this does not establish a complete access route or railway safety. |
+| walk.fair.coaster_boarding | state | n/a | `Features/Map/FairRideNodeBuilder.swift` | Show a clickable coaster boarding frame within reach of the boarding strip | missing | `walk-fair-coaster-boarding` | The car and rails are beyond the 1.2 reach from most of the strip; the frame posts are within it. Boarding position and reach checks are unchanged; Mac presentation awaits interactive validation. |
 | walk.fair.ride_notice | state | `fair.ride.unavailable`, `fair.ride.finishError` | `Application/APerfectLittleWorldApp.swift` | Distinguish unavailable rides and failed ride completion from unavailable entry | missing | `walk-fair-ride-notice` | Mac presentation awaits interactive validation. |
 | walk.fair.stall_staff | state | fair food-stall staffing | `Features/Map/MapScene.swift` | Show the assigned resident behind an open, staffed food stall | missing | `walk-fair-stall-staff` | Mac presentation awaits interactive validation. |
 
@@ -253,7 +256,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.hotel.sleep | state | n/a | `WalkHotelInterior.swift` / `LANInteriorPresence.swift` | Show a local or shared sleeping visitor beneath the duvet without weather-driven scene replacement | partial | `walk-hotel-sleep` | Mac presentation awaits interactive validation. |
 | walk.castle.leave_carriage | button | `castle.carriage.leave` | `WalkCastleInterior.swift` | Leave carriage in castle context | partial | `walk-castle-leave-carriage` | |
 | castle.room.navigate | button | room/door/stairs labels | `CastleInterior.swift` | Navigate castle room/stair/door target | partial | `castle-room-navigate` | Popup stair openings have back walls; visual verification remains open. |
-| castle.balcony.village | state | snapshot village and residents | `CastleInterior.swift` | Show the snapshot village and outdoor residents from the balcony | missing | `castle-balcony-village` | Walk view refreshes on village and resident changes; visual verification remains open. |
+| castle.balcony.village | state | snapshot village and residents | `CastleInterior.swift` | Show the snapshot village and outdoor residents from the balcony | missing | `castle-balcony-village` | Walk view refreshes on village, resident and souvenir changes; visual verification remains open. |
 | castle.jester.go | button | jester room title | `CastleInterior.swift` | Go to jester location | partial | `castle-jester-go` | |
 | castle.groom.go | button | groom place title | `CastleInterior.swift` | Go to groom location | partial | `castle-groom-go` | |
 | castle.queen_activity.open | button | queen activity text | `CastleInterior.swift` | Open queen destination/activity | partial | `castle-queen-activity` | |
@@ -332,7 +335,7 @@ Each scanned control occurrence is mapped to a manifest row ID or a contextual m
 | 16 | `App/Sources/APerfectLittleWorld/Application/APerfectLittleWorldApp.swift:2783` | `walk.meadowHorseMenu = MeadowHorseMenu(id: id, name: name)` | game.new.menu/coop.add_chick (contextual menu) |
 | 17 | `App/Sources/APerfectLittleWorld/Application/APerfectLittleWorldApp.swift:3281` | `Button("\(Int(speed))×") { controller.setSpeed(speed) }` | topbar.speed.preset |
 | 18 | `App/Sources/APerfectLittleWorld/Application/APerfectLittleWorldApp.swift:3307` | `Slider(value: Binding(` | topbar.speed.slider/map.zoom/walk.zoom/castle.room.navigate (contextual slider) |
-| 19 | `App/Sources/APerfectLittleWorld/Application/APerfectLittleWorldApp.swift:3388` | `Button(preferences.text("map.close")) { selectedMeadowID = nil }` | map.close_popup |
+| 19 | `App/Sources/APerfectLittleWorld/Application/APerfectLittleWorldApp.swift:3522` | `PopupCloseButton { selectedMeadowID = nil }` | map.close_popup |
 | 20 | `App/Sources/APerfectLittleWorld/Application/APerfectLittleWorldApp.swift:3444` | `Button(preferences.text("map.close")) {` | map.close_popup |
 | 21 | `App/Sources/APerfectLittleWorld/Application/APerfectLittleWorldApp.swift:3617` | `Slider(value: Binding(` | topbar.speed.slider/map.zoom/walk.zoom/castle.room.navigate (contextual slider) |
 | 22 | `App/Sources/APerfectLittleWorld/Application/APerfectLittleWorldApp.swift:3624` | `Toggle("Street view", isOn: $mapLowAngle)` | map.street_view |

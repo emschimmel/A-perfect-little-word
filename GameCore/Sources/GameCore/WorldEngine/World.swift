@@ -1081,8 +1081,10 @@ public struct World: Codable, Sendable {
         let isOutdoors = (person.position != nil || feastStallPosition != nil) && !person.isDead && !isInsideWorkplace &&
             diningRestaurant == nil && !isOnBus
         // A malformed saved route must not be extrapolated or sliced as if it
-        // were a verified resident path when an envelope is in use.
-        let invalidBoundaryJourney = !person.isDead && fairResidentMovementBoundary?.hasResidentFootprint == true &&
+        // were a verified resident path when a boundary can stop entry.
+        let invalidBoundaryJourney = !person.isDead &&
+            (fairResidentMovementBoundary?.hasResidentFootprint == true ||
+             fairResidentMovementBoundary?.stopsNewEntry == true) &&
             (person.journey.map { journey in
                 !fairResidentMovementBoundary!.validResidentJourney(journey, in: self) ||
                     person.position != journey.points[journey.next - 1]

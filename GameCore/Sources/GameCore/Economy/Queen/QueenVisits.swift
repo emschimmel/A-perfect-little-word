@@ -161,9 +161,9 @@ extension GameEngine {
                     visit.bridgeRequested = false
                     continue
                 }
-                if visit.phase == .returning && b == world.main.position && journey.remainingOnEdge == 0 {
-                    if !visit.bridgeRequested { triggerCastleBridge(); visit.bridgeRequested = true }
-                    guard world.castleBridge.state == .open else { break }
+                if visit.phase == .returning && journey.remainingOnEdge == 0 {
+                    guard prepareQueenReturnBridge(next: b, usesCarriage: visit.usesCarriage == true,
+                                                   requested: &visit.bridgeRequested) else { break }
                 }
                 if journey.remainingOnEdge == 0 {
                     journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)

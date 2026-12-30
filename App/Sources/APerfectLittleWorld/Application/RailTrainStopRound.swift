@@ -107,8 +107,29 @@ struct RailTrainStopRound {
     func allStopped(now: TimeInterval, maximumAge: TimeInterval) -> Bool {
         guard !isInvalidated, now.isFinite, maximumAge.isFinite, maximumAge > 0,
               Set(reports.keys) == Set(members.keys),
-              Set(receivedAt.keys) == Set(members.keys) else { return false }
+              Set(receivedAt.keys) == Set(members.keys),
+              reports.values.allSatisfy({ $0.kind != .idle }) else { return false }
         return receivedAt.values.allSatisfy { now >= $0 && now - $0 <= maximumAge }
+    }
+
+    /// Later presentation updates can disprove a report, never establish one.
+    func contradictsReport(participantID: String, presentation: LANTravellerPresentation?) -> Bool {
+        guard let report = reports[participantID] else { return false }
+        if let presentation, !presentation.isValid { return true }
+        let isTrain = presentation.map {
+            $0.phase == .travellingToPeer || $0.phase == .returningHome
+        } ?? false
+        switch report.kind {
+        case .idle, .noTrain:
+            return isTrain
+        case .held:
+            guard isTrain, let presentation, let x = presentation.x, let z = presentation.z,
+                  let stoppedX = report.x, let stoppedZ = report.z else { return true }
+            let expectedPhase: LANTravellerPresentation.Phase =
+                report.route.last == participantID ? .returningHome : .travellingToPeer
+            return presentation.phase != expectedPhase ||
+                abs(x - stoppedX) > 1e-6 || abs(z - stoppedZ) > 1e-6
+        }
     }
 
     /// Train-only diagnostic in the geometry's local coordinate frame.
