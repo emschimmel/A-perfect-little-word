@@ -71,7 +71,7 @@ Bronreferentie: `App/Sources/APerfectLittleWorld/Features/WalkAround/*` + `WebCl
 ## Niet-kaart UI (4 slices, na kaart/walk waar logisch)
 | ID | Status | Slice | Resultaat / check |
 |---|---|---|---|
-| U1 | ⬜ | Tabellen read-only | Workers/houses/buildings/farms/coops/castle/events tonen snapshot correct. |
+| U1 | 🔄 | Tabellen read-only | Bezig: events/kolommen/testids uitlijnen op manifest; snapshot-tabellen zichtbaar en consistent. |
 | U2 | ⬜ | Details + basisacties | Selectie/details en bestaande commands werken. |
 | U3 | ⬜ | Settings/sessiebeheer | Open/create/rename/delete/settings flow werkt. |
 | U4 | ⬜ | Status/meldingen/polish | Duidelijke states; geen kapotte knoppen. |

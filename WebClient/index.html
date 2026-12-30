@@ -45,6 +45,7 @@
         <button class="tab" data-tab="farms" id="tabbtn-farms" data-testid="tab-farms"><span class="dot" style="background:#a5bf4a"></span><span data-i18n="nav.farms"></span></button>
         <button class="tab" data-tab="coops" id="tabbtn-coops" data-testid="tab-coops"><span class="dot" style="background:#f2c94a"></span><span data-i18n="nav.coops"></span></button>
         <button class="tab" data-tab="main" id="tabbtn-main" data-testid="tab-castle"><span class="dot" style="background:#d4a72c"></span><span data-i18n="nav.castle"></span></button>
+        <button class="tab" data-tab="fair" id="tabbtn-fair" data-testid="tab-fair"><span class="dot" style="background:#f08ab8"></span><span data-i18n="nav.fair"></span></button>
         <button class="tab" data-tab="events" id="tabbtn-events" data-testid="tab-events"><span class="dot" style="background:#e97aa8"></span><span data-i18n="nav.events"></span></button>
         <button id="menu-toggle" class="menu-toggle secondary" aria-expanded="false" aria-controls="menu-items" type="button" style="display:none;"><span id="menu-toggle-label"></span></button>
         <div id="menu-items" style="display:none"></div>
@@ -151,15 +152,18 @@
           <div class="row" style="margin-bottom:10px;">
             <button id="refresh-events" class="secondary btn" data-i18n="web.refreshEvents"></button>
             <button id="refresh-events-main" class="secondary btn" data-i18n="action.refresh"></button>
-            <select id="event-severity" data-testid="events-severity-filter"><option value="" id="opt-events-all-sev" data-i18n="web.all"></option><option value="error" id="opt-events-error" data-i18n="error"></option><option value="normal" id="opt-events-normal" data-i18n="web.type"></option></select>
-            <select id="event-type" data-testid="events-type-filter"><option value="" id="opt-events-all-types" data-i18n="web.all"></option></select>
+            <select id="event-severity" data-testid="events-filter-severity"><option value="" id="opt-events-all-sev" data-i18n="web.all"></option><option value="error" id="opt-events-error" data-i18n="error"></option><option value="normal" id="opt-events-normal" data-i18n="web.type"></option></select>
+            <select id="event-type" data-testid="events-filter-type"><option value="" id="opt-events-all-types" data-i18n="web.all"></option></select>
           </div>
-          <div class="table-wrap"><table id="events-main" class="clickable" data-testid="events-row"><thead><tr><th id="th-e-day" data-i18n="web.day"></th><th id="th-e-time" data-i18n="web.time"></th><th id="th-e-severity" data-i18n="web.severity"></th><th id="th-e-type" data-i18n="web.type"></th><th id="th-e-details" data-i18n="web.details"></th></tr></thead><tbody></tbody></table></div>
+          <div class="table-wrap"><table id="events-main" class="clickable" data-testid="events-row"><thead><tr><th id="th-e-day" data-testid="events-col-day" data-i18n="web.day"></th><th id="th-e-time" data-testid="events-col-time" data-i18n="web.time"></th><th id="th-e-severity" data-testid="events-col-severity" data-i18n="web.severity"></th><th id="th-e-type" data-i18n="web.type"></th><th id="th-e-details" data-testid="events-col-details" data-i18n="web.details"></th></tr></thead><tbody></tbody></table></div>
           <div id="events" class="hidden"></div>
         </div>
 
-        <!-- hidden compat panels/controls used by JS -->
-        <div id="tab-fair" class="tab-panel hidden"><div id="fair-panel"></div></div>
+        <div id="tab-fair" class="tab-panel hidden">
+          <h2 class="panel-title" id="hdr-fair" data-i18n="nav.fair"></h2>
+          <p class="panel-sub" data-i18n="fair.subtitle"></p>
+          <div id="fair-panel" class="subtle" data-testid="detail-fair"></div>
+        </div>
       </div>
     </div>
 

@@ -48,7 +48,7 @@ export function renderEvents(events, opts = {}) {
   const render = (tEl, asTable) => {
     tEl.innerHTML = '';
     if (!list.length) {
-      tEl.innerHTML = asTable ? `<tr><td colspan="4" class="subtle">${esc(t('web.noEvents'))}</td></tr>` : `<li class="subtle">${esc(t('web.noEvents'))}</li>`;
+      tEl.innerHTML = asTable ? `<tr><td colspan="5" class="subtle">${esc(t('web.noEvents'))}</td></tr>` : `<li class="subtle">${esc(t('web.noEvents'))}</li>`;
       return;
     }
     for (const ev of list) {
@@ -59,7 +59,7 @@ export function renderEvents(events, opts = {}) {
       const kindLabel = typeLabel(ev.type);
       if (asTable) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(sevLabel)}</td><td><div class="subtle">${esc(icon)} ${esc(kindLabel)}</div><div>${esc(ev.text || t('web.noEvents'))}</div></td>`;
+        tr.innerHTML = `<td data-testid="events-col-day">${esc(ev.day ?? '-')}</td><td data-testid="events-col-time">${esc(time)}</td><td data-testid="events-col-severity">${esc(sevLabel)}</td><td>${esc(icon)} ${esc(kindLabel)}</td><td data-testid="events-col-details">${esc(ev.text || t('web.noEvents'))}</td>`;
         tEl.append(tr);
       } else {
         const li = document.createElement('li');
