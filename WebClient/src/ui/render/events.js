@@ -11,6 +11,20 @@ const KIND_ICON = {
   buildingWorkStarted:'🛠️', coopLifecycle:'🐔', slippedOnIce:'🧊', immigrationArrival:'🧳', busInstructionFailed:'🚌', busJourneyFailed:'🚌'
 };
 
+const TYPE_KEY = {
+  villagerDeath:'event.kind.death', queenIntervention:'event.kind.intervention', starvationWarning:'event.kind.hungerWarning',
+  buildingCollapse:'event.kind.collapse', starvationRecovery:'event.kind.hungerRecovery', buildingCompleted:'event.kind.buildingDone',
+  buildingUpgradeCompleted:'event.kind.upgradeDone', constructionAbandoned:'event.kind.abandoned', gatheringChest:'event.kind.chest',
+  catCatchesMouse:'event.kind.catHunt', mouseAppearsOrDies:'event.kind.mouseLifecycle', buildingWorkStarted:'event.kind.workStarted',
+  jobOrStudyAssignment:'event.kind.assignment', catAssignedOrRehomed:'event.kind.catAssignment', slippedOnIce:'event.kind.iceSlip',
+  immigrationArrival:'event.kind.immigration', pregnancyStarted:'event.kind.pregnancy', busInstructionFailed:'event.kind.busOrderFailed',
+  busJourneyFailed:'event.kind.busTripFailed'
+};
+
+function typeLabel(type) {
+  return t(TYPE_KEY[type] || `event.kind.${type}`, type || '');
+}
+
 function fmtTime(minuteOfDay){
   const m = Math.max(0, Number(minuteOfDay || 0));
   return `${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
@@ -29,7 +43,8 @@ export function renderEvents(events, opts = {}) {
   const targets = [el.events, el.eventsMain].filter(Boolean);
   let list = [...(events || [])].filter((e) => isEventSubscribed(e.type));
   if (opts.severity) list = list.filter((e) => effectiveSeverity(e) === opts.severity);
-  if (opts.type) list = list.filter((e) => String(e.type || '').toLowerCase().includes(opts.type.toLowerCase()));
+  if (opts.type) list = list.filter((e) => String(e.type || '') === opts.type);
+  syncEventTypeOptions(events || [], opts.type || '');
   const render = (tEl, asTable) => {
     tEl.innerHTML = '';
     if (!list.length) {
@@ -41,24 +56,16 @@ export function renderEvents(events, opts = {}) {
       const icon = KIND_ICON[ev.type] || '•';
       const sev = effectiveSeverity(ev);
       const sevLabel = sev ? t(`events.severity.${sev}`, sev) : '-';
-      const typeLabel = t({
-        villagerDeath:'event.kind.death', queenIntervention:'event.kind.intervention', starvationWarning:'event.kind.hungerWarning',
-        buildingCollapse:'event.kind.collapse', starvationRecovery:'event.kind.hungerRecovery', buildingCompleted:'event.kind.buildingDone',
-        buildingUpgradeCompleted:'event.kind.upgradeDone', constructionAbandoned:'event.kind.abandoned', gatheringChest:'event.kind.chest',
-        catCatchesMouse:'event.kind.catHunt', mouseAppearsOrDies:'event.kind.mouseLifecycle', buildingWorkStarted:'event.kind.workStarted',
-        jobOrStudyAssignment:'event.kind.assignment', catAssignedOrRehomed:'event.kind.catAssignment', slippedOnIce:'event.kind.iceSlip',
-        immigrationArrival:'event.kind.immigration', pregnancyStarted:'event.kind.pregnancy', busInstructionFailed:'event.kind.busOrderFailed',
-        busJourneyFailed:'event.kind.busTripFailed'
-      }[ev.type] || `event.kind.${ev.type}`, ev.type || '');
+      const kindLabel = typeLabel(ev.type);
       if (asTable) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(sevLabel)}</td><td><div class="subtle">${esc(icon)} ${esc(typeLabel)}</div><div>${esc(ev.text || t('web.noEvents'))}</div></td>`;
+        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(sevLabel)}</td><td><div class="subtle">${esc(icon)} ${esc(kindLabel)}</div><div>${esc(ev.text || t('web.noEvents'))}</div></td>`;
         tEl.append(tr);
       } else {
         const li = document.createElement('li');
         const meta = document.createElement('div');
         meta.className = 'meta';
-        meta.textContent = `${t('web.day')} ${ev.day ?? '-'} ${time} · ${sevLabel} · ${icon} ${typeLabel}`;
+        meta.textContent = `${t('web.day')} ${ev.day ?? '-'} ${time} · ${sevLabel} · ${icon} ${kindLabel}`;
         const text = document.createElement('div');
         text.textContent = ev.text || t('web.noEvents');
         li.append(meta, text);
@@ -68,4 +75,34 @@ export function renderEvents(events, opts = {}) {
   };
   // sidebar keeps list, main uses table body if it's tbody
   for (const tEl of targets) render(tEl, tEl.tagName === 'TBODY');
+}
+
+function syncEventTypeOptions(events, selectedType) {
+  const sel = document.getElementById('event-type');
+  if (!sel) return;
+  const types = [...new Set((events || []).map((e) => e?.type).filter(Boolean))].sort((a,b)=>typeLabel(a).localeCompare(typeLabel(b)));
+  const wanted = ['', ...types];
+  const existing = [...sel.options].map((o) => o.value);
+  const same = existing.length === wanted.length && existing.every((v, i) => v === wanted[i]);
+  if (!same) {
+    sel.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.dataset.i18n = 'web.all';
+    all.textContent = t('web.all');
+    sel.append(all);
+    for (const type of types) {
+      const opt = document.createElement('option');
+      opt.value = type;
+      opt.textContent = typeLabel(type);
+      sel.append(opt);
+    }
+  } else {
+    const all = sel.querySelector('option[value=""]');
+    if (all) all.textContent = t('web.all');
+    for (const opt of sel.options) {
+      if (opt.value) opt.textContent = typeLabel(opt.value);
+    }
+  }
+  sel.value = wanted.includes(selectedType) ? selectedType : '';
 }
