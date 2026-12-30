@@ -44,7 +44,7 @@ exclusive ride access or permission to cross. The visiting world can also save
 outgoing admission, food and ride requests and their matching replies, so
 retries after reload retain the same request ID. LAN protocol 42 can retransmit
 pending requests and recover previously saved successful receipts, saving
-before replying or acknowledging. New remote actions are still refused: LAN
+before sending, replying or acknowledging. New remote actions are still refused: LAN
 transport does not establish physical access, ride exclusivity or railway
 safety. Walk interactions are not connected. A request ID cannot be reused
 for a different kind of fair action.
@@ -56,6 +56,9 @@ projection are connected to those records. Some other applicable work remains
 unconnected. The adult bonus
 is applied to ordinary gathering, crafting, farming, construction and teaching,
 as well as divine gathering, crafting, farming and construction.
+Current souvenirs are also shown on awake residents in house, school, workplace
+and market interiors, and on miniature bus passengers on the map; these
+presentations await interactive validation.
 GameCore initializes and saves per-edition attraction and food-stall count
 storage when its calendar reaches an edition. Older saves acquire empty counts
 without inventing historical visits or sales.
@@ -135,9 +138,10 @@ The shared festival mood rules remain a separate unresolved dependency.
 - Establish exact safe site dimensions and access clear of tracks, plus the
   coaster's Walk-mode ride interaction and pause/exit behavior.
 - Extend resident visits, meal service and souvenir purchases to multiplayer
-  without bypassing escort, affordability or railway-safety rules. Food
-  requests still need authenticated transport, physical counter validation
-  and durable saving before the caller acknowledges the result.
+  without bypassing escort, affordability or railway-safety rules. Recovery
+  of saved food receipts uses authenticated LAN transport; new food requests
+  still need physical counter validation and durable settlement before the
+  caller acknowledges the result.
 - Verify the connected solo meal, staffing and souvenir flows interactively;
   any additional fair events remain to be detailed.
 - Connect visitor admission to validated entrance and durable LAN request

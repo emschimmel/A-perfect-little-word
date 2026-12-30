@@ -256,6 +256,7 @@ struct MarketInteriorBuilder {
         figure(group, prefix: "seller",
                clothing: WorkerFigureAppearance.clothingHex(for: person),
                skin: WorkerFigureAppearance.skinHex(for: person))
+        FairSouvenirScenery.add(to: group, kind: person.fairSouvenir, partyHatCenterY: 1.17)
         box(group, "sellerApron", 0.24, 0.3, 0.035, 0, 0.49, 0.13, "#f1dfbf")
     }
     private func figure(_ root: SCNNode, prefix: String, clothing: String, skin: String) {

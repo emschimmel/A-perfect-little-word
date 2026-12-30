@@ -223,6 +223,8 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.bus.choose | button | `walk.bus.choose` | `WalkBusRoute.swift` | Choose bus ride option | partial | `walk-bus-choose` | |
 | walk.bus.close | button | popup close | `WalkBusRoute.swift` | Close bus UI | partial | `walk-bus-close` | |
 | walk.bus.passenger.souvenir | state | n/a | `WalkBusRideScene.swift` | Show a passenger's current souvenir | missing | `walk-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |
+| map.bus.passenger.souvenir | state | n/a | `SceneBuilder.swift` | Show a bus passenger's current souvenir on the map | missing | `map-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |
+| walk.interior.resident.souvenir | state | n/a | `BuildingInterior.swift` / `WorkplaceInterior.swift` / `MarketInterior.swift` | Show a resident's current souvenir indoors | missing | `walk-interior-resident-souvenir` | Refresh on snapshot changes; hidden while sleeping. Mac presentation awaits interactive validation. |
 | walk.train.close | button | popup close | `WalkTrainRoute.swift` | Close train UI | partial | `walk-train-close` | |
 | walk.newspaper.open | button | newspaper action | `WalkNewspaperView.swift` | Open newspaper | partial | `walk-newspaper-open` | |
 | walk.newspaper.close | button | popup close | `WalkNewspaperView.swift` | Close newspaper | partial | `walk-newspaper-close` | |

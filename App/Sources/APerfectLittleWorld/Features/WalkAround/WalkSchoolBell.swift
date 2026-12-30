@@ -463,6 +463,7 @@ final class WalkSchoolBellRun {
         _ = part("angryMouth", SCNBox(width: 0.09, height: 0.025, length: 0.02,
                                       chamferRadius: 0),
                  SCNVector3(0, 0.95, 0.175), Palette.color("#9b3434"))
+        FairSouvenirScenery.add(to: figure, kind: worker.fairSouvenir, partyHatCenterY: 1.37)
         return figure
     }
 }

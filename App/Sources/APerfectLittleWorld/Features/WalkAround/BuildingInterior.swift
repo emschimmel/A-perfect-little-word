@@ -1271,6 +1271,9 @@ struct BuildingInteriorBuilder {
             eye.geometry?.firstMaterial?.diffuse.contents = Palette.color("#44342f"); group.addChildNode(eye)
         }
         box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
+        if !showsSleeping(person) {
+            FairSouvenirScenery.add(to: group, kind: person.fairSouvenir, partyHatCenterY: 1.27)
+        }
         if isSchool && floor == -1 && person.activity == .playing {
             // Cosmetic movement in place: the snapshot says the child is
             // playing here, but does not say which equipment they are using.

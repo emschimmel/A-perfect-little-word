@@ -1151,9 +1151,11 @@ struct WorkplaceInteriorBuilder {
             }
             box(group, "farmerBody", 0.46, 0.48, 0.3, 0, 0.58, 0, clothing)
             box(group, "farmerApron", 0.3, 0.4, 0.04, 0, 0.52, 0.17, "#d0ae77")
-            cylinder(group, "strawHatBrim", 0.34, 0.06, 0, 1.16, 0, "#d7b76c")
-            cylinder(group, "strawHatCrown", 0.2, 0.15, 0, 1.25, 0, "#e5cb85")
-            box(group, "hatBand", 0.38, 0.045, 0.39, 0, 1.19, 0, "#866a43")
+            if person.fairSouvenir != .partyHat {
+                cylinder(group, "strawHatBrim", 0.34, 0.06, 0, 1.16, 0, "#d7b76c")
+                cylinder(group, "strawHatCrown", 0.2, 0.15, 0, 1.25, 0, "#e5cb85")
+                box(group, "hatBand", 0.38, 0.045, 0.39, 0, 1.19, 0, "#866a43")
+            }
         } else {
             box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, clothing)
             for x: Float in [-1, 1] {
@@ -1182,6 +1184,7 @@ struct WorkplaceInteriorBuilder {
             box(group, "eye", 0.045, 0.05, 0.025, x, 0.93, 0.2, "#41352d")
         }
         box(group, "smile", 0.1, 0.025, 0.025, 0, 0.84, 0.216, "#ad7065")
+        FairSouvenirScenery.add(to: group, kind: person.fairSouvenir, partyHatCenterY: 1.27)
         return group
     }
     private func birdFigure(_ root: SCNNode, bird: CoopAnimalView, position: SCNVector3, sitting: Bool, trough: CoopTrough?) {
