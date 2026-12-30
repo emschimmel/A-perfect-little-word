@@ -81,20 +81,20 @@ per onderdeel, geen doorlooptijd. Open ontwerpkeuzes staan uitsluitend in de
 
 | Onderdeel | Status | Tijd |
 |---|---|---:|
-| 🟡 Kermis-tab: kas, prijzen en attractienamen | Deels | 0–30 min |
+| 🟡 Kermis-tab: kas, prijzen en attractienamen | Deels | 15–30 min |
 | ⬜ Terrein en bereikbaarheid | Open | 1–3 uur |
 | 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur |
 | 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen |
 | ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen |
-| ⬜ Bezoek en begeleiding | Open | 1–4 uur |
-| 🟡 Entree en kermiskas | Deels | 1–4 uur |
-| ⬜ Voedselkramen en maaltijden | Open | 1–3 uur |
+| ⬜ Bezoek en begeleiding | Open | 30 min–2 uur |
+| 🟡 Entree en kermiskas | Deels | 30 min–2 uur |
+| ⬜ Voedselkramen en maaltijden | Open | 30 min–2 uur |
 | ⬜ Stemming en bonussen | Open | 2–6 uur |
-| ⬜ Souveniraankopen | Open | 1–3 uur |
-| 🟡 Statistieken verzamelen | Deels | 0–30 min |
+| ⬜ Souveniraankopen | Open | 30–90 min |
+| 🟡 Statistieken verzamelen | Deels | 15–30 min |
 | 🟡 Opslaan en herstel | Deels | 2–8 uur |
 | 🟡 Snapshotcontract en compatibiliteit | Deels | 1–4 uur |
-| ⬜ Zichtbare souvenirs | Open | 30–90 min |
+| ⬜ Zichtbare souvenirs | Open | 15–45 min |
 | ⬜ Multiplayer-integratie | Open | 2–5 dagen |
 | ⬜ Integratie en gebruikersvalidatie | Open | 1–3 dagen |
 

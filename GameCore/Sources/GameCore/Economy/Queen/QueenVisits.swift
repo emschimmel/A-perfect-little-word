@@ -92,6 +92,13 @@ extension GameEngine {
                     return
                 }
                 if world.castleBridge.state == .open {
+                    if let boundary = world.fairResidentMovementBoundary, boundary.holdsQueenTrips,
+                       boundary.stopsQueenStart(points: queenVisitPotentialPoints(visit)) {
+                        visit.phase = .done
+                        visit.journey = nil
+                        world.queenVisitTrip = visit
+                        return
+                    }
                     visit.phase = .outbound
                     visit.journey = currentPaceLeg(visit.journey)
                 }
@@ -107,6 +114,12 @@ extension GameEngine {
                     return
                 }
                 if world.castleBridge.state == .open {
+                    if let boundary = world.fairResidentMovementBoundary, boundary.holdsQueenTrips,
+                       boundary.stopsQueenStart(points: queenVisitPotentialPoints(visit)) {
+                        visit.phase = .done
+                        world.queenVisitTrip = visit
+                        return
+                    }
                     visit.phase = .outbound
                     visit.journey = .init(purpose: .workplace, points: outward.points)
                 }

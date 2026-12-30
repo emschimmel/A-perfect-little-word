@@ -31,7 +31,7 @@ extension GameEngine {
     func advanceDivineWorkJourney(_ i: Int, journey: inout World.Journey) {
         var time = 1.0
         while journey.next < journey.points.count && time > 0 {
-            if world.fairResidentMovementBoundary?.stops(journey, in: world) == true { break }
+            if world.fairResidentMovementBoundary?.stops(journey, position: world.people[i].position, in: world) == true { break }
             let to = journey.points[journey.next]
             if journey.remainingOnEdge == 0 {
                 journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)

@@ -11,42 +11,62 @@ extension GameEngine {
     func carriageJourney(from source: GridPoint, to destination: GridPoint,
                          formerTravelMinutes: Double,
                          purpose: World.Journey.Purpose) -> World.Journey? {
+        guard source != destination else { return nil }
         let roadCells = Set(world.roads).union([world.main.position])
         let blocked = StarterLayout.waterCells
             .union(world.houses.map(\.position))
             .union(world.buildings.map(\.position))
             .union(world.trainStation.map { [$0.position] } ?? [])
             .subtracting([world.main.position])
-        let starts = carriageAccessPoints(for: source, roads: roadCells, blocked: blocked)
-        let ends = carriageAccessPoints(for: destination, roads: roadCells, blocked: blocked)
+        let castle = world.main.position
+        let usesBridge = source == castle || destination == castle
+        var bridgeApproach: [GridPoint] = []
+        if usesBridge {
+            // D-551: keep the complete carriage straight until it has cleared
+            // the drawbridge and bank. Existing saved legs are not replanned.
+            for offset in 0...3 {
+                let (y, overflow) = castle.y.addingReportingOverflow(offset)
+                guard !overflow else { return nil }
+                let point = GridPoint(x: castle.x, y: y)
+                guard roadCells.contains(point), !blocked.contains(point) else { return nil }
+                bridgeApproach.append(point)
+            }
+        }
+        let roadNetwork = usesBridge ? roadCells.subtracting(bridgeApproach.dropLast()) : roadCells
+        let starts = source == castle ? [bridgeApproach[3]] :
+            carriageAccessPoints(for: source, roads: roadNetwork, blocked: blocked)
+        let ends = destination == castle ? [bridgeApproach[3]] :
+            carriageAccessPoints(for: destination, roads: roadNetwork, blocked: blocked)
         var busStopRoads = Set(world.busService?.stops.map(\.road) ?? [])
         if let service = world.busService { busStopRoads.insert(service.stationRoad) }
         var best: [GridPoint]?
         for start in starts {
-            for end in ends where start != end {
-                guard let plan = GridRoute.CarriageRoadPlan.make(
-                    from: start, to: end, roads: roadCells, blocked: blocked,
-                    formerTravelMinutes: formerTravelMinutes
-                ) else { continue }
+            for end in ends {
+                guard let roadPath = GridRoute.roadCells(from: start, to: end,
+                                                         roads: roadNetwork, blocked: blocked) else { continue }
+                let points = (source == castle ? Array(bridgeApproach.dropLast()) : []) +
+                    roadPath +
+                    (destination == castle ? Array(bridgeApproach.dropLast().reversed()) : [])
+                guard points.count > 1 else { continue }
                 if let current = best {
-                    let candidateAtStop = busStopRoads.contains(end)
+                    let candidateAtStop = points.last.map { busStopRoads.contains($0) } ?? false
                     let currentAtStop = current.last.map { busStopRoads.contains($0) } ?? false
                     if candidateAtStop != currentAtStop {
                         if candidateAtStop { continue }
-                        best = plan.points
+                        best = points
                         continue
                     }
-                    let candidateDistance = GridRoute.roadDistance(of: plan.points)
+                    let candidateDistance = GridRoute.roadDistance(of: points)
                     let currentDistance = GridRoute.roadDistance(of: current)
                     if candidateDistance > currentDistance + 1e-9 {
                         continue
                     }
                     if abs(candidateDistance - currentDistance) <= 1e-9 &&
-                        !roadPathPrecedes(plan.points, current) {
+                        !roadPathPrecedes(points, current) {
                         continue
                     }
                 }
-                best = plan.points
+                best = points
             }
         }
         guard let points = best, points.count > 1, formerTravelMinutes.isFinite,

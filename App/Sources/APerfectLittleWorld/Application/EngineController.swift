@@ -1945,8 +1945,16 @@ final class EngineController: ObservableObject {
         case .failure(let error): return .failure(.engine(error))
         case .success(nil): return .failure(.unavailable)
         case .success(let reply?):
-            return saveGame() ? .success(reply) : .failure(.saveFailed)
+            return saveGame() ? .success(currentRemoteFairReply(reply, engine: engine)) : .failure(.saveFailed)
         }
+    }
+
+    private func currentRemoteFairReply(_ reply: RemoteFairActionReply, engine: GameEngine)
+        -> RemoteFairActionReply {
+        guard case .ride = reply.request.action, case .rideStarted = reply.outcome,
+              engine.remoteFairRideStatus(playerID: reply.request.sourceID,
+                                          requestID: reply.request.requestID) != .active else { return reply }
+        return RemoteFairActionReply(request: reply.request, outcome: .rejected(.unavailable))
     }
 
     func applyRemoteFairAction(
@@ -1959,7 +1967,7 @@ final class EngineController: ObservableObject {
         switch engine.replayRemoteFairAction(request) {
         case .failure(let error): return .failure(.engine(error))
         case .success(let reply?):
-            return saveGame() ? .success(reply) : .failure(.saveFailed)
+            return saveGame() ? .success(currentRemoteFairReply(reply, engine: engine)) : .failure(.saveFailed)
         case .success(nil): break
         }
         if case .rideFinish = request.action {

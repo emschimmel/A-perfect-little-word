@@ -466,7 +466,7 @@ extension GameEngine {
         }
     }
 
-    private func validBusService(_ service: World.BusService) -> Bool {
+    func validBusService(_ service: World.BusService) -> Bool {
         let (dx, ox) = service.station.x.subtractingReportingOverflow(service.stationRoad.x)
         let (dy, oy) = service.station.y.subtractingReportingOverflow(service.stationRoad.y)
         guard !ox, !oy, [(0, -1), (1, 0), (0, 1), (-1, 0)].contains(where: { $0 == (dx, dy) }),
@@ -674,14 +674,21 @@ extension GameEngine {
         if service.phase == .parked {
             guard world.minute % 60 == busIndex * 30 else { world.busService = service; return }
             let roads = Set(world.roads).union([service.station])
+            let planned: [BusRoute.Leg]
             do {
-                service.legs = try BusRoute.plan(station: service.station,
+                planned = try BusRoute.plan(station: service.station,
                     stops: service.stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
                     roads: roads, blocked: busRouteBlockedCells)
             } catch {
                 world.simulationError = "Bus route planning failed: \(error)"
                 return
             }
+            // Opt-in fair boundary: stay parked rather than start a round into it.
+            if world.fairResidentMovementBoundary?.stopsBusDeparture(legs: planned) == true {
+                world.busService = service
+                return
+            }
+            service.legs = planned
             service.phase = .travelling
             service.legIndex = 0
             service.edgeIndex = 0

@@ -1,7 +1,8 @@
 import AppKit
 import SceneKit
 
-/// Presentation only. The caller owns placement, visibility and barrier state.
+/// An unconnected visual prototype, not an operating crossing or collision.
+/// Do not add it to a live scene until the complete crossing is coordinated.
 ///
 /// The supplied position is the track centre at ground level in the parent's
 /// coordinates: tracks run along local X, the road along local Z. This matches
@@ -11,9 +12,10 @@ enum RailwayCrossingNodeBuilder {
     static let deckName = "railwayCrossingDeck"
     static let northHingeName = "railwayCrossingNorthHinge"
     static let southHingeName = "railwayCrossingSouthHinge"
+    static let signalName = "railwayCrossingUnlitSignal"
 
-    /// `isClosed` refers to the road: closed means horizontal barriers.
-    static func make(position: SCNVector3, isClosed: Bool) -> SCNNode {
+    /// There is deliberately no open state: no live clearance exists yet.
+    static func make(position: SCNVector3) -> SCNNode {
         let root = SCNNode()
         root.name = rootName
         root.position = position
@@ -38,16 +40,9 @@ enum RailwayCrossingNodeBuilder {
 
         addBarrier(to: root, hingeName: northHingeName, side: -1, z: -0.90)
         addBarrier(to: root, hingeName: southHingeName, side: 1, z: 0.90)
-        setClosed(isClosed, on: root)
+        addUnlitSignal(to: root, side: -1, z: -1.13)
+        addUnlitSignal(to: root, side: 1, z: 1.13)
         return root
-    }
-
-    /// Changes only the two hinge transforms; no animation or safety logic.
-    static func setClosed(_ isClosed: Bool, on root: SCNNode) {
-        root.childNode(withName: northHingeName, recursively: false)?.eulerAngles.z =
-            isClosed ? 0 : .pi / 2
-        root.childNode(withName: southHingeName, recursively: false)?.eulerAngles.z =
-            isClosed ? 0 : -.pi / 2
     }
 
     /// `side` is the post's X side. Each arm points across the full road.
@@ -80,6 +75,52 @@ enum RailwayCrossingNodeBuilder {
             segment.name = hingeName + ":arm:\(index)"
             segment.position = SCNVector3(-side * Float((CGFloat(index) + 0.5) * segmentLength), 0, 0)
             hinge.addChildNode(segment)
+        }
+    }
+
+    /// Static, dark lenses only: they do not represent train detection or a
+    /// warning state. The two faces point toward the respective approaches.
+    private static func addUnlitSignal(to root: SCNNode, side: Float, z: Float) {
+        let signal = SCNNode()
+        signal.name = signalName
+        signal.position = SCNVector3(side * 1.05, 0, z)
+        if side > 0 { signal.eulerAngles.y = .pi }
+        root.addChildNode(signal)
+
+        let metal = NSColor(calibratedWhite: 0.24, alpha: 1)
+        let white = NSColor(calibratedWhite: 0.91, alpha: 1)
+        let red = NSColor(calibratedRed: 0.70, green: 0.10, blue: 0.08, alpha: 1)
+        let darkLens = NSColor(calibratedRed: 0.19, green: 0.035, blue: 0.03, alpha: 1)
+
+        let pole = box(width: 0.07, height: 1.05, length: 0.07, color: metal)
+        pole.name = "railwayCrossingSignalPole"
+        pole.position.y = 0.525
+        signal.addChildNode(pole)
+
+        // Two backed boards make the crossbuck legible from either side.
+        for angle: CGFloat in [-.pi / 4, .pi / 4] {
+            let board = SCNNode()
+            board.eulerAngles.z = angle
+            board.position.y = 0.96
+            signal.addChildNode(board)
+            let backing = box(width: 0.55, height: 0.115, length: 0.045, color: red)
+            backing.name = "railwayCrossingCrossbuck"
+            board.addChildNode(backing)
+            let inset = box(width: 0.49, height: 0.065, length: 0.051, color: white)
+            board.addChildNode(inset)
+        }
+
+        let housing = box(width: 0.32, height: 0.16, length: 0.09, color: metal)
+        housing.name = "railwayCrossingSignalHousing"
+        housing.position = SCNVector3(0, 0.70, -0.035)
+        signal.addChildNode(housing)
+        for x: Float in [-0.08, 0.08] {
+            let lens = SCNNode(geometry: SCNSphere(radius: 0.048))
+            lens.name = "railwayCrossingDarkLens"
+            lens.geometry?.firstMaterial?.diffuse.contents = darkLens
+            lens.position = SCNVector3(x, 0.70, -0.095)
+            lens.scale = SCNVector3(1, 1, 0.25)
+            signal.addChildNode(lens)
         }
     }
 

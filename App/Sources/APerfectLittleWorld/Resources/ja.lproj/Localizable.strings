@@ -17,6 +17,8 @@
 "fair.entry.exit" = "入場時間が終了し、遊園地の外に移動しました。";
 "fair.entry.exitFailed" = "安全な出口が見つかりません。散歩モードを終了します。";
 "fair.ride.started" = "ドラッグして周りを見られます。Escキーで駅に戻って降ります。";
+"fair.ride.unavailable" = "現在、このアトラクションは利用できません。";
+"fair.ride.finishError" = "乗車を終了できませんでした。";
 "fair.ride.saveFailed" = "乗車を保存できなかったため、開始していません。";
 "fair.food.served" = "無料の食べ物を受け取りました。";
 "fair.food.unavailable" = "現在、食べ物の屋台は利用できません。";
@@ -44,7 +46,7 @@
 "fair.price.save" = "保存";
 "fair.price.invalid" = "0から1000までの整数を入力してください。";
 "fair.price.unavailable" = "現在、価格を変更できません。";
-"fair.price.saveFailed" = "価格は変更されましたが、保存できませんでした。";
+"fair.price.saveFailed" = "価格を保存できなかったため、変更されませんでした。";
 "news.button" = "週刊新聞";
 "news.title" = "%@の週刊新聞";
 "news.close" = "新聞を閉じる";

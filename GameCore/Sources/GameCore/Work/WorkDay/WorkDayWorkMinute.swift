@@ -202,7 +202,7 @@ extension GameEngine {
             guard var journey = world.people[i].journey else { continue }
             var time = travelBudget
             while journey.next < journey.points.count && time > 0 {
-                if world.fairResidentMovementBoundary?.stops(journey, in: world) == true { break }
+                if world.fairResidentMovementBoundary?.stops(journey, position: world.people[i].position, in: world) == true { break }
                 let to = journey.points[journey.next]
                 if journey.remainingOnEdge == 0 {
                     // D-595: the journey's own pace (pre-D-595 journeys finish at D-392 pace).

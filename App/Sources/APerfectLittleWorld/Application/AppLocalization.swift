@@ -1293,7 +1293,7 @@ enum AppLocalization {
         "fair.food.served", "fair.food.unavailable", "fair.food.saveFailed",
         "fair.net.guestTrip", "fair.net.guestWalk",
         "settings.multi.fairWait", "settings.multi.fairWalk",
-        "fair.ride.started", "fair.ride.saveFailed",
+        "fair.ride.started", "fair.ride.unavailable", "fair.ride.finishError", "fair.ride.saveFailed",
         "config.fairError", "sim.error.details",
         "house.birth.related", "ui.birth.related",
         "storage.retrySave",

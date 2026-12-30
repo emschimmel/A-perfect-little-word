@@ -1038,12 +1038,12 @@ struct CastleInteriorBuilder {
         destinationSign(group, title: CastleRooms.localizedTitle(link.target, language: language))
         if link.stair {
             let down = descends(to: link.target)
+            let bottom: Float = down ? -0.82 : 0
+            let height = CGFloat(2.05 - bottom)
+            let centerY = (2.05 + bottom) / 2
+            box(group, 1.5, height, 0.12, 0, centerY, -0.2, portalWallColor)
+                .name = "castleStairBackWall"
             if isWalkMode {
-                let bottom: Float = down ? -0.82 : 0
-                let height = CGFloat(2.05 - bottom)
-                let centerY = (2.05 + bottom) / 2
-                box(group, 1.5, height, 0.12, 0, centerY, -0.2, portalWallColor)
-                    .name = "castleStairBackWall"
                 // Above the floor, close only the recess behind the room-facing
                 // wall plane (local z = 0), not the stairs out in the room.
                 for side: Float in [-0.75, 0.75] {
@@ -1673,6 +1673,20 @@ struct CastleInteriorBuilder {
         for item in snapshot.buildings { building(item.position, item.appearance, false) }
         if let station = snapshot.trainStation {
             building(station.position, station.appearance, true)
+        }
+        for worker in snapshot.workers where !worker.isDead {
+            guard let point = worker.position else { continue }
+            let (x, z) = position(point)
+            guard abs(x) <= 5.3, z >= 2.7, z <= 7.9 else { continue }
+            let height = CGFloat(scale) * (worker.kind == .child ? 0.49 : 0.7)
+            let resident = SCNNode()
+            resident.name = "balconyVillageResident:\(worker.id)"
+            resident.position = SCNVector3(x, -1.75, z)
+            village.addChildNode(resident)
+            miniBox(resident, height * 0.36, height * 0.55, height * 0.24,
+                    0, Float(height * 0.275), 0, "#7660a9")
+            miniBox(resident, height * 0.25, height * 0.25, height * 0.25,
+                    0, Float(height * 0.675), 0, "#e3b997")
         }
     }
 }

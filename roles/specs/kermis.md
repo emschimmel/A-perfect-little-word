@@ -11,6 +11,8 @@ clearly marks unavailable statistics. Enter saves an edit; X, Escape or an
 outside click cancels it, without a separate save button.
 Price and attraction-name edits are saved before changing the live setting;
 a failed save leaves the previous value in use.
+Custom attraction names also appear on plaques facing the fair's central aisle;
+unnamed rides do not receive an invented plaque name.
 Interactive validation remains open. The terrain, attendance and rides remain
 incomplete. A solo Walk visitor can request admission to a reserved site and
 start either ride; payment and ride starts are saved before confirmation.
@@ -26,6 +28,8 @@ any shortfall. A portion served by 18:00 satisfies that resident's dinner once.
 A trip with no surviving group members is cleared without stopping the simulation.
 If a slip delays a group beyond closing, it returns without a late food sale;
 its original site and return route remain available across the day boundary.
+When a group's planned departure is due, it turns back instead of continuing
+toward a stall or ride; a slip or stopped route can still delay its return.
 After the parents die, a child is out of luck if no adult wants to accompany
 them (D-923). If an escort dies on the way to, at, or returning from the fair,
 surviving children go home alone (D-924/D-926).
@@ -61,6 +65,11 @@ occupied or uncertain. This does not cover every way animals are placed or
 all visible body footprints. Neither observation is clearance for other
 traffic; the queen, Walk visitors and vehicles are not protected and this
 does not establish a safe railway crossing.
+Resident checks can optionally expand the boundary by a caller-supplied
+whole-grid envelope; the caller must certify that it covers each body and all
+presentation and hidden-resident offsets. The envelope-aware report is
+unavailable without that certification and rejects malformed journeys. This
+optional mechanism is not connected to the app or a crossing clearance.
 Remote admission receipts exist in GameCore, but
 visits to another player's fair are not yet connected. GameCore can also record a
 remote food portion or ride start against a previously admitted player and save
@@ -76,7 +85,11 @@ This is not evidence of physical access or permission to cross. The host can
 persist an authenticated finish request and replay its reply after reconnect,
 including after a day change. The Walk client queues a durable finish when a
 confirmed ride ends or needs recovery; the full network ride flow remains
-disabled and unverified in live play. A rejected finish does not count as a
+disabled and unverified in live play. A host replays a ride-start confirmation
+only while its matching reservation remains active; finished or legacy
+receipts return an unavailable reply instead of granting a new ride. A source
+that already saved the original start accepts a later unavailable reply
+without changing that receipt. A rejected finish does not count as a
 completed release and remains eligible for recovery after reconnection or the
 next day change. The visiting world can also save
 outgoing admission, food and ride requests and their matching replies, so
@@ -155,7 +168,14 @@ again as soon as the obstruction clears. A resident already inside can still
 route out, but cannot re-enter on that route. The separate fair-group route uses the gate. Active resident
 routes are also reserved through their return. Existing
 obstructions still make the site unavailable rather than being
-moved.
+moved. A delayed group keeps its original site and return route reserved
+across editions. A saved newer site that overlaps an unfinished older route
+stays obstructed until that group has left.
+New sites must have grid access to the village square and, when possible,
+at least one occupied house connected to that square. If no occupied house is
+connected, the fair can still serve Walk visitors; residents require their
+own valid route. Existing saved sites are retained. Grid access alone does
+not prove Walk-scene or railway-crossing safety.
 
 ## Goal
 
@@ -176,7 +196,7 @@ separate general calendar rule.
 | Timing | Hold the fair on Spring Days 1–7 (Days 61–67 of each 80-day cycle), once per spring (D-873). This avoids the Spring Day 20 feast. | Required |
 | Attractions | Include at least one roller coaster and one carousel. Both must be usable by the visitor in Walk mode (D-865/D-880). The player may set a saved custom name for each by clicking its name in the fair tab; otherwise show the localized default (D-914). | Required |
 | Ride site | Place the temporary fair south of the train station, far enough south to leave the train tracks clear. Its size is at least six house-sized tiles. Where the active multiplayer railway intersects the access route, use a level crossing with barriers (D-905). | Required; exact dimensions, layout and implementation remain open |
-| Walk mode | The visitor can reach and ride the coaster and carousel. Attractions are visible only during fair week. | Required; ride timing, pause and exit behavior remain open |
+| Walk mode | The visitor can reach and ride the coaster and carousel. Attractions are visible only during fair week. | Required; local boarding, pause and exit behavior are implemented but await interactive validation |
 | Opening and admission | Open 16:00–22:00; everyone must be outside by 22:00. Admission is 100 coins per person per day even for an hour; employees are exempt. Admission goes into the fair's wallet (D-868). The Walk visitor also pays 100 coins per day as an external payment without a visitor wallet (D-878). | Required; visit eligibility remains open |
 | Residents | Attendance is optional; work and school continue. Children have a stronger desire to attend and need at least one adult escort. Apply existing household effective-risk rules to admission affordability rather than a separate fair reserve (D-870). | Required; local group visits and escorts also run during multiplayer; cross-village visits remain open |
 | Food | Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable and receive the same payment (D-892/D-896). Food actually eaten at the fair before or at the 18:00 dinner can satisfy that dinner once; attendance alone does not (D-867/D-895). | Required; local service and restaurant-experienced resident staffing also run during multiplayer; remote service remains open |
@@ -195,8 +215,8 @@ Under D-893 the developer may resolve operational choices within the decided
 requirements; consult the designer for genuine conflicts, not routine details.
 The shared festival mood rules remain a separate unresolved dependency.
 
-- Establish exact safe site dimensions and access clear of tracks, plus the
-  coaster's Walk-mode ride interaction and pause/exit behavior.
+- Establish access clear of tracks and verify both Walk-mode rides, including
+  their boarding, pause and exit behavior, interactively.
 - Extend visits, meal service and souvenir purchases to other players' fairs
   without bypassing escort or affordability rules. Admission and food request
   handling has position checks and durable settlement, but remains disabled
@@ -222,6 +242,37 @@ crossing the active tracks at other points. Rails between stations appear only
 in multiplayer (D-830); a solo game must retain access without requiring a
 multiplayer connection. The map no longer animates an independent decorative
 train; displayed travelling LAN trains follow participant presentations instead.
+Fair-site emergency repositioning stays on the same side of the known track
+corridor, with a margin for the visitor's collision radius. After a disconnect,
+the last known layout is used only for this exclusion, not as evidence that the
+tracks are clear.
+
+Train-start registration is invalidated before a train appears or moves.
+Stopped-train diagnostics can compare multiple held trains in the crossing's
+coordinate frame. Under an active hold, a participant with no local train and
+no train presentation explicitly reports that absence; old idle, stale or
+incomplete reports remain uncertain. This is train-only evidence: it does not
+release a train, establish pedestrian clearance or grant access.
+
+Engine groundwork, not a safe crossing: the opt-in movement boundary can also
+cover the two village buses (`includesBuses`). A parked bus then does not
+start a round whose planned grid-centre route touches the rectangle, and
+`fairBusBoundaryCommitments()` reports buses inside it or whose remaining saved
+round still touches it. A bus already on a round is observed, not stopped.
+Likewise `includesQueen` covers the queen's royal market trips and visits
+(carriage or on foot): a trip whose possible grid-centre path (outward, every
+possible next market, and home) touches the rectangle is cancelled for that day
+at its start instead of starting, and a cancelled market trip is not re-planned
+while the closed boundary stays. A trip under way is observed, not stopped;
+`fairQueenBoundaryCommitments()` checks the current and possible remaining
+paths, including an early return from any point of a walking visit and
+subsequent walking market legs. It returns nil for invalid journey state,
+when a path cannot be established or on a feast day.
+Market trips by carriage also remain uncertain and cannot start under the
+closed queen boundary: their later legs can start at road access points whose
+routes have not yet been established.
+Visitors, other vehicles, bodies and train state remain uncovered, so this is
+no clearance (D-905, D-925).
 
 ## Inspiration and boundaries
 
@@ -296,7 +347,7 @@ formulas, or external runtime services are required.
 | K-35 | The last approaching train has passed and the tracks are clear | Both barriers reopen; multiple trains cannot cause premature opening |
 | K-36 | Train or participant status becomes uncertain | No unsafe crossing is granted; disconnection and reconnection do not strand a pedestrian on the tracks |
 | K-37 | A visitor walks to the fair in a solo game | The route remains accessible without multiplayer rails or a network connection |
-| K-38 | Rename each fair attraction, save, and reload | Each custom name persists independently and appears in its statistics; unset names use the localized defaults and names may duplicate |
+| K-38 | Rename each fair attraction, save, and reload | Each custom name persists independently, appears in its statistics and on its plaque; unset names use the localized defaults in statistics, have no custom-name plaque, and names may duplicate |
 | K-39 | A remote ride or admission reply arrives alongside other fair replies | The pending action receives its own reply; unrelated or late replies do not replace it or leave the visitor waiting |
 | K-40 | Saving remote admission or a food portion fails after the request is checked | No admission, sale, wage or wallet change is retained; after storage recovers, retrying the request settles it once |
 | K-41 | A remote ride finish is rejected or still awaiting a reply at a day change | Recovery retries without treating the ride as released or creating multiple pending finishes |

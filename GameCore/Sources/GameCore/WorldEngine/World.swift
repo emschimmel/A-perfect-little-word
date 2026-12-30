@@ -1080,11 +1080,19 @@ public struct World: Codable, Sendable {
         }?.restaurantID
         let isOutdoors = (person.position != nil || feastStallPosition != nil) && !person.isDead && !isInsideWorkplace &&
             diningRestaurant == nil && !isOnBus
-        let routeTiming = person.isDead ? (progress: 0.0, steps: [Double]()) : routeTimes(person.journey)
+        // A malformed saved route must not be extrapolated or sliced as if it
+        // were a verified resident path when an envelope is in use.
+        let invalidBoundaryJourney = !person.isDead && fairResidentMovementBoundary?.hasResidentFootprint == true &&
+            (person.journey.map { journey in
+                !fairResidentMovementBoundary!.validResidentJourney(journey, in: self) ||
+                    person.position != journey.points[journey.next - 1]
+            } ?? false)
+        let routeTiming = person.isDead || invalidBoundaryJourney
+            ? (progress: 0.0, steps: [Double]()) : routeTimes(person.journey)
         let homeID: ID? = person.isDead ? nil : home?.id
         let destination: GridPoint? = person.isDead ? nil : person.journey?.points.last
         let route: [GridPoint]
-        if person.isDead {
+        if person.isDead || invalidBoundaryJourney {
             route = []
         } else if let journey = person.journey {
             route = Array(journey.points[max(0, journey.next - 1)...])
@@ -1108,7 +1116,7 @@ public struct World: Codable, Sendable {
                             (member.slipDelayUntil.map { now < $0 } ?? false)
                     }
             }
-        let isDelayed = boundaryDelay ||
+        let isDelayed = invalidBoundaryJourney || boundaryDelay ||
             (!routeTiming.steps.isEmpty &&
              (groupSlipDelay || (person.slipDelayUntil.map { now < $0 } ?? false)))
         let activityText = person.isDead ? "Died" : (activity == .idle ? "Idle" : activity.rawValue)

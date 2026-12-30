@@ -108,6 +108,8 @@ enum FairSiteScenery {
         hasher.combine(true)
         hasher.combine(site.origin); hasher.combine(site.width); hasher.combine(site.depth)
         hasher.combine(site.coasterCenter); hasher.combine(site.carouselCenter)
+        hasher.combine(snapshot.fair?.attractionNames?.rollerCoaster)
+        hasher.combine(snapshot.fair?.attractionNames?.carousel)
         for stall in snapshot.fair?.foodStalls ?? [] {
             hasher.combine(stall.side)
             hasher.combine(stall.staffID)
@@ -173,10 +175,14 @@ enum FairSiteScenery {
         let coaster = FairRideNodeBuilder.makeCoaster()
         coaster.position = SCNVector3(Double(site.coasterCenter.x) - centerX, 0,
                                       Double(site.coasterCenter.y) - centerZ)
+        addNameplate(snapshot.fair?.attractionNames?[.rollerCoaster], to: coaster,
+                     x: 4.20, y: 1.5, facing: .pi / 2)
         root.addChildNode(coaster)
         let carousel = FairRideNodeBuilder.makeCarousel()
         carousel.position = SCNVector3(Double(site.carouselCenter.x) - centerX, 0,
                                        Double(site.carouselCenter.y) - centerZ)
+        addNameplate(snapshot.fair?.attractionNames?[.carousel], to: carousel,
+                     x: -1.60, y: 1.5, facing: -.pi / 2)
         root.addChildNode(carousel)
         // Use the back strip only when the projected ride footprints do not touch it.
         let stallZ = Double(site.origin.y) + Double(site.depth) - 1
@@ -194,6 +200,34 @@ enum FairSiteScenery {
             }
         }
         return root
+    }
+
+    private static func addNameplate(_ name: String?, to parent: SCNNode,
+                                     x: CGFloat, y: CGFloat, facing: CGFloat) {
+        guard let name, !name.isEmpty else { return }
+        let width: CGFloat = 1.0, height: CGFloat = 0.22
+        let board = SCNBox(width: width, height: height, length: 0.04, chamferRadius: 0.02)
+        board.firstMaterial?.diffuse.contents = Palette.color("#fff3d4")
+        let plaque = SCNNode(geometry: board)
+        plaque.name = "fairAttractionNameplate"
+        plaque.position = SCNVector3(x, y, 0)
+        plaque.eulerAngles.y = facing
+        parent.addChildNode(plaque)
+
+        let text = SCNText(string: name, extrusionDepth: 0)
+        text.font = .systemFont(ofSize: 24, weight: .bold)
+        text.firstMaterial?.diffuse.contents = Palette.color("#26213a")
+        text.firstMaterial?.lightingModel = .constant
+        let (lower, upper) = text.boundingBox
+        let textWidth = upper.x - lower.x, textHeight = upper.y - lower.y
+        guard textWidth > 0, textHeight > 0 else { return }
+        let scale = min(width * 0.9 / textWidth, height * 0.7 / textHeight)
+        let label = SCNNode(geometry: text)
+        label.name = "fairAttractionNameplateText"
+        label.scale = SCNVector3(scale, scale, scale)
+        label.position = SCNVector3(-(lower.x + upper.x) * scale / 2,
+                                    -(lower.y + upper.y) * scale / 2, 0.025)
+        plaque.addChildNode(label)
     }
 
     /// The transient visitor is not part of the engine's reservation check.

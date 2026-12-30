@@ -17,6 +17,8 @@
 "fair.entry.exit" = "Der Zugang ist beendet. Du stehst außerhalb der Kirmes.";
 "fair.entry.exitFailed" = "Kein sicherer Ausgang gefunden. Der Gehmodus wird geschlossen.";
 "fair.ride.started" = "Zum Umsehen ziehen. Esc drücken, um an der Station auszusteigen.";
+"fair.ride.unavailable" = "Diese Attraktion ist derzeit nicht verfügbar.";
+"fair.ride.finishError" = "Die Fahrt konnte nicht beendet werden.";
 "fair.ride.saveFailed" = "Die Fahrt konnte nicht gespeichert werden und wurde nicht gestartet.";
 "fair.food.served" = "Du bekommst eine kostenlose Portion Essen.";
 "fair.food.unavailable" = "Der Essensstand ist derzeit nicht verfügbar.";
@@ -44,7 +46,7 @@
 "fair.price.save" = "Speichern";
 "fair.price.invalid" = "Gib eine ganze Zahl von 0 bis 1000 ein.";
 "fair.price.unavailable" = "Der Preis kann gerade nicht geändert werden.";
-"fair.price.saveFailed" = "Der Preis wurde geändert, konnte aber nicht gespeichert werden.";
+"fair.price.saveFailed" = "Der Preis konnte nicht gespeichert werden und wurde nicht geändert.";
 "news.button" = "Wochenzeitung";
 "news.title" = "Die Wochenzeitung von %@";
 "news.close" = "Zeitung schließen";

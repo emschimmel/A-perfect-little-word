@@ -148,7 +148,8 @@ extension GameEngine {
     // A sell-out may move closing later, making an initially impossible first trip possible.
     func reconsiderFirstQueenMarket() {
         guard var trip = world.queenMarketTrip, trip.day == world.day, trip.phase == .done,
-              trip.visited.isEmpty, trip.position == world.main.position else { return }
+              trip.visited.isEmpty, trip.position == world.main.position,
+              world.fairResidentMovementBoundary?.holdsQueenTrips != true else { return }
         let candidates = (world.marketDays ?? []).filter {
             queenFirstMarketFeasible($0, from: trip.position)
         }.sorted { $0.buildingID < $1.buildingID }
@@ -310,6 +311,15 @@ extension GameEngine {
                     trip.journey = World.Journey(purpose: .shopping, points: outward.points)
                 }
                 trip.phase = .outbound
+                // Opt-in fair boundary: cancel the trip rather than start into it.
+                if let boundary = world.fairResidentMovementBoundary, boundary.holdsQueenTrips {
+                    if boundary.stopsQueenStart(points: queenMarketPotentialPoints(trip)) {
+                        trip.phase = .done
+                        trip.journey = nil
+                        world.queenMarketTrip = trip
+                        return
+                    }
+                }
             }
             world.queenMarketTrip = trip
             return
