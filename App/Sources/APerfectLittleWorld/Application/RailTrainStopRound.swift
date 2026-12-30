@@ -5,6 +5,7 @@ import GameCore
 struct RailTrainStoppedReport: Codable, Equatable {
     enum Kind: String, Codable {
         case idle
+        case noTrain
         case held
     }
 
@@ -18,9 +19,13 @@ struct RailTrainStoppedReport: Codable, Equatable {
         Self(kind: .idle, route: [], x: nil, z: nil, recoveryStationID: nil)
     }
 
+    static var noTrain: Self {
+        Self(kind: .noTrain, route: [], x: nil, z: nil, recoveryStationID: nil)
+    }
+
     func isValid(members: Set<String>) -> Bool {
         switch kind {
-        case .idle:
+        case .idle, .noTrain:
             return route.isEmpty && x == nil && z == nil && recoveryStationID == nil
         case .held:
             guard route.count >= 2, route.count <= members.count,
@@ -104,6 +109,52 @@ struct RailTrainStopRound {
               Set(reports.keys) == Set(members.keys),
               Set(receivedAt.keys) == Set(members.keys) else { return false }
         return receivedAt.values.allSatisfy { now >= $0 && now - $0 <= maximumAge }
+    }
+
+    /// Train-only diagnostic in the geometry's local coordinate frame.
+    /// The caller must fence membership and keep the train hold in effect.
+    func trainIntersection(topology: LANRailConnection, geometry: RailCrossingGeometry,
+                           now: TimeInterval, maximumAge: TimeInterval,
+                           trainHalfLength: Double, trainHalfWidth: Double,
+                           routeHalfWidth: Double) -> RailCrossingGeometry.TrainIntersection {
+        guard [trainHalfLength, trainHalfWidth, routeHalfWidth].allSatisfy({
+            $0.isFinite && $0 > 0 && $0 <= 1_000_000
+        }), geometry.matches(connection: topology), allStopped(now: now, maximumAge: maximumAge),
+              Set(topology.villages.map(\.participantID)) == Set(members.keys),
+              let placements = topology.placements(), placements.count == members.count else { return .unknown }
+        var result: RailCrossingGeometry.TrainIntersection = .noIntersection
+        for village in topology.villages {
+            guard village.isConnected, !village.isRecoveryOnly,
+                  let layout = village.layout,
+                  let placement = placements.first(where: { $0.participantID == village.participantID }),
+                  let report = reports[village.participantID],
+                  report.matches(topology: topology, participantID: village.participantID) else {
+                return .unknown
+            }
+            // Only the explicit no-train report accounts for the complete
+            // local train source. An older idle report remains uncertain.
+            if report.kind == .noTrain { continue }
+            guard report.kind == .held, let x = report.x, let z = report.z else {
+                result = .unknown
+                continue
+            }
+            let point = RailCrossingGeometry.Point(
+                x: x + Double(placement.station.x) - Double(layout.station.x),
+                y: z + Double(placement.station.y) - Double(layout.station.y)
+            )
+            switch geometry.trainIntersection(from: point, to: point,
+                                               trainHalfLength: trainHalfLength,
+                                               trainHalfWidth: trainHalfWidth,
+                                               routeHalfWidth: routeHalfWidth) {
+            case .mayIntersect:
+                return .mayIntersect
+            case .unknown:
+                result = .unknown
+            case .noIntersection:
+                break
+            }
+        }
+        return result
     }
 
     mutating func invalidate() {

@@ -17,6 +17,8 @@
 "fair.entry.exit" = "El acceso ha terminado. Estás fuera de la feria.";
 "fair.entry.exitFailed" = "No se encontró una salida segura. Se cerrará el modo paseo.";
 "fair.ride.started" = "Arrastra para mirar alrededor. Pulsa Esc para bajar en la estación.";
+"fair.ride.unavailable" = "Esta atracción no está disponible ahora.";
+"fair.ride.finishError" = "No se pudo finalizar el viaje.";
 "fair.ride.saveFailed" = "No se pudo guardar el viaje y no ha comenzado.";
 "fair.food.served" = "Recibes una ración de comida gratis.";
 "fair.food.unavailable" = "El puesto de comida no está disponible ahora.";
@@ -44,7 +46,7 @@
 "fair.price.save" = "Guardar";
 "fair.price.invalid" = "Introduce un número entero entre 0 y 1000.";
 "fair.price.unavailable" = "El precio no se puede cambiar ahora.";
-"fair.price.saveFailed" = "El precio se ha cambiado, pero no se ha podido guardar.";
+"fair.price.saveFailed" = "No se ha podido guardar el precio y no se ha cambiado.";
 "news.button" = "Periódico semanal";
 "news.title" = "El periódico semanal de %@";
 "news.close" = "Cerrar periódico";

@@ -17,6 +17,8 @@
 "fair.entry.exit" = "L'accesso è terminato. Sei fuori dal luna park.";
 "fair.entry.exitFailed" = "Nessuna uscita sicura trovata. La modalità passeggiata verrà chiusa.";
 "fair.ride.started" = "Trascina per guardarti intorno. Premi Esc per scendere alla stazione.";
+"fair.ride.unavailable" = "Questa attrazione non è disponibile al momento.";
+"fair.ride.finishError" = "Il giro non è stato completato.";
 "fair.ride.saveFailed" = "Il giro non è stato salvato e non è iniziato.";
 "fair.food.served" = "Ricevi una porzione di cibo gratuita.";
 "fair.food.unavailable" = "Il chiosco di cibo non è disponibile al momento.";
@@ -44,7 +46,7 @@
 "fair.price.save" = "Salva";
 "fair.price.invalid" = "Inserisci un numero intero da 0 a 1000.";
 "fair.price.unavailable" = "Il prezzo non può essere modificato ora.";
-"fair.price.saveFailed" = "Il prezzo è stato modificato, ma non è stato possibile salvarlo.";
+"fair.price.saveFailed" = "Non è stato possibile salvare il prezzo e non è stato modificato.";
 "news.button" = "Giornale settimanale";
 "news.title" = "Il giornale settimanale di %@";
 "news.close" = "Chiudi giornale";

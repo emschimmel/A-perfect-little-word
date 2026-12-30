@@ -229,7 +229,12 @@ extension GameEngine {
         }
         guard completed.count <= 1 else { return .failure(.requestConflict) }
         if let existing = completed.first {
-            return existing == reply ? .success(()) : .failure(.requestConflict)
+            if existing == reply { return .success(()) }
+            if existing.request == reply.request, case .ride = reply.request.action,
+               case .rideStarted = existing.outcome, case .rejected(.unavailable) = reply.outcome {
+                return .success(())
+            }
+            return .failure(.requestConflict)
         }
         let matches = pendingRemoteFairActions.filter { $0.requestID == reply.request.requestID }
         guard matches.count == 1, matches.first == reply.request else {

@@ -45,11 +45,13 @@ struct RailCrossingGeometry {
         case unknown
     }
 
-    /// Only excludes a repositioning across the track corridor. This is not
-    /// evidence of an unobstructed escape or of clearance from moving actors.
+    /// Only excludes a repositioning across the track corridor, expanded by
+    /// the Walk collision radius. This is not evidence of an unobstructed
+    /// escape or of clearance for the complete actor and moving trains.
     static func fairEvacuationAvoidsTracks(snapshot: WorldSnapshot, connection: LANRailConnection,
-                                           from: Point, to: Point) -> Bool {
-        guard from.isValid, to.isValid, let station = snapshot.trainStation,
+                                           from: Point, to: Point, collisionRadius: Double) -> Bool {
+        guard from.isValid, to.isValid, collisionRadius.isFinite,
+              collisionRadius > 0, collisionRadius <= 1_000_000, let station = snapshot.trainStation,
               connection.villages.allSatisfy({
                   $0.isConnected && !$0.isRecoveryOnly && $0.layout != nil
               }),
@@ -60,12 +62,13 @@ struct RailCrossingGeometry {
         let trackY = Double(station.position.y)
         // Wider than the rendered rails and crossing arms; do not infer a
         // crossing permit or a complete train/person footprint from this.
-        let margin = 2.0
+        let margin = 2.0 + collisionRadius
         return (from.y < trackY - margin && to.y < trackY - margin) ||
             (from.y > trackY + margin && to.y > trackY + margin)
     }
 
     let trackSections: [TrackSection]
+    private let connection: LANRailConnection
     private let minX: Double
     private let maxX: Double
     private let minY: Double
@@ -135,10 +138,15 @@ struct RailCrossingGeometry {
                       abs(previous.exit.y - next.entry.y) < 1e-8
               }) else { return nil }
         trackSections = sections
+        self.connection = connection
         self.routeMinX = routeMinX
         self.routeMaxX = routeMaxX
         self.routeMinY = routeMinY
         self.routeMaxY = routeMaxY
+    }
+
+    func matches(connection: LANRailConnection) -> Bool {
+        self.connection == connection
     }
 
     /// Classifies a swept actor footprint against the entire conservative track

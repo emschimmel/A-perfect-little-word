@@ -93,6 +93,11 @@ The bedroom and treasury are visually tower rooms; their stairs to the throne
 room descend, as do the courtyard stairs to the dungeon. The snapshot's `ground`
 classification remains unchanged. In Walk mode, stair openings are enclosed
 with castle walls and a ceiling rather than exposing the scene background.
+The popup's cutaway uses a back wall in each stair opening without adding
+the Walk-only enclosing ceiling or side walls.
+The balcony's miniature village shows snapshot buildings, roads and living
+residents whose outdoor positions fall within the view, and updates in Walk
+mode when that snapshot data changes.
 The courtyard's left front door leads to the throne room, left rear to the
 stable, right rear to staff quarters and right front to the kitchen. The
 kitchen's left door returns to the courtyard and its right door leads to the

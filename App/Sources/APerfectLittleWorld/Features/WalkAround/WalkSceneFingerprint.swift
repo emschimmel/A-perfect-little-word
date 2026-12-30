@@ -153,6 +153,36 @@ struct WalkSceneFingerprint: Hashable {
         }
     }
 
+    private struct BalconyVillage: Hashable {
+        struct Building: Hashable {
+            let position: GridPoint
+            let appearance: BuildingAppearance
+        }
+
+        struct Resident: Hashable {
+            let id: ID
+            let position: GridPoint
+            let kind: String
+        }
+
+        let houses: [Building]
+        let buildings: [Building]
+        let roads: [GridPoint]
+        let station: Building?
+        let residents: [Resident]
+
+        init(_ snapshot: WorldSnapshot) {
+            houses = snapshot.houses.map { Building(position: $0.position, appearance: $0.appearance) }
+            buildings = snapshot.buildings.map { Building(position: $0.position, appearance: $0.appearance) }
+            roads = snapshot.roads
+            station = snapshot.trainStation.map { Building(position: $0.position, appearance: $0.appearance) }
+            residents = snapshot.workers.compactMap {
+                guard !$0.isDead, let position = $0.position else { return nil }
+                return Resident(id: $0.id, position: position, kind: $0.kind.rawValue)
+            }
+        }
+    }
+
     private enum Context: Hashable {
         case building(id: ID, isHouse: Bool, isSchool: Bool, floor: Int, barn: Bool)
         case castle(place: String, title: String)
@@ -173,6 +203,7 @@ struct WalkSceneFingerprint: Hashable {
     private let coopEggsIncubating: Int?
     private let market: MarketView?
     private let castle: Castle?
+    private let balconyVillage: BalconyVillage?
     private let queenIsInside: Bool
     private let workers: [Person]
     private let animals: [Animal]
@@ -205,7 +236,7 @@ struct WalkSceneFingerprint: Hashable {
             building: building.map(Building.init), house: house.map(House.init),
             school: School(school), coopBirds: birds,
             coopEggsUncollected: coop?.eggsUncollected, coopEggsIncubating: coop?.eggsIncubating,
-            market: nil, castle: nil,
+            market: nil, castle: nil, balconyVillage: nil,
             queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
             workers: workers.map { Person($0, buildingPosition: buildingPosition) },
             animals: animals.map(Animal.init),
@@ -229,7 +260,9 @@ struct WalkSceneFingerprint: Hashable {
             isNight: isNight(snapshot.dayProgress), season: snapshot.season, isGameOver: snapshot.isGameOver,
             building: nil, house: nil, school: School(nil), coopBirds: [],
             coopEggsUncollected: nil, coopEggsIncubating: nil, market: nil,
-            castle: Castle(snapshot.castle), queenIsInside: false,
+            castle: Castle(snapshot.castle),
+            balconyVillage: place == CastleRoom.balcony.rawValue ? BalconyVillage(snapshot) : nil,
+            queenIsInside: false,
             workers: workers.map { Person($0, buildingPosition: nil) },
             animals: [], huntAnimalTargets: [], huntSearchItems: []
         )
@@ -245,7 +278,7 @@ struct WalkSceneFingerprint: Hashable {
             isNight: isNight(snapshot.dayProgress), season: snapshot.season, isGameOver: snapshot.isGameOver,
             building: building.map(Building.init), house: nil, school: School(nil), coopBirds: [],
             coopEggsUncollected: nil, coopEggsIncubating: nil,
-            market: market, castle: nil,
+            market: market, castle: nil, balconyVillage: nil,
             queenIsInside: QueenNavigationDestination.isInside(id, in: snapshot),
             workers: workers.map { Person($0, buildingPosition: building?.position) },
             animals: [], huntAnimalTargets: [], huntSearchItems: []

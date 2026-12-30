@@ -35,6 +35,13 @@ struct FairSite: Codable, Equatable, Sendable {
         return GridPoint(x: origin.x + 11, y: origin.y + 3)
     }
 
+    var residentGate: (outside: GridPoint, inside: GridPoint)? {
+        let (x, xOverflow) = origin.x.addingReportingOverflow(Self.residentGateOffset)
+        let (y, yOverflow) = origin.y.subtractingReportingOverflow(1)
+        guard fitsGrid, !xOverflow, !yOverflow else { return nil }
+        return (GridPoint(x: x, y: y), GridPoint(x: x, y: origin.y))
+    }
+
     /// The clear aisle between the rides leads to either food-stall counter.
     func residentStallPath(for side: FairFoodStallSide) -> [GridPoint]? {
         guard cells != nil else { return nil }
@@ -131,8 +138,13 @@ extension World {
     }
 
     var fairSiteClearance: Set<GridPoint> {
-        var reserved = fairSiteReservation?.cells.map(FairSite.expanded) ?? []
-        for trip in fairResidentTrips ?? [] {
+        let current = fairSiteReservation?.cells.map(FairSite.expanded) ?? []
+        return current.union(fairResidentTripClearance())
+    }
+
+    func fairResidentTripClearance(before edition: Int? = nil) -> Set<GridPoint> {
+        var reserved: Set<GridPoint> = []
+        for trip in fairResidentTrips ?? [] where edition.map({ trip.day < $0 }) ?? true {
             if let cells = trip.movementBoundarySite?.cells {
                 reserved.formUnion(FairSite.expanded(cells))
             }
@@ -164,6 +176,12 @@ extension GameEngine {
         }
         guard let plan = world.fairState?.sitePlan,
               plan.editionStartDay == edition, let site = world.fairSiteReservation else { return .unavailable }
+        // A plan saved by an older version may already overlap an unfinished
+        // earlier-edition journey. Hide its fence until that journey ends.
+        guard let cells = site.cells,
+              cells.isDisjoint(with: world.fairResidentTripClearance(before: edition)) else {
+            return .obstructed
+        }
         return site.intersectsExpanded(fairSiteObstacleAnchors(includeActors: false)) ? .obstructed : .reserved(site)
     }
 
@@ -183,7 +201,23 @@ extension GameEngine {
         let (castleClearY, castleOverflow) = world.main.position.y.addingReportingOverflow(16)
         guard !stationOverflow, !castleOverflow else { return nil }
         let startY = max(firstY, castleClearY)
+        // A delayed group may still need its old site and saved return route,
+        // even in a later edition and while it has no active walking journey.
         let blocked = FairSite.expanded(fairSiteObstacleAnchors(includeActors: true))
+            .union(world.fairSiteClearance)
+        // D-392: test paths against buildings and water. Also conservatively
+        // exclude known scenery anchors; this is not the Walk scene geometry.
+        var routeObstacles = blockedCells
+        routeObstacles.formUnion(world.gatherables.map(\.position))
+        routeObstacles.formUnion((world.meadows ?? []).map(\.position))
+        if let service = world.busService { routeObstacles.formUnion(service.stationFootprint) }
+        let square = fairSquareAccessAnchors(obstacles: routeObstacles)
+        guard !square.isEmpty else { return nil }
+        let occupiedHomes = Set(world.people.filter { !$0.isDead }.compactMap(\.homeID))
+        let connectedHomes = world.houses.sorted { $0.id < $1.id }.filter { house in
+            occupiedHomes.contains(house.id) && !StarterLayout.waterCells.contains(house.position) &&
+                fairGridReachable(from: [house.position], to: square, blocked: routeObstacles)
+        }.map(\.position)
         // Finite deterministic search; no suitable plot is an explicit result.
         for south in 0...64 {
             let (y, oy) = startY.addingReportingOverflow(south)
@@ -198,6 +232,9 @@ extension GameEngine {
                     guard relativeX >= -1499, relativeX + Double(FairSite.width) <= 1499,
                           relativeY >= -1499, relativeY + Double(FairSite.depth) <= 1499 else { continue }
                     guard let cells = site.cells, cells.isDisjoint(with: blocked) else { continue }
+                    guard fairGateHasGridAccess(site: site, square: square,
+                                                connectedHomes: connectedHomes,
+                                                obstacles: routeObstacles) else { continue }
                     return site
                 }
             }

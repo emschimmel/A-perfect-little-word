@@ -238,8 +238,24 @@ extension GameEngine {
             }
             if world.people[adult].isDead && ![.fromStall, .returning].contains(trip.phase) {
                 let wasRiding = trip.phase == .riding
-                guard redirectUnescortedFairGroup(&trip, indices: indices) else { return }
+                guard redirectFairGroupHome(&trip, indices: indices) else { return }
                 if wasRiding { rideOccupied = false }
+            }
+            // D-865/D-920: delays must not send a group farther into the fair
+            // after its planned departure, nor start service or a ride after closing.
+            if ![.fromStall, .returning, .visiting].contains(trip.phase),
+               (trip.day != world.day || world.minute >= trip.returnMinute ||
+                !WorldCalendar.isFairOpen(day: world.day, minute: world.minute)) {
+                if indices.contains(where: { delayedBySlip(world.people[$0]) }) {
+                    remaining.append(trip)
+                    continue
+                }
+                let wasRiding = trip.phase == .riding
+                let stopAtGate = trip.phase == .toStall
+                guard redirectFairGroupHome(&trip, indices: indices, stopAtGate: stopAtGate) else { return }
+                if wasRiding { rideOccupied = false }
+                remaining.append(trip)
+                continue
             }
             switch trip.phase {
             case .outbound, .toStall, .toRide, .fromRide, .fromStall, .returning:
@@ -619,7 +635,7 @@ extension GameEngine {
                 world.simulationError = "Invalid fair journey progress."
                 return false
             }
-            if world.fairResidentMovementBoundary?.stops(journey, in: world) == true { break }
+            if world.fairResidentMovementBoundary?.stops(journey, position: world.people[first].position, in: world) == true { break }
             if journey.remainingOnEdge == 0 { journey.remainingOnEdge = duration }
             let step = min(time, journey.remainingOnEdge)
             time -= step
@@ -636,10 +652,10 @@ extension GameEngine {
         return true
     }
 
-    private func redirectUnescortedFairGroup(_ trip: inout World.FairResidentTrip,
-                                            indices: [Int]) -> Bool {
+    private func redirectFairGroupHome(_ trip: inout World.FairResidentTrip,
+                                       indices: [Int], stopAtGate: Bool = false) -> Bool {
         guard let first = indices.first else {
-            world.simulationError = "An unescorted fair group has no surviving children."
+            world.simulationError = "A returning fair group has no surviving members."
             return false
         }
         let outwardReturn = Array(trip.outwardPoints.reversed())
@@ -660,7 +676,7 @@ extension GameEngine {
                           other.stepMinutes == journey.stepMinutes &&
                           world.people[i].position == journey.points[journey.next - 1]
                   }) else {
-                world.simulationError = "Invalid unescorted fair journey."
+                world.simulationError = "Invalid returning fair journey."
                 return false
             }
             let expected: [GridPoint]?
@@ -672,7 +688,7 @@ extension GameEngine {
             default: expected = nil
             }
             guard journey.points == expected else {
-                world.simulationError = "Invalid unescorted fair route."
+                world.simulationError = "Invalid returning fair route."
                 return false
             }
             if trip.phase == .fromRide {
@@ -680,7 +696,7 @@ extension GameEngine {
                 if journey.remainingOnEdge > 0 {
                     guard let value = world.currentPaceEdgeMinutes(journey.remainingOnEdge,
                                                                   onCurrentEdgeOf: journey) else {
-                        world.simulationError = "Invalid unescorted fair journey progress."
+                        world.simulationError = "Invalid returning fair journey progress."
                         return false
                     }
                     remaining = value
@@ -691,7 +707,7 @@ extension GameEngine {
                     let duration = world.journeyStepMinutes(journey, at: journey.next - 1)
                     guard let value = world.currentPaceEdgeMinutes(duration - journey.remainingOnEdge,
                                                                   onCurrentEdgeOf: journey) else {
-                        world.simulationError = "Invalid unescorted fair journey progress."
+                        world.simulationError = "Invalid returning fair journey progress."
                         return false
                     }
                     if value > 0 {
@@ -704,7 +720,7 @@ extension GameEngine {
             guard let position = trip.stallPoints?.last ?? trip.outwardPoints.last,
                   indices.allSatisfy({ world.people[$0].position == position && world.people[$0].journey == nil })
             else {
-                world.simulationError = "Invalid unescorted fair visit."
+                world.simulationError = "Invalid returning fair visit."
                 return false
             }
             points = [position]
@@ -712,7 +728,7 @@ extension GameEngine {
             guard let position = trip.ridePoints?.last,
                   indices.allSatisfy({ world.people[$0].position == position && world.people[$0].journey == nil })
             else {
-                world.simulationError = "Invalid unescorted fair ride."
+                world.simulationError = "Invalid returning fair ride."
                 return false
             }
             points = [position]
@@ -726,19 +742,19 @@ extension GameEngine {
             return true
         }
         if [.waitingForRide, .riding].contains(trip.phase), !append(rideReturn) {
-            world.simulationError = "Cannot leave an unescorted fair ride."
+            world.simulationError = "Cannot leave a fair ride."
             return false
         }
         if [.toRide, .fromRide, .waitingForRide, .riding].contains(trip.phase), !append(stallReturn) {
-            world.simulationError = "Cannot return an unescorted fair group from the stall."
+            world.simulationError = "Cannot return a fair group from the stall."
             return false
         }
         if trip.phase == .visiting, trip.stallPoints != nil, !append(stallReturn) {
-            world.simulationError = "Cannot return an unescorted fair group from the stall."
+            world.simulationError = "Cannot return a fair group from the stall."
             return false
         }
-        if trip.phase != .outbound, !append(outwardReturn) {
-            world.simulationError = "Cannot return an unescorted fair group to its home."
+        if trip.phase != .outbound && !stopAtGate, !append(outwardReturn) {
+            world.simulationError = "Cannot return a fair group to its home."
             return false
         }
         var journey = World.Journey(purpose: .fair, points: points)
@@ -747,7 +763,7 @@ extension GameEngine {
             world.people[i].position = points[0]
             world.people[i].journey = journey
         }
-        trip.phase = .returning
+        trip.phase = stopAtGate ? .fromStall : .returning
         return true
     }
 

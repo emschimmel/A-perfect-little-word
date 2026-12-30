@@ -445,6 +445,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let season: SeasonView; let isNight: Bool; let usesNightLights: Bool
         let showsFeastDecorations: Bool; let showsFairDecorations: Bool; let fairSite: FairSiteView?
         let fairStaff: [FairStaff]
+        let fairAttractionNames: FairAttractionNames?
         let speed: Double
         let castleID: ID; let castleName: String; let castlePosition: GridPoint
         let castleAppearance: BuildingAppearance; let bridge: DrawbridgeState
@@ -568,6 +569,12 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var walkCommandVersion = 0
     private var walkPosition = SCNVector3Zero
     private var walkRailConnection: LANRailConnection?
+    // A missing connection after a multiplayer session is not proof that all
+    // trains have stopped. Keep this uncertainty for this map's lifetime.
+    private var hasSeenWalkRailContext = false
+    // Historical geometry only: never use this as a live connection or grant.
+    private var lastWalkRailConnection: LANRailConnection?
+    private var lastWalkMultiplayerActive = false
     private var fairVisit: (site: FairSiteView, day: Int)?
     private var fairPendingAdmission: (id: UUID, site: FairSiteView, day: Int, sent: Bool)?
     private var fairRide: WalkFairRide?
@@ -630,6 +637,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
                 telephoneResidentID: ID? = nil) {
         walkRailConnection = railConnection
+        if let railConnection {
+            hasSeenWalkRailContext = true
+            lastWalkRailConnection = railConnection
+        }
         if let pending = fairPendingAdmission,
            !fairVisitAllowed || snapshot.fair?.isOpen != true ||
             snapshot.day != pending.day || FairSiteScenery.site(in: snapshot) != pending.site {
@@ -1031,6 +1042,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 .init(side: $0.side, staffID: $0.staffID, isStaffed: $0.isStaffed,
                       residentID: $0.staffing?.residentID)
             },
+            fairAttractionNames: snapshot.fair?.attractionNames,
             speed: snapshot.speed,
             castleID: snapshot.castle.id, castleName: snapshot.castle.name,
             castlePosition: snapshot.castle.position, castleAppearance: snapshot.castle.appearance,
@@ -1273,10 +1285,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                     gate.eulerAngles.y = residentAtGate ? .pi / 2 : 0
                 }
                 for stall in snapshot.fair?.foodStalls ?? [] {
-                    guard let id = stall.staffing?.residentID,
+                    guard stall.isStaffed, let id = stall.staffing?.residentID,
                           let worker = root.childNode(withName: "workerID:\(id)", recursively: false) else { continue }
                     let offset = stall.side == .west ? 2 : 4
-                    worker.position = SCNVector3(Float(site.origin.x + offset), 0,
+                    // The counter hides the lower half of the smaller map figure.
+                    worker.position = SCNVector3(Float(site.origin.x + offset), 0.39,
                                                  Float(site.origin.y + site.depth - 1) + 0.1)
                 }
             }
@@ -2677,13 +2690,28 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     private func fairEvacuationAvoidsTracks(snapshot: WorldSnapshot, x: CGFloat, z: CGFloat) -> Bool {
-        guard let connection = walkRailConnection else {
-            return walkState?.multiplayerSessionActive != true
+        guard let walkState else { return false }
+        let connection: LANRailConnection
+        if let current = walkRailConnection {
+            connection = current
+        } else if walkState.multiplayerSessionActive {
+            return false
+        } else if hasSeenWalkRailContext {
+            // After a disconnect, use the last layout only to exclude a
+            // crossing of its corridor, not to assert train clearance. The
+            // geometry also requires it to match this snapshot's station.
+            guard let last = lastWalkRailConnection else { return false }
+            connection = last
+        } else {
+            return true
         }
+        // Use the larger mounted collision radius for either kind of visitor.
+        let radius = MeadowAccess.horseRadius
         return RailCrossingGeometry.fairEvacuationAvoidsTracks(
             snapshot: snapshot, connection: connection,
             from: .init(x: Double(walkPosition.x), y: Double(walkPosition.z)),
-            to: .init(x: Double(x), y: Double(z))
+            to: .init(x: Double(x), y: Double(z)),
+            collisionRadius: Double(radius)
         )
     }
 
@@ -2745,6 +2773,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func applyWalk(_ state: WalkModeState, snapshot: WorldSnapshot, fieldOfView: Double) {
+        if state.multiplayerSessionActive {
+            if !lastWalkMultiplayerActive && walkRailConnection == nil {
+                lastWalkRailConnection = nil
+            }
+            hasSeenWalkRailContext = true
+        }
+        lastWalkMultiplayerActive = state.multiplayerSessionActive
         guard let camera = pointOfView, let lens = camera.camera, let root = scene?.rootNode else { return }
         walkState = state
         let inMeadow = state.buildingID.map { id in snapshot.meadows.contains { $0.id == id } } ?? false

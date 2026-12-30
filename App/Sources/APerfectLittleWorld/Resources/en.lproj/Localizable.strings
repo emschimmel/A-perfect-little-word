@@ -17,6 +17,8 @@
 "fair.entry.exit" = "Fair access ended. You are outside the fair.";
 "fair.entry.exitFailed" = "No safe exit was found. Walk mode will close.";
 "fair.ride.started" = "Drag to look around. Press Esc to leave at the station.";
+"fair.ride.unavailable" = "This ride is unavailable right now.";
+"fair.ride.finishError" = "The ride could not be finished.";
 "fair.ride.saveFailed" = "The ride could not be saved and did not start.";
 "fair.food.served" = "You receive a free portion of food.";
 "fair.food.unavailable" = "The food stall is unavailable right now.";
@@ -44,7 +46,7 @@
 "fair.price.save" = "Save";
 "fair.price.invalid" = "Enter a whole number from 0 to 1000.";
 "fair.price.unavailable" = "The price cannot be changed right now.";
-"fair.price.saveFailed" = "The price changed, but could not be saved.";
+"fair.price.saveFailed" = "The price could not be saved and was not changed.";
 "news.button" = "Weekly newspaper";
 "news.title" = "The weekly newspaper of %@";
 "news.close" = "Close newspaper";

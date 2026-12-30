@@ -648,7 +648,7 @@ final class LANMultiplayerService: ObservableObject {
         static let protocolVersion = 44
         static let snapshotSchemaVersion = 92
         static let railCrossingRegistrationVersion = 2
-        static let railTrainStopVersion = 1
+        static let railTrainStopVersion = 2
         static let railTrainStopHeartbeatNanoseconds: UInt64 = 1_000_000_000
         static let railTrainStopTimeout: TimeInterval = 3
         static let maximumRegisteredCrossings = 512
@@ -934,6 +934,10 @@ final class LANMultiplayerService: ObservableObject {
             railHostSamples.removeValue(forKey: participantID)
             return
         }
+        if railTrainStopRound?.reports[participantID]?.kind == .noTrain,
+           Self.isTrainPresentation(presentation) {
+            invalidateRailTrainStop()
+        }
         // A changed pose invalidates queue-era clear reports; presentation
         // samples can disprove clearance but can never establish it.
         if railCrossingRegistration != nil,
@@ -956,8 +960,20 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     /// Only enforces the local hold; executing the closure is not a host grant.
+    /// Fence queue-only registration before an actual train advance, rather
+    /// than waiting for its next throttled presentation update.
     func performRailTrainMovementIfUnheld<T>(_ movement: () throws -> T) rethrows -> T? {
         guard !railTrainMovementHeld else { return nil }
+        if railCrossingRegistration != nil {
+            let topology = railConnection
+            let participantID = sessionParticipantID
+            let generation = sessionGameGeneration
+            invalidateRailCrossingRegistration(invalidateTrainStop: false)
+            // Sending the invalidation can synchronously remove a failed peer.
+            guard !railTrainMovementHeld, railConnection == topology,
+                  sessionParticipantID == participantID,
+                  sessionGameGeneration == generation else { return nil }
+        }
         return try movement()
     }
 
@@ -1018,6 +1034,23 @@ final class LANMultiplayerService: ObservableObject {
                                 maximumAge: Constants.railTrainStopTimeout)
     }
 
+    /// Host-frame diagnostic for all currently held trains. The footprints
+    /// must cover the entire train in every orientation. This is not a grant:
+    /// stationary reports do not cover pedestrians, other actors, or future
+    /// movement, and an idle report cannot establish physical clearance.
+    func stoppedRailTrainIntersection(epoch: UUID, geometry: RailCrossingGeometry,
+                                      trainHalfLength: Double, trainHalfWidth: Double,
+                                      routeHalfWidth: Double) -> RailCrossingGeometry.TrainIntersection {
+        guard let context = railTrainStopContext, context.epoch == epoch,
+              let round = railTrainStopRound,
+              currentRailTrainStopClients(context, round) != nil else { return .unknown }
+        return round.trainIntersection(topology: context.topology, geometry: geometry,
+                                       now: ProcessInfo.processInfo.systemUptime,
+                                       maximumAge: Constants.railTrainStopTimeout,
+                                       trainHalfLength: trainHalfLength, trainHalfWidth: trainHalfWidth,
+                                       routeHalfWidth: routeHalfWidth)
+    }
+
     /// Called by the train flow only after it has observed and frozen the
     /// actual local journey, or established that no local train exists.
     func confirmLocalRailTrainStopped(_ report: RailTrainStoppedReport) {
@@ -1025,6 +1058,7 @@ final class LANMultiplayerService: ObservableObject {
               localParticipantID == sessionParticipantID, localGameGeneration == sessionGameGeneration,
               let participantID = localParticipantID, railConnection == context.topology,
               report.matches(topology: context.topology, participantID: participantID) else { return }
+        if report.kind == .noTrain, Self.isTrainPresentation(localTraveller) { return }
         let now = ProcessInfo.processInfo.systemUptime
         if isHosting {
             guard context.hostPeerID == nil, context.sessionID == localSessionID,
@@ -1064,6 +1098,11 @@ final class LANMultiplayerService: ObservableObject {
                       round.members[id] == peer.id
               }) else { return nil }
         return clients
+    }
+
+    private static func isTrainPresentation(_ traveller: LANTravellerPresentation?) -> Bool {
+        guard let traveller else { return false }
+        return traveller.phase == .travellingToPeer || traveller.phase == .returningHome
     }
 
     private func sendRailTrainStopCheck(to peer: Peer, context: RailTrainStopContext,
@@ -1495,6 +1534,13 @@ final class LANMultiplayerService: ObservableObject {
             if let localParticipantID { railHostSamples.removeValue(forKey: localParticipantID) }
             issue = .connection
             return
+        }
+        // A train can first appear at its departure station before its first
+        // advance. Fence registrations on clients as well as on the host;
+        // neither a position nor this invalidation grants crossing access.
+        if railCrossingRegistration != nil,
+           let traveller, traveller.phase == .travellingToPeer || traveller.phase == .returningHome {
+            invalidateRailCrossingRegistration(invalidateTrainStop: false)
         }
         if let localParticipantID {
             recordRailHostSample(participantID: localParticipantID, connectionID: nil, presentation: traveller)
@@ -3233,6 +3279,12 @@ final class LANMultiplayerService: ObservableObject {
                   var round = railTrainStopRound else { return }
             let now = ProcessInfo.processInfo.systemUptime
             guard now >= check.sentAt, now - check.sentAt <= Constants.railTrainStopTimeout else {
+                invalidateRailTrainStop()
+                return
+            }
+            if report.kind == .noTrain,
+               let sample = railHostSamples[participantID], sample.sessionID == context.sessionID,
+               sample.connectionID == peer.id, Self.isTrainPresentation(sample.presentation) {
                 invalidateRailTrainStop()
                 return
             }

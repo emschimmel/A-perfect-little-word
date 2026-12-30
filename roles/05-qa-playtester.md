@@ -25,6 +25,12 @@
 - During the fair week inspect the station bunting and miniature carousel in
   map, Walk and bus views; verify that they disappear outside the fair week and
   refresh on a day change. This is station decoration, not a usable fair site.
+- Rename each attraction and check its plaque from the central aisle in map
+  and Walk views, including after reload and while a ride is active. Unnamed
+  attractions have no custom-name plaque.
+- Attempt an unavailable ride and verify its notice refers to the attraction,
+  not to fair entry. Check a failed remote ride completion reports completion
+  failure, and check both messages in each supported language.
 - For D-905, once crossing access and train reservations are connected, check
   host registration, participant acknowledgements, multiple trains,
   pedestrians already on the tracks, disconnect/reconnect and incompatible
@@ -37,7 +43,14 @@
   verify that actual travelling LAN visitors are shown as trains and that no
   independent decorative train travels without a visitor. An invalid train
   clock during a hold or attempted resume must leave the train stopped and
-  display the existing clock-error notice.
+  display the existing clock-error notice. Check that starting a train
+  invalidates a registration before its first position is published. Compare
+  held-train diagnostics across participant coordinate frames. Verify an
+  explicit no-train report only when the held participant has no local train
+  or train presentation, and invalidate a report that conflicts with the
+  host's last train presentation for that connection or a later train
+  presentation appears. Old idle, stale, disconnected and incomplete reports
+  remain uncertain and none is pedestrian clearance.
 - For the opt-in GameCore fair-resident boundary, verify stopping before entry,
   letting occupants exit, preserving a delayed group and its route over
   midnight, the end of fair week and reload, and resuming when reopened. Check
@@ -50,12 +63,27 @@
   removing or narrowing the wider boundary is refused while occupied or
   uncertain, including when open. An empty report must not be used as evidence
   that the whole crossing is clear.
+  With an explicitly supplied resident envelope, check footprint tangencies,
+  diagonal and partially completed edges, hidden residents, interpolation,
+  malformed routes and changing or removing the envelope while occupied.
+  Missing or invalid envelope evidence must not authorize crossing traffic.
   With the separate animal scope, check cats, mice, chicken nest journeys and
   foraging-group moves approaching the boundary, already moving across it, and
   resuming after reopening. Check invalid journeys, duplicate animal IDs and
   foraging groups with unknown birds report uncertainty, and occupied or
   uncertain animal state prevents removal or narrowing. This partial scope
   does not cover every animal placement or body footprint.
+  With the bus scope, check both vehicles stay parked when their next route
+  touches the boundary, while a round already in progress finishes normally.
+  Check that its remaining route is reported as committed and that invalid
+  saved bus state or an unavailable service reports uncertainty. Removal or
+  narrowing must fail while a commitment remains. Check waiting passengers
+  when departures are held and after service resumes.
+  With the queen scope, check market and visit departures on foot and by
+  carriage, a trip already in progress, an early return from each walking
+  visit leg, subsequent markets, uncertain paths and feast days.
+  A trip cancelled at departure must not be replanned while the boundary is
+  closed. Check the combined queen and bus scopes and reload.
   This is not yet a physical crossing or protection for other traffic.
 - For D-886–D-891, open the fair tab in each language, change the three
   souvenir prices independently including 0 and 1,000, reject values outside
@@ -86,11 +114,18 @@
   If all riders in a resident group die, another waiting group can start.
   If a slip delays a group past closing, check that it returns without a late
   sale and that the saved return continues across midnight, even without the
-  opt-in boundary.
+  opt-in boundary. Delay groups on the way to a stall or ride until their
+  planned departure and check they turn back without starting a late sale or
+  ride. Keep an older group delayed into a later fair edition and verify its
+  original site and return route remain clear, including after reload.
   A gatherer who completed the day's collection can visit without the work
   return handler interrupting the visit or ride.
   Ordinary newly planned walks go around the fair fence and its corners;
   existing occupants can leave, and fair groups still use the north gate.
+  At a new edition, enclose an otherwise clear candidate gate and verify
+  selection finds a grid-reachable site instead; preserve an already saved
+  site's location on reload. Check square access when no occupied home is
+  connected, and each resident's own route before departure.
   If a saved site's obstruction makes the fair unavailable, ordinary routes
   must not avoid an absent fence; restore the site and check that they avoid it.
 - Before enabling remote fair food, verify that an admitted remote visitor
@@ -116,7 +151,10 @@
   Before enabling remote rides, verify remote reservations block resident,
   local Walk and other remote starts across reload. A repeated finish must not
   release a newer rider; a finished or legacy start receipt must not grant a
-  new ride. Check actual LAN delivery, rider departure and disconnect recovery.
+  new ride. Check that an unavailable replay clears a pending start without
+  overwriting a previously saved successful receipt, including after reload
+  and with late responses. Check actual LAN delivery, rider departure and
+  disconnect recovery.
 - For D-894, verify qualifying teaching gives the next-day fair work bonus;
   a lesson recorded before the teacher dies retains that bonus when settled.
   Interrupt a completed ordinary builder day with a resident instruction and
@@ -127,6 +165,8 @@
   portion wage in their household. Verify restaurant reservations and stock
   carriers remain untouched, children retain an adult, replacements resume
   when the worker leaves, and save/reload works during each stage. Check the
+  resident is visible behind the counter only while staffing it, and resumes
+  their normal map position when the stall closes or their shift ends. Check the
   employee's household can visit with a child and escort while they work, and
   that an employee can depart after the escort and child have left together.
   An unaccompanied child at home must still prevent the departure. A former
@@ -628,6 +668,8 @@ bundles and do not create an isolated demo or save root.
 | Broody coop family | During every day and night of incubation, confirm the broody hen sits on a nest and her chicks stay close inside, including after loading a save made with her outside; once the egg hatches they can forage together again. Check feeding for half an in-game hour in the morning and evening once its timing is decided and implemented. | 🟡 Engine regression added; window check and feeding remain. |
 | Map size and rotation | Compare model heights without accessories: cat 50%, adult chicken 40%, chick 20% and child 70% of an adult puppet, including at a market. Rotate repeatedly through full turns in street view using every supported gesture; the camera stays upright. Verify overview, reset, follow and pan. | ⬜ Window check |
 | Castle rooms | In Walk mode, check that each door leaf fills its wall opening, the perimeter walls are opaque, and the rear double gate has no large gaps. Click each reachable door both ways: throne room left to dining hall right; dining hall left to kitchen right; throne room right to courtyard left front; kitchen left to courtyard right front; courtyard left rear to stable and right rear to staff quarters. Check the courtyard stairs visibly meet the floor and navigate to the dungeon, and that the smaller carriage leaves a clear route around it. Enter via the open bridge and courtyard rear gate, and exit through that gate; a closed bridge blocks exit. Verify the throne room has no exterior door and Walk mode has no upper-right room-name/instruction card. | 🔴 Focused tests miss castle portal doors and find a camera-position mismatch; user previously reported the bridge remains broken. Scene geometry changes are present, but no running-window acceptance is established. |
+| Castle popup stairs | Inspect all ascending and descending stair openings in the castle popup, including the throne room and courtyard. Check the background does not show through, the cutaway remains unobstructed, and each stair still navigates to its destination. | 🟡 Back walls added; running-window verification remains. |
+| Castle balcony view | Check the miniature village in popup and Walk views shows outdoor residents, removes them when they go indoors or die, and refreshes when visible residents, roads or building appearances change. | 🟡 Snapshot-driven presentation added; running-window verification remains. |
 | Royal carriage and stable (D-550–D-552/D-556/D-560) | Check two horses, the seated guard and gold carriage while travelling and parked at the castle or visited building; check road reachability, original trip duration, bridge and save/reload. Verify diagonal road connections and ensure the route avoids blocked building/water corners. Load a pre-carriage trip and confirm its destination, position, progress and remaining time persist; confirm a new leg uses the carriage and keeps its route. Check the three equipped stalls, longer stall walls, floor hay, lamps, decorations, third horse during trips, keeper hours and bedroom. | 🟡 Focused engine and scene tests pass; integrated running-window checks remain |
 | Coop management (D-554) | Confirm the first coop cannot be removed, no more than five additional coops can be added, and removing an additional coop removes its chickens and eggs without affecting other coops. | 🟡 Focused engine/UI tests pass; window check remains |
 

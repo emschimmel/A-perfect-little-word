@@ -153,7 +153,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | castle.rename_castle | field/action | editable castle name | `VillageTables.swift` | Rename castle/main building when allowed | partial | `castle-rename-main` | |
 | cat.rename | field/action | editable cat name | `VillageTables.swift` (`CatEditor` / `EditableTableName`) | Rename cat when allowed | partial | `cat-rename` | |
 | coop.animal.rename | field/action | editable coop animal name | `VillageTables.swift` (`CoopAnimalEditor`) | Rename chicken/rooster/hen/chick when allowed | partial | `coop-animal-rename` | |
-| fair.attraction.rename | field/action | editable fair attraction name | `FairTab.swift` (`EditableTableName`) | Rename fair attraction when allowed | partial | `fair-attraction-rename` | Enter saves; X, Escape or an outside click cancels, without a save button. |
+| fair.attraction.rename | field/action | editable fair attraction name | `FairTab.swift` (`EditableTableName`), `FairSiteScenery.swift` | Rename fair attraction when allowed | partial | `fair-attraction-rename` | Enter saves; X, Escape or an outside click cancels. Custom names also appear on attraction plaques; visual verification remains open. |
 | fair.search_name | field | `fair.searchName` key context | `FairTab.swift` | Edit/search name input for fair | partial | `fair-search-name` | |
 | fair.cancel | button | cancel | `FairTab.swift` | Cancel fair edit/action | partial | `fair-cancel` | |
 
@@ -208,8 +208,10 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | detail.mood | state | mood presentation | `Features/WorldViews/PersonMoodPresentation.swift` | Shows mood/status indicators | partial | `detail-mood` | |
 | detail.risk_slider | slider | risk slider | `Features/WorldViews/RiskSlider.swift` | Adjust risk where permitted | partial | `detail-risk-slider` | |
 | detail.farm | state | farm details | `Features/WorldViews/FarmPresentation.swift` | Farm-specific details/visuals | partial | `detail-farm` | |
-| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. Food-stall totals with unknown historical editions are shown as unknown; known stalls use the colors of their map canopies. |
-| walk.fair.access | state | n/a | `Features/Map/MapScene.swift` | Close fair access and safely remove the visitor when admission is revoked | missing | `walk-fair-access` | Mac presentation awaits interactive validation. |
+| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. Food-stall totals with unknown historical editions are shown as unknown; known stalls use the colors of their map canopies. A failed souvenir-price save reports that the price was not changed. |
+| walk.fair.access | state | n/a | `Features/Map/MapScene.swift` | Close fair access and safely remove the visitor when admission is revoked | missing | `walk-fair-access` | Emergency repositioning excludes the known track corridor with a collision margin, including after a disconnect. Mac presentation awaits interactive validation. |
+| walk.fair.ride_notice | state | `fair.ride.unavailable`, `fair.ride.finishError` | `Application/APerfectLittleWorldApp.swift` | Distinguish unavailable rides and failed ride completion from unavailable entry | missing | `walk-fair-ride-notice` | Mac presentation awaits interactive validation. |
+| walk.fair.stall_staff | state | fair food-stall staffing | `Features/Map/MapScene.swift` | Show the assigned resident behind an open, staffed food stall | missing | `walk-fair-stall-staff` | Mac presentation awaits interactive validation. |
 
 ## Walk around / interiors / interactions (functional parity)
 
@@ -250,7 +252,8 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.hotel.lighting | state | n/a | `WalkHotelInterior.swift` | Illuminate the lounge, hall and booked room at night | missing | `walk-hotel-lighting` | Mac presentation awaits interactive validation. |
 | walk.hotel.sleep | state | n/a | `WalkHotelInterior.swift` / `LANInteriorPresence.swift` | Show a local or shared sleeping visitor beneath the duvet without weather-driven scene replacement | partial | `walk-hotel-sleep` | Mac presentation awaits interactive validation. |
 | walk.castle.leave_carriage | button | `castle.carriage.leave` | `WalkCastleInterior.swift` | Leave carriage in castle context | partial | `walk-castle-leave-carriage` | |
-| castle.room.navigate | button | room/door/stairs labels | `CastleInterior.swift` | Navigate castle room/stair/door target | partial | `castle-room-navigate` | |
+| castle.room.navigate | button | room/door/stairs labels | `CastleInterior.swift` | Navigate castle room/stair/door target | partial | `castle-room-navigate` | Popup stair openings have back walls; visual verification remains open. |
+| castle.balcony.village | state | snapshot village and residents | `CastleInterior.swift` | Show the snapshot village and outdoor residents from the balcony | missing | `castle-balcony-village` | Walk view refreshes on village and resident changes; visual verification remains open. |
 | castle.jester.go | button | jester room title | `CastleInterior.swift` | Go to jester location | partial | `castle-jester-go` | |
 | castle.groom.go | button | groom place title | `CastleInterior.swift` | Go to groom location | partial | `castle-groom-go` | |
 | castle.queen_activity.open | button | queen activity text | `CastleInterior.swift` | Open queen destination/activity | partial | `castle-queen-activity` | |

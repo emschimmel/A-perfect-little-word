@@ -813,8 +813,12 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                             case .rideStarted: return .success(nil)
                             case .rideFinished: return .success(nil)
                             case .rejected:
-                                if case .food = reply.request.action { key = "fair.food.unavailable" }
-                                else { key = "fair.entry.unavailable" }
+                                switch reply.request.action {
+                                case .admission: key = "fair.entry.unavailable"
+                                case .food: key = "fair.food.unavailable"
+                                case .ride: key = "fair.ride.unavailable"
+                                case .rideFinish: key = "fair.ride.finishError"
+                                }
                             }
                             walk.showNotice(controller.preferences.text(key))
                         }
@@ -1246,7 +1250,7 @@ struct ContentView: View {
         case .charged: key = "fair.entry.paid"
         case .alreadyPaid: key = "fair.entry.again"
         case .closed: key = "fair.entry.closed"
-        case .unavailable: key = "fair.entry.unavailable"
+        case .unavailable: key = "fair.ride.unavailable"
         case .saveFailed: key = "fair.entry.saveFailed"
         case .pending(_, let sent): key = sent ? "walk.stock.pending" : "walk.transfer.unknown"
         }
@@ -3839,20 +3843,34 @@ struct ContentView: View {
         guard case .success(let currentPlan) = TrainRoute.plan(
             stations: stations, from: origin.participantID, to: destination.participantID),
               currentPlan == plan else { return false }
-        if let destinationID = controller.remoteVisitorCraftingDestinationID {
-            suspendRemoteCrafting(in: destinationID)
-        }
         do {
             let travel = try WalkTrainTravel(plan: plan, connection: connection,
                                              generation: controller.gameGeneration, snapshot: snapshot)
-            multiplayer.updateLocalTraveller(nil)
-            trainPositionX = Double(origin.position.x)
-            trainTravel = travel
-            lastTrainPresentationTime = 0
-            publishTrainPresentation(travel, x: trainPositionX, force: true)
-            showScavengerHunt = false
-            showNewspaper = false
-            return true
+            // A newly created train occupies the railway even before its first
+            // advance. Fence any registration before publishing that position.
+            return multiplayer.performRailTrainMovementIfUnheld {
+                guard connection == multiplayer.railConnection,
+                      multiplayer.hasPlayablePeers,
+                      multiplayer.sessionParticipantID == controller.activeGameID,
+                      multiplayer.sessionGameGeneration == controller.gameGeneration,
+                      trainTravel == nil, walk.isActive else { return false }
+                if let destinationID = controller.remoteVisitorCraftingDestinationID {
+                    suspendRemoteCrafting(in: destinationID)
+                }
+                multiplayer.updateLocalTraveller(nil)
+                guard !multiplayer.railTrainMovementHeld,
+                      connection == multiplayer.railConnection,
+                      multiplayer.hasPlayablePeers,
+                      multiplayer.sessionParticipantID == controller.activeGameID,
+                      multiplayer.sessionGameGeneration == controller.gameGeneration else { return false }
+                trainPositionX = Double(origin.position.x)
+                trainTravel = travel
+                lastTrainPresentationTime = 0
+                publishTrainPresentation(travel, x: trainPositionX, force: true)
+                showScavengerHunt = false
+                showNewspaper = false
+                return true
+            } ?? false
         } catch {
             NSLog("Cannot start train journey: %@", String(describing: error))
             return false
@@ -3865,7 +3883,9 @@ struct ContentView: View {
                 if !snapshot.isGameOver, multiplayer.hasPlayablePeers,
                    multiplayer.sessionParticipantID == controller.activeGameID,
                    multiplayer.sessionGameGeneration == controller.gameGeneration {
-                    multiplayer.confirmLocalRailTrainStopped(.idle)
+                    // This is the only local train source; both its creation
+                    // and movement are fenced by the active hold.
+                    multiplayer.confirmLocalRailTrainStopped(.noTrain)
                 }
                 return
             }
