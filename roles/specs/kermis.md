@@ -9,6 +9,8 @@ error; its diagnostic is logged. The year-round tab displays the wallet, allows
 inline editing of attraction names and the three saved souvenir prices, and
 clearly marks unavailable statistics. Enter saves an edit; X, Escape or an
 outside click cancels it, without a separate save button.
+Price and attraction-name edits are saved before changing the live setting;
+a failed save leaves the previous value in use.
 Interactive validation remains open. The terrain, attendance and rides remain
 incomplete. A solo Walk visitor can request admission to a reserved site and
 start either ride; payment and ride starts are saved before confirmation.
@@ -47,8 +49,18 @@ so staging does not change an explicitly opened boundary.
 An optional wider scope also stops ordinary resident journeys, including
 restaurant guests, newspaper couriers, work orders and approaches to bus stops;
 snapshot interpolation respects the same stop. It is not connected to the app
-or trains and only considers grid-centre paths; it does not protect the queen,
-Walk visitors, animals or vehicles and does not establish a safe railway crossing.
+or trains and only considers grid-centre paths. When that wider boundary is
+closed, GameCore can report resident grid centres and in-progress edges inside
+it, or report an incomplete observation. Changing or removing that wider
+boundary is refused while a resident occupies it or resident occupancy is
+uncertain, even when it was open. A separate optional scope stops new cat,
+mouse, chicken nest-journey and direct foraging-group movements at that
+boundary while allowing an in-progress edge to finish. Its grid-centre and
+in-progress-edge observation can reject boundary removal or narrowing when
+occupied or uncertain. This does not cover every way animals are placed or
+all visible body footprints. Neither observation is clearance for other
+traffic; the queen, Walk visitors and vehicles are not protected and this
+does not establish a safe railway crossing.
 Remote admission receipts exist in GameCore, but
 visits to another player's fair are not yet connected. GameCore can also record a
 remote food portion or ride start against a previously admitted player and save
@@ -112,7 +124,8 @@ Per-edition and cumulative ride-start counts are projected in the snapshot and
 shown in the year-round tab; solo Walk ride starts are counted. Known stalls
 show zero sales until a portion is actually served; older unknown data remains
 unavailable, including a cumulative total when any edition lacks that stall's
-sales count.
+sales count. Known stall statistics use the red and teal canopy colors shown
+on the map; an older stall without a matching side is identified by its ID.
 Solo residents can walk to a ride and, if there is enough time, start an
 exclusive group ride. The configurable initial duration is 20 game minutes;
 each actual rider start is counted. An adult with children uses the carousel;

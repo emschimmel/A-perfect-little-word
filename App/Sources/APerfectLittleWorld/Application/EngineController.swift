@@ -349,16 +349,67 @@ final class EngineController: ObservableObject {
     }
 
     func setFairSouvenirPrice(_ price: Int, for kind: FairSouvenirKind) -> FairPriceEditResult {
-        guard canEditFairPrices, let engine else { return .unavailable }
-        tick()
         guard canEditFairPrices else { return .unavailable }
-        switch engine.setFairSouvenirPrice(price, for: kind) {
-        case .failure(.invalidPrice): return .invalidPrice
-        case .failure: return .unavailable
-        case .success:
+        tick()
+        guard canEditFairPrices, let engine else { return .unavailable }
+        switch commitFairSetting(engine: engine, action: { $0.setFairSouvenirPrice(price, for: kind) }) {
+        case .committed: return .success
+        case .rejected(.invalidPrice): return .invalidPrice
+        case .rejected, .unavailable: return .unavailable
+        case .saveFailed: return .saveFailed
+        }
+    }
+
+    private enum FairSettingOutcome<Failure: Error> {
+        case committed, rejected(Failure), unavailable, saveFailed
+    }
+
+    private func commitFairSetting<Failure: Error>(
+        engine: GameEngine, action: (GameEngine) -> Result<Void, Failure>
+    ) -> FairSettingOutcome<Failure> {
+        if case .failure(let error) = action(engine.copyForFairTransaction()) {
+            return .rejected(error)
+        }
+        guard saveGame() else { return .saveFailed }
+        guard saveRoot != nil else {
+            if case .failure(let error) = action(engine) { return .rejected(error) }
             snapshot = engine.snapshot
             publishState()
-            return saveGame() ? .success : .saveFailed
+            return .committed
+        }
+        guard let store else { return .unavailable }
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let before = try encoder.encode(engine.world)
+            let staged = engine.copyForFairTransaction()
+            guard try encoder.encode(staged.world) == before else { return .unavailable }
+            if case .failure(let error) = action(staged) { return .rejected(error) }
+            let data = try encoder.encode(staged.world)
+            let metadata = try JSONDecoder().decode(WorldMetadata.self, from: data)
+            let stagedSnapshot = staged.snapshot
+            let saved = SavedGame(day: stagedSnapshot.day,
+                                  minuteOfDay: min(1439, Int((stagedSnapshot.dayProgress * 1440).rounded())),
+                                  rngSeed: metadata.seed, rngState: metadata.rng.state,
+                                  isPaused: paused, speed: speed, worldJSON: data,
+                                  pendingMinutes: hotelSleepClock?.pendingMinutes ?? pendingMinutes)
+            try store.save(saved, summary: summary(for: stagedSnapshot, name: metadata.villageName),
+                           visitorProfile: preferences.visitorProfile)
+            let liveResult = action(engine)
+            let liveData = try? encoder.encode(engine.world)
+            if case .failure = liveResult {
+                self.engine = staged
+            } else if liveData != data {
+                self.engine = staged
+            }
+            snapshot = (self.engine ?? staged).snapshot
+            publishState()
+            preferences.visitorProfileSaveDidSucceed()
+            refreshGames()
+            return .committed
+        } catch {
+            persistenceIssue = localizedError("storage.saveError", error)
+            return .saveFailed
         }
     }
 
@@ -2341,16 +2392,13 @@ final class EngineController: ObservableObject {
     func renameFairAttraction(_ name: String, attraction: FairWalkAttraction) -> EditResult {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
         guard name.count <= 20 else { return .nameTooLong }
-        guard canRenameVillage, let engine else { return .unavailable }
-        tick()
         guard canRenameVillage else { return .unavailable }
-        switch engine.setFairAttractionName(name, for: attraction) {
-        case .failure(.invalidName): return .rejected
-        case .failure: return .unavailable
-        case .success:
-            snapshot = engine.snapshot
-            publishState()
-            return saveGame() ? .success : .unavailable
+        tick()
+        guard canRenameVillage, let engine else { return .unavailable }
+        switch commitFairSetting(engine: engine, action: { $0.setFairAttractionName(name, for: attraction) }) {
+        case .committed: return .success
+        case .rejected(.invalidName): return .rejected
+        case .rejected, .unavailable, .saveFailed: return .unavailable
         }
     }
 

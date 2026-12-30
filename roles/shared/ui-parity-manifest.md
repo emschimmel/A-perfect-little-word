@@ -208,7 +208,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | detail.mood | state | mood presentation | `Features/WorldViews/PersonMoodPresentation.swift` | Shows mood/status indicators | partial | `detail-mood` | |
 | detail.risk_slider | slider | risk slider | `Features/WorldViews/RiskSlider.swift` | Adjust risk where permitted | partial | `detail-risk-slider` | |
 | detail.farm | state | farm details | `Features/WorldViews/FarmPresentation.swift` | Farm-specific details/visuals | partial | `detail-farm` | |
-| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. Food-stall totals with unknown historical editions are shown as unknown. |
+| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. Food-stall totals with unknown historical editions are shown as unknown; known stalls use the colors of their map canopies. |
 | walk.fair.access | state | n/a | `Features/Map/MapScene.swift` | Close fair access and safely remove the visitor when admission is revoked | missing | `walk-fair-access` | Mac presentation awaits interactive validation. |
 
 ## Walk around / interiors / interactions (functional parity)
@@ -234,6 +234,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.train.clock_error | state | `settings.multi.clockError` | `Application/APerfectLittleWorldApp.swift` | Report a train clock failure while keeping a held train stopped | missing | `walk-train-clock-error` | Mac presentation awaits interactive validation. |
 | walk.newspaper.open | button | newspaper action | `WalkNewspaperView.swift` | Open newspaper | partial | `walk-newspaper-open` | |
 | walk.newspaper.close | button | popup close | `WalkNewspaperView.swift` | Close newspaper | partial | `walk-newspaper-close` | |
+| walk.newspaper.fair_ad | state | `news.fairAd` | `WalkNewspaperView.swift` | Show the fair advertisement during fair week | missing | `walk-newspaper-fair-ad` | The advertisement invites readers to the rides and food stalls. |
 | walk.scavenger_hunt.open | button | scavenger hunt button | `Features/ScavengerHunt/WalkScavengerHuntViews.swift` | Open scavenger hunt UI | partial | `walk-scavenger-open` | |
 | walk.scavenger_hunt.close | button | close | `Features/ScavengerHunt/WalkScavengerHuntViews.swift` | Close scavenger hunt UI | partial | `walk-scavenger-close` | |
 | walk.commerce.close | button | popup close | `WalkCommerceViews.swift` | Close commerce dialog | partial | `walk-commerce-close` | |

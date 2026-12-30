@@ -68,7 +68,8 @@ struct FairTab: View {
             }
             if let statistics = fair?.statistics {
                 GroupBox {
-                    FairStatisticsPanel(statistics: statistics, attractionNames: fair?.attractionNames)
+                    FairStatisticsPanel(statistics: statistics, attractionNames: fair?.attractionNames,
+                                        foodStalls: fair?.foodStalls)
                 } label: {
                     Text(preferences.text("fair.tab.stats"))
                 }
@@ -114,6 +115,7 @@ struct FairTab: View {
 private struct FairStatisticsPanel: View {
     let statistics: FairStatisticsView
     let attractionNames: FairAttractionNames?
+    let foodStalls: [FairFoodStallView]?
     @EnvironmentObject private var preferences: Preferences
 
     var body: some View {
@@ -185,7 +187,13 @@ private struct FairStatisticsPanel: View {
     }
 
     private func stallName(_ id: ID) -> String {
-        AppLocalization.format("fair.stats.stall", language: preferences.language, id)
+        guard let side = foodStalls?.first(where: { $0.stallID == id })?.side else {
+            return AppLocalization.format("fair.stats.stall", language: preferences.language, id)
+        }
+        switch side {
+        case .west: return preferences.text("fair.stall.red")
+        case .east: return preferences.text("fair.stall.teal")
+        }
     }
 }
 

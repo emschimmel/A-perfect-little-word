@@ -957,8 +957,20 @@ public struct World: Codable, Sendable {
                    saved[edge].isFinite, saved[edge] > 0 { return saved[edge] }
                 return (a.x != b.x && a.y != b.y ? 2.0.squareRoot() : 1.0) * journey.pace * speed
             }
+            var count = steps.count
+            if let boundary = fairResidentMovementBoundary, boundary.stopsAnimals {
+                for index in steps.indices {
+                    let remaining = index == 0 ? journey.remaining : 0
+                    if boundary.stopsAnimal(from: points[index], to: points[index + 1],
+                                            remaining: remaining, duration: steps[index]) {
+                        count = index
+                        break
+                    }
+                }
+            }
+            guard count > 0 else { return ([], 0, []) }
             let progress = journey.remaining > 0 ? min(max(1 - journey.remaining / steps[0], 0), 0.999999) : 0
-            return (points, progress, steps)
+            return (Array(points.prefix(count + 1)), progress, Array(steps.prefix(count)))
         }
         var views: [AnimalView] = []
         for cat in cats.sorted(by: { $0.id < $1.id }) {

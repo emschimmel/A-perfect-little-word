@@ -32,6 +32,8 @@
 "fair.stats.visits" = "Besuche der Attraktionen";
 "fair.stats.food" = "Verkäufe an Essensständen";
 "fair.stats.stall" = "Essensstand (ID %lld)";
+"fair.stall.red" = "Roter Essensstand";
+"fair.stall.teal" = "Türkisfarbener Essensstand";
 "fair.stats.foodMissing" = "Verkaufszahlen der Essensstände sind nicht verfügbar.";
 "fair.stats.countUnknown" = "Nicht verfügbar";
 "fair.ride.coaster" = "Achterbahn";
@@ -57,7 +59,7 @@
 "news.story.birth" = "Die Zeitung macht gern Platz für einen sehr kleinen neuen Leser.";
 "news.adverts" = "Anzeigen";
 "news.feastAd" = "Dorffest an Tag %@! Feiern Sie mit.";
-"news.fairAd" = "Kirmeswoche! Die Essensstände funktionieren noch nicht.";
+"news.fairAd" = "Kirmeswoche! Besuche die Fahrgeschäfte und Essensstände.";
 "news.restaurantAd" = "Restaurant %@: Kommen Sie vorbei!";
 "news.adsPending" = "Geschenke gibt es nur in begrenzten Fällen bei dringendem Bedarf.";
 "news.adsEmpty" = "Es wurden keine Lebensmittelanzeigen aufgegeben.";

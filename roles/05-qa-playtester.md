@@ -20,6 +20,8 @@
   receipts, but remote access remains disabled pending the crossing. Verify
   actual message ordering, disconnect/reconnect and two-Mac behaviour before
   enabling it.
+- For D-866, read a fair-week newspaper in each supported language and check
+  that its advertisement invites readers to the attractions and food stalls.
 - During the fair week inspect the station bunting and miniature carousel in
   map, Walk and bus views; verify that they disappear outside the fair week and
   refresh on a day change. This is station decoration, not a usable fair site.
@@ -42,19 +44,33 @@
   snapshot interpolation, slip delays and that no food is sold after closing.
   With the wider resident scope, also check ordinary work, divine work,
   restaurant guests, newspaper couriers and bus-stop approaches; the default
-  fair-only scope must leave those journeys unchanged.
+  fair-only scope must leave those journeys unchanged. Check the resident
+  grid-centre observation for stationary occupants, mid-edge crossings, stopped
+  approaches and incomplete bus or malformed-journey state. Verify replacing,
+  removing or narrowing the wider boundary is refused while occupied or
+  uncertain, including when open. An empty report must not be used as evidence
+  that the whole crossing is clear.
+  With the separate animal scope, check cats, mice, chicken nest journeys and
+  foraging-group moves approaching the boundary, already moving across it, and
+  resuming after reopening. Check invalid journeys, duplicate animal IDs and
+  foraging groups with unknown birds report uncertainty, and occupied or
+  uncertain animal state prevents removal or narrowing. This partial scope
+  does not cover every animal placement or body footprint.
   This is not yet a physical crossing or protection for other traffic.
 - For D-886–D-891, open the fair tab in each language, change the three
   souvenir prices independently including 0 and 1,000, reject values outside
   that range, then save and reload. Confirm the wallet remains unchanged and
   unknown historical statistics and totals that include an unknown edition are
   not presented as zero or as complete totals, while supported stalls with no
-  portions show zero. Enter
+  portions show zero. Check the known stall labels match their red and teal
+  canopies, and unknown older stalls remain distinguishable by ID. Enter
   commits an edited price; Escape, the cross and clicking outside discard it.
 - For D-914, click each attraction name, rename the rides independently, and
   verify the new names in the statistics before and after reload. Confirm
   duplicate names are accepted and older saves show localized defaults. Enter
   saves; X, Escape and an outside click cancel without a save button.
+  For both names and prices, simulate a failed save on a disposable game and
+  verify the error is shown and the previous setting remains in use.
 - For D-917/D-919, check solo adult and escorted-child visits before and after
   dinner, the north gate, return before closing, household affordability, and save/reload during
   each journey phase. Check a household that becomes free after dinner can

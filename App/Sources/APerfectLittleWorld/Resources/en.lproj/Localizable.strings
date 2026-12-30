@@ -32,6 +32,8 @@
 "fair.stats.visits" = "Attraction visits";
 "fair.stats.food" = "Food-stall sales";
 "fair.stats.stall" = "Food stall (ID %lld)";
+"fair.stall.red" = "Red food stall";
+"fair.stall.teal" = "Teal food stall";
 "fair.stats.foodMissing" = "Food-stall sales are unavailable.";
 "fair.stats.countUnknown" = "Unavailable";
 "fair.ride.coaster" = "Roller coaster";
@@ -57,7 +59,7 @@
 "news.story.birth" = "The paper is delighted to make room for a very small new reader.";
 "news.adverts" = "Advertisements";
 "news.feastAd" = "Village feast on day %@! Come and celebrate.";
-"news.fairAd" = "Fair week! The food stalls are not available yet.";
+"news.fairAd" = "Fair week! Visit the rides and food stalls.";
 "news.restaurantAd" = "Restaurant %@: come and join us!";
 "news.adsPending" = "Gifts happen only in limited cases when a household has an urgent need.";
 "news.adsEmpty" = "No food advertisements were placed.";

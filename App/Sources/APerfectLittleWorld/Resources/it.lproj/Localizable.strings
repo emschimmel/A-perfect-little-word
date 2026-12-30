@@ -32,6 +32,8 @@
 "fair.stats.visits" = "Visite alle attrazioni";
 "fair.stats.food" = "Vendite dei chioschi di cibo";
 "fair.stats.stall" = "Chiosco di cibo (ID %lld)";
+"fair.stall.red" = "Chiosco di cibo rosso";
+"fair.stall.teal" = "Chiosco di cibo turchese";
 "fair.stats.foodMissing" = "I dati sulle vendite dei chioschi non sono disponibili.";
 "fair.stats.countUnknown" = "Non disponibile";
 "fair.ride.coaster" = "Montagne russe";
@@ -57,7 +59,7 @@
 "news.story.birth" = "Il giornale è felice di fare spazio a un nuovo lettore piccolissimo.";
 "news.adverts" = "Annunci";
 "news.feastAd" = "Festa del villaggio il giorno %@! Vieni a festeggiare.";
-"news.fairAd" = "Settimana del luna park! I chioschi di cibo non funzionano ancora.";
+"news.fairAd" = "Settimana del luna park! Visita le giostre e i chioschi di cibo.";
 "news.restaurantAd" = "Ristorante %@: vieni a trovarci!";
 "news.adsPending" = "Le donazioni avvengono solo in casi limitati di bisogno urgente.";
 "news.adsEmpty" = "Non sono stati pubblicati annunci di cibo.";

@@ -32,6 +32,8 @@
 "fair.stats.visits" = "Visites des attractions";
 "fair.stats.food" = "Ventes des stands de nourriture";
 "fair.stats.stall" = "Stand de nourriture (ID %lld)";
+"fair.stall.red" = "Stand de nourriture rouge";
+"fair.stall.teal" = "Stand de nourriture turquoise";
 "fair.stats.foodMissing" = "Les chiffres de vente des stands ne sont pas disponibles.";
 "fair.stats.countUnknown" = "Indisponible";
 "fair.ride.coaster" = "Montagnes russes";
@@ -57,7 +59,7 @@
 "news.story.birth" = "Le journal est ravi de faire une place à un tout petit nouveau lecteur.";
 "news.adverts" = "Annonces";
 "news.feastAd" = "Fête du village au jour %@ ! Venez faire la fête.";
-"news.fairAd" = "Semaine de la fête foraine ! Les stands de nourriture ne fonctionnent pas encore.";
+"news.fairAd" = "Semaine de la fête foraine ! Venez aux manèges et aux stands de nourriture.";
 "news.restaurantAd" = "Restaurant %@ : venez à notre table !";
 "news.adsPending" = "Les dons n'ont lieu que dans certains cas de besoin urgent.";
 "news.adsEmpty" = "Aucune annonce alimentaire n'a été publiée.";

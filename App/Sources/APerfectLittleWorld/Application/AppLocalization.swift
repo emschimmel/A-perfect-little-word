@@ -1282,6 +1282,7 @@ enum AppLocalization {
         "fair.stats.editions", "fair.stats.edition", "fair.stats.total",
         "fair.stats.visits", "fair.stats.food", "fair.stats.stall",
         "fair.stats.foodMissing", "fair.stats.countUnknown",
+        "fair.stall.red", "fair.stall.teal",
         "fair.ride.coaster", "fair.ride.carousel",
         "fair.item.balloon", "fair.item.toy", "fair.item.hat", "fair.price.save",
         "fair.price.invalid", "fair.price.unavailable", "fair.price.saveFailed",

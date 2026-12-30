@@ -32,6 +32,8 @@
 "fair.stats.visits" = "Visitas a las atracciones";
 "fair.stats.food" = "Ventas de puestos de comida";
 "fair.stats.stall" = "Puesto de comida (ID %lld)";
+"fair.stall.red" = "Puesto de comida rojo";
+"fair.stall.teal" = "Puesto de comida turquesa";
 "fair.stats.foodMissing" = "Las cifras de ventas de los puestos de comida no están disponibles.";
 "fair.stats.countUnknown" = "No disponible";
 "fair.ride.coaster" = "Montaña rusa";
@@ -57,7 +59,7 @@
 "news.story.birth" = "El periódico se alegra de hacer sitio para un nuevo lector muy pequeño.";
 "news.adverts" = "Anuncios";
 "news.feastAd" = "¡Fiesta del pueblo el día %@! Ven a celebrarla.";
-"news.fairAd" = "¡Semana de feria! Los puestos de comida aún no funcionan.";
+"news.fairAd" = "¡Semana de feria! Visita las atracciones y los puestos de comida.";
 "news.restaurantAd" = "Restaurante %@: ¡ven a comer con nosotros!";
 "news.adsPending" = "Solo hay donaciones en casos limitados de necesidad urgente.";
 "news.adsEmpty" = "No se publicaron anuncios de comida.";
