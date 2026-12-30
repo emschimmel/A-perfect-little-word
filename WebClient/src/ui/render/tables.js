@@ -148,7 +148,7 @@ export function renderCastle(snapshot) {
     [t('settings.scavengerHunt'), s.scavengerHuntEnabled ? t('web.on') : t('web.off')],
     [t('web.school'), s.school ? `${s.school.isInSession ? t('web.openYes') : t('web.openNo')} ${t('web.pupils')}:${(s.school.pupilIDs||[]).length}` : '-'],
     [t('web.bus'), s.busService ? `${t('web.passengers')}:${(s.busService.passengerIDs||[]).length} ${t('web.waiting')}:${s.busService.waitingMinutes ?? 0}` : '-'],
-    [t('web.train'), s.trainStation ? `pos:${posText(s.trainStation)}` : '-'],
+    [t('web.train'), s.trainStation ? `${t('web.position')}:${posText(s.trainStation)}` : '-'],
     [t('web.hotel'), s.hotel ? `${t('web.guests')}:${(s.hotel.remoteGuests||[]).length}` : '-']
   ];
   el.castlePanel.innerHTML = cards.map(([label,value]) => `<div class="stat"><div class="label">${esc(label)}</div><div class="value small">${esc(value)}</div></div>`).join('');
