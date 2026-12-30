@@ -16,6 +16,7 @@ export const i18n = {
   defaultLanguage: catalogs.en ? 'en' : Object.keys(catalogs).sort()[0] || 'en',
   t(key, language = this.defaultLanguage) {
     const lang = catalogs[language] ? language : this.defaultLanguage;
-    return catalogs[lang]?.[key] ?? catalogs.en?.[key] ?? key;
+    const v = catalogs[lang]?.[key] ?? catalogs.en?.[key];
+    return (v != null && v !== '') ? v : key;
   }
 };

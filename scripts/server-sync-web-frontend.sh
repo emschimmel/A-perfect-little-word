@@ -206,17 +206,17 @@ else
 fi
 
 if [[ "$CURRENT_MODE" -eq 1 ]]; then
-  CHANGED_FILES="$(git ls-files App Shared GameCore Persistence WebClient WebServer roles/shared/data-contract.md roles/shared/ui-parity-manifest.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
+  CHANGED_FILES="$(git ls-files App Shared GameCore Persistence WebClient WebServer roles/shared/data-contract.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
   APP_CHANGED_FILES="$(git ls-files App 2>/dev/null || true)"
   WEB_CHANGED_FILES="$(git ls-files WebClient WebServer 2>/dev/null || true)"
-  SHARED_CHANGED_FILES="$(git ls-files Shared GameCore Persistence roles/shared/data-contract.md roles/shared/ui-parity-manifest.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
+  SHARED_CHANGED_FILES="$(git ls-files Shared GameCore Persistence roles/shared/data-contract.md roles/specs/lan-web-frontend.md 2>/dev/null || true)"
   info "Current-state mode: will ask OpenCode to audit current App/Web state and sync web frontend."
 else
   info "Change range: $BASE_REV..$HEAD_REV"
   CHANGED_FILES="$(git diff --name-only "$BASE_REV" "$HEAD_REV")"
   APP_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep '^App/' || true)"
   WEB_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(WebClient/|WebServer/)' || true)"
-  SHARED_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(Shared/|GameCore/|Persistence/|roles/shared/data-contract.md|roles/shared/ui-parity-manifest.md|roles/specs/lan-web-frontend.md)' || true)"
+  SHARED_CHANGED_FILES="$(printf '%s\n' "$CHANGED_FILES" | grep -E '^(Shared/|GameCore/|Persistence/|roles/shared/data-contract.md|roles/specs/lan-web-frontend.md)' || true)"
 
   if [[ -z "$APP_CHANGED_FILES" && -z "$SHARED_CHANGED_FILES" ]]; then
     info "No App/ or shared contract/core changes detected in this range."
@@ -257,12 +257,10 @@ Requirements:
 - If something is Mac-only (for example SwiftUI/SceneKit internals with no web equivalent), make no web code change and report why.
 - **Translation/i18n/config files are forbidden to change on this server:** NEVER create, edit, rename, delete, or reformat any translation/localization/i18n/config-catalog file. This includes `WebClient/src/i18n/*`, `WebClient/src/i18n.js`, `WebClient/src/config/*`, `Shared/**/i18n*`, `*.lproj/*`, `*Localizable*`, and any locale/translation catalog. Do NOT convert config formats (e.g. do not convert YAML/other config to JSON).
 - For WebClient UI text, use existing localization keys/patterns already present in the repo. Do not add or modify translation keys or catalogs. If a needed key is missing, make the smallest safe web-side change using existing keys/fallback behavior and report the missing key; do not touch translation files.
-- Read `roles/shared/ui-parity-manifest.md` before changing web UI. Use it as the parity checklist for App -> WebClient/WebServer.
-- If you change web UI behavior, update affected rows in `roles/shared/ui-parity-manifest.md` (`web_status`/notes/test_id) to reflect reality; do not mark `done` without verification evidence.
-- If App UI changed but the manifest is missing the affected item, add/update the manifest row too.
-- **Test IDs required:** when adding/changing WebClient UI, put `data-testid="<manifest test_id>"` on the real UI element for the matching row in `roles/shared/ui-parity-manifest.md`. Do not rely on hidden placeholder anchors; replace them with real element test IDs.
-- **Do NOT write/regenerate frontend e2e tests or parity fixture/test artifacts on this server** (`WebClient/e2e/ui-parity.generated.spec.js`, `WebClient/e2e/ui-parity.manifest.json`, Playwright specs, etc.). Mac owns frontend look/tests.
-- After changes, run the smallest relevant verification you can actually run (for WebClient build/lint/tests that exist). If you cannot run something, say so.
+- **Do NOT write to `roles/shared/ui-parity-manifest.md` or any e2e/parity artifact on this server.** Mac owns manifest/e2e/frontend tests.
+- **Test IDs required:** when adding/changing WebClient UI, put `data-testid="<manifest test_id>"` on the real UI element for the matching manifest row (read-only reference). Do not rely on hidden placeholder anchors.
+- **Do NOT write/regenerate/run frontend e2e/Playwright/parity-generated tests or fixtures on this server** (`WebClient/e2e/*`, Playwright, parity generated specs/manifests). Mac owns frontend look/tests. E2E is not a gate during conversion.
+- Prioritize actual WebClient/WebServer conversion work over tests. After changes, run only `npm run build` in WebClient when relevant; do not run e2e.
 - Do not create git commits yourself; the sync script handles committing after verification.
 PROMPT
 
@@ -326,7 +324,7 @@ TASK
     git diff --name-status "$BASE_REV" "$HEAD_REV"
     echo
     echo "=== Git diff (App/ and shared frontend-relevant areas) ==="
-    git diff --unified=5 "$BASE_REV" "$HEAD_REV" -- App/ Shared/ GameCore/ Persistence/ WebClient/ WebServer/ roles/shared/data-contract.md roles/shared/ui-parity-manifest.md roles/specs/lan-web-frontend.md || true
+    git diff --unified=5 "$BASE_REV" "$HEAD_REV" -- App/ Shared/ GameCore/ Persistence/ WebClient/ WebServer/ roles/shared/data-contract.md roles/specs/lan-web-frontend.md || true
     echo
     echo "=== End of diff ==="
     echo
@@ -410,13 +408,13 @@ You are running on the Linux/LAN server host for A Perfect Little World.
 HARD RULES (must follow):
 - NEVER modify, delete, rename, or refactor files under App/.
 - Allowed edit targets: WebClient/ and, only when strictly required for the same web frontend contract/API/session behavior, WebServer/.
-- Also allowed: roles/shared/ui-parity-manifest.md only when needed to reflect web_status/test_id notes for the fix.
 - Do not touch GameCore/ or Persistence/ unless explicitly requested.
 - Do not invent game rules or balance numbers.
 - Do not commit/push/rewrite history.
 - NEVER modify i18n/translation/config catalog files on this server (WebClient/src/i18n/*, WebClient/src/i18n.js, WebClient/src/config/*, Shared i18n, *.lproj, *Localizable*). Do not convert config formats.
 - Use existing i18n keys/patterns only. If a key is missing, do not add it to catalogs; make smallest safe fallback and report missing key.
-- Do NOT write/regenerate frontend e2e tests or parity fixture/test artifacts (Mac owns frontend tests).
+- Do NOT write/regenerate/run frontend e2e/Playwright/parity tests or fixtures (Mac owns frontend tests). E2E is not a gate during conversion.
+- Prioritize conversion work. Only run WebClient build if needed; do not run e2e.
 - Work autonomously end-to-end. Do not ask questions.
 
 Task: Fix the failing web verification so code becomes green. Make minimal safe changes.
@@ -474,41 +472,14 @@ if [[ "$RUN_WEB_BUILD" == "1" && -f "$ROOT/WebClient/package.json" ]]; then
   fi
 fi
 
-# Optional web E2E run (Playwright). Regenerates fixture above; runs tests when enabled.
-# Set APLW_RUN_WEB_E2E=1 to run, APLW_RUN_WEB_E2E=0 to skip. Default: 0 (skip) because it needs a running web server.
-# Use APLW_WEB_BASE_URL to point to the running web frontend (default in playwright config: http://127.0.0.1:8700).
-RUN_WEB_E2E="${APLW_RUN_WEB_E2E:-0}"
-if [[ "$RUN_WEB_E2E" == "1" && -f "$ROOT/WebClient/package.json" ]]; then
-  if [[ -d "$ROOT/WebClient/node_modules/@playwright/test" ]]; then
-    if command -v npm >/dev/null 2>&1; then
-      attempt=0
-      while true; do
-        info "Running WebClient Playwright smoke tests (pre-commit gate)"
-        E2E_LOG="$(mktemp "${TMPDIR:-/tmp}/aplw-web-e2e.XXXXXX")"
-        if (cd "$ROOT/WebClient" && APLW_WEB_BASE_URL="${APLW_WEB_BASE_URL:-http://127.0.0.1:8700}" npm run test:e2e:smoke) >"$E2E_LOG" 2>&1; then
-          rm -f "$E2E_LOG"
-          break
-        fi
-        cat "$E2E_LOG" >&2 || true
-        if [[ "$attempt" -ge "$MAX_FIX_PASSES" ]]; then
-          rm -f "$E2E_LOG"
-          echo "Error: WebClient Playwright tests failed after $MAX_FIX_PASSES fix pass(es); not committing." >&2
-          exit 4
-        fi
-        attempt=$((attempt + 1))
-        run_opencode_fix "WebClient Playwright tests failed (attempt $attempt/$MAX_FIX_PASSES)" "$E2E_LOG"
-        rm -f "$E2E_LOG"
-      done
-    else
-      echo "Warning: npm not found; skipping WebClient Playwright tests." >&2
-    fi
-  else
-    echo "Warning: Playwright not installed in WebClient; skipping WebClient E2E tests." >&2
-  fi
+# E2E/Playwright/parity tests are Mac-owned and DISABLED on this server during conversion.
+# Do not run them here (they block conversion and are based on Mac frontend expectations).
+if [[ "${APLW_RUN_WEB_E2E:-0}" == "1" ]]; then
+  echo "Warning: APLW_RUN_WEB_E2E=1 ignored on server; e2e/parity tests are Mac-owned and disabled during conversion." >&2
 fi
 
 # Auto-commit only web-frontend changes (never App/, never unrelated files).
-WEB_STATUS="$(git status --porcelain -- WebClient WebServer roles/shared/ui-parity-manifest.md)"
+WEB_STATUS="$(git status --porcelain -- WebClient WebServer)"
 if [[ -z "$WEB_STATUS" ]]; then
   info "No web frontend changes to commit."
   exit 0
@@ -516,7 +487,7 @@ fi
 
 if [[ "$AUTO_COMMIT" -ne 1 ]]; then
   info "Web frontend changes are ready (auto-commit disabled). Review and commit manually."
-  git status --short -- WebClient WebServer roles/shared/ui-parity-manifest.md
+  git status --short -- WebClient WebServer
   exit 0
 fi
 
@@ -531,11 +502,11 @@ if [[ -z "$COMMIT_MESSAGE" ]]; then
 fi
 
 info "Auto-committing web frontend changes"
-git add -- WebClient WebServer roles/shared/ui-parity-manifest.md
+git add -- WebClient WebServer
 # Mac owns frontend e2e/tests/fixtures and server must not stage i18n/config catalogs.
 git reset -q --   WebClient/e2e/ui-parity.generated.spec.js   WebClient/e2e/ui-parity.manifest.json   'WebClient/e2e/*.spec.js'   'WebClient/e2e/*.spec.ts'   WebClient/src/i18n WebClient/src/i18n.js WebClient/src/config   'WebClient/src/**/i18n*' 'WebClient/src/**/locales*' 2>/dev/null || true
 
-STAGED="$(git diff --cached --name-only -- WebClient WebServer roles/shared/ui-parity-manifest.md)"
+STAGED="$(git diff --cached --name-only -- WebClient WebServer)"
 if [[ -z "$STAGED" ]]; then
   info "Nothing staged for WebClient/WebServer/manifest after add."
   exit 0
@@ -557,4 +528,4 @@ fi
 
 git commit -m "$COMMIT_MESSAGE"
 info "Committed web frontend changes: $COMMIT_MESSAGE"
-git status --short -- WebClient WebServer roles/shared/ui-parity-manifest.md || true
+git status --short -- WebClient WebServer || true

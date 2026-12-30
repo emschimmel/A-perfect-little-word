@@ -46,7 +46,7 @@ export const el = {
   addCoop: document.getElementById('add-coop'),
   settingsOpen: document.getElementById('settings-open'),
   settingsClose: document.getElementById('settings-close'),
-  settingsPanel: document.getElementById('settings-panel'),
+  settingsPanel: document.getElementById('settings-modal'),
   settingsGeneralRisk: document.getElementById('settings-general-risk'),
   noticeBar: document.getElementById('notice-bar'),
   noticeText: document.getElementById('notice-text'),

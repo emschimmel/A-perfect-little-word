@@ -97,20 +97,28 @@ function setupTabs() {
     };
   }
   if (!tabs.length || !panels.length) { setLabel(); return; }
+  const activate = (target) => {
+    for (const tEl of tabs) tEl.classList.toggle('active', tEl.dataset.tab === target);
+    for (const p of panels) {
+      const on = p.id === `tab-${target}`;
+      p.classList.toggle('active', on);
+      p.classList.toggle('hidden', !on);
+    }
+    setLabel();
+    if (menu && toggle && window.matchMedia('(max-width: 979px)').matches) {
+      menu.classList.remove('open');
+      toggle.setAttribute('aria-expanded', 'false');
+    }
+    if (target === 'map') requestAnimationFrame(() => resize());
+  };
   for (const tab of tabs) {
     tab.addEventListener('click', (e) => {
       e.preventDefault();
-      const target = tab.dataset.tab;
-      for (const tEl of tabs) tEl.classList.toggle('active', tEl.dataset.tab === target);
-      for (const p of panels) p.classList.toggle('active', p.id === `tab-${target}`);
-      setLabel();
-      if (menu && toggle && window.matchMedia('(max-width: 979px)').matches) {
-        menu.classList.remove('open');
-        toggle.setAttribute('aria-expanded', 'false');
-      }
-      if (target === 'map') requestAnimationFrame(() => resize());
+      activate(tab.dataset.tab);
     });
   }
+  const active = tabs.find((t) => t.classList.contains('active'))?.dataset.tab || tabs[0]?.dataset.tab;
+  if (active) activate(active);
   setLabel();
 }
 
@@ -433,9 +441,16 @@ async function refreshEvents() {
 }
 
 const map3d = createMap3D(document.getElementById('scene'));
+map3d.setOnCameraChange(() => {
+  if (el.mapZoom) {
+    const next = String(Math.round(map3d.getZoomDistance()));
+    if (el.mapZoom.value !== next) el.mapZoom.value = next;
+  }
+  if (el.mapStreetView) el.mapStreetView.checked = map3d.isStreetView();
+});
 
 function focusSelection() {
-  if (!state.selection || !state.snapshot) return;
+  if (!state.selection || !state.snapshot) return false;
   const sel = state.selection;
   const s = state.snapshot;
   const lists = { worker: s.workers, building: s.buildings, house: s.houses, animal: s.animals, gatherable: s.gatherables, meadow: s.meadows, coop: (s.coops||[]).map(c=>({id:c.buildingID ?? c.id, position:c.position, gridPosition:c.gridPosition, location:c.location})) };
@@ -445,7 +460,11 @@ function focusSelection() {
   if (sel.kind === 'bus') obj = s.busService;
   if (sel.kind === 'hotel') obj = s.hotel;
   const p = obj?.gridPosition ?? obj?.position ?? obj?.location;
-  if (p && typeof p.x === 'number' && typeof p.y === 'number') map3d.focusOn(p.x, p.y);
+  if (p && typeof p.x === 'number' && typeof p.y === 'number') {
+    map3d.focusOn(p.x, p.y);
+    return true;
+  }
+  return false;
 }
 
 function updateFollow() {
@@ -481,27 +500,58 @@ function updateFollow() {
   }
   el.mapFollowBanner.classList.add('hidden');
 }
+function clearSelection() {
+  state.selection = null;
+  if (el.mapSelectionBadge) { el.mapSelectionBadge.classList.add('hidden'); el.mapSelectionBadge.textContent = ''; }
+  renderDetails(state.snapshot, null);
+  syncSelectionHighlight();
+  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
+}
+
 map3d.setOnPick((hit) => {
-  if (!hit?.kind || hit.id == null) return;
+  if (!hit?.kind || hit.id == null) {
+    clearSelection();
+    return;
+  }
   state.selection = { kind: hit.kind, id: hit.id };
   renderDetails(state.snapshot, state.selection);
   syncSelectionHighlight();
-  if (el.mapSelectionBadge) {
-    const kindLabel = t(`web.kind.${hit.kind}`, hit.kind);
-    el.mapSelectionBadge.textContent = `${t('web.selectionKind')}: ${kindLabel} · ${hit.label || hit.id}`;
-    el.mapSelectionBadge.classList.remove('hidden');
-  }
-  const tab = document.querySelector('.tab[data-tab="map"]');
-  if (tab) tab.classList.add('active');
+  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
 });
 function resize() { const wrap = document.getElementById('scene-wrap'); map3d.resize(wrap.clientWidth, wrap.clientHeight); }
 function animate() { requestAnimationFrame(animate); map3d.frame(); }
+
+function selectionLabel(sel) {
+  if (!sel || !state.snapshot) return '';
+  const s = state.snapshot;
+  const lists = { worker: s.workers || [], building: s.buildings || [], house: s.houses || [], animal: s.animals || [], gatherable: s.gatherables || [], meadow: s.meadows || [], coop: (s.coops||[]).map(c=>({id:c.buildingID ?? c.id, name:c.name})) };
+  let obj = (lists[sel.kind] || []).find((x) => String(x.id) === String(sel.id));
+  if (sel.kind === 'castle') obj = s.castle;
+  if (sel.kind === 'station') obj = s.trainStation ? { id: s.trainStation.id, name: t('web.station') } : null;
+  if (sel.kind === 'bus') obj = s.busService ? { id: 1, name: t('web.bus') } : null;
+  if (sel.kind === 'hotel') obj = s.hotel ? { id: 'hotel', name: t('web.hotel') } : null;
+  return obj?.name || obj?.kind || String(sel.id);
+}
+
+function updateSelectionBadge() {
+  if (!el.mapSelectionBadge) return;
+  const sel = state.selection;
+  if (!sel) {
+    el.mapSelectionBadge.classList.add('hidden');
+    el.mapSelectionBadge.textContent = '';
+    return;
+  }
+  const kindLabel = t(`web.kind.${sel.kind}`, sel.kind);
+  el.mapSelectionBadge.textContent = `${t('web.selectionKind')}: ${kindLabel} · ${selectionLabel(sel)}`;
+  el.mapSelectionBadge.classList.remove('hidden');
+}
 
 function syncSelectionHighlight() {
   document.querySelectorAll('tr[data-kind][data-id]').forEach((tr) => {
     const on = state.selection && tr.dataset.kind === state.selection.kind && String(tr.dataset.id) === String(state.selection.id);
     tr.classList.toggle('selected', !!on);
   });
+  updateSelectionBadge();
 }
 
 function selectFromRow(target) {
@@ -510,6 +560,7 @@ function selectFromRow(target) {
   state.selection = { kind: tr.dataset.kind, id: tr.dataset.id };
   renderDetails(state.snapshot, state.selection);
   syncSelectionHighlight();
+  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
 }
 
 async function runCommand(command, okMessage) {
@@ -565,6 +616,10 @@ function wireDetailsActions() {
         const farmType = document.getElementById('farm-type-select')?.value;
         if (farmType) await runCommand({ type: 'setFarmType', buildingID: Number(sel.id), farmType }, t('status.updated'));
       } else if (btn.id === 'focus-selection-btn') {
+        if (sel.kind === 'worker') {
+          ui.follow = { kind: 'worker', id: sel.id };
+          updateFollow();
+        }
         focusSelection();
         const tab = document.querySelector('.tab[data-tab="map"]');
         tab?.click();
@@ -675,7 +730,9 @@ function renderEventPrefs() {
 
 function wireControls() {
   if (el.mapReset) el.mapReset.onclick = () => { map3d.resetCamera(); if (el.mapZoom) el.mapZoom.value = String(Math.round(map3d.getZoomDistance())); };
-  if (el.mapFocus) el.mapFocus.onclick = () => focusSelection();
+  if (el.mapFocus) el.mapFocus.onclick = () => {
+    if (!focusSelection()) setStatus(t('web.noSelection', t('status.noActiveGame')));
+  };
   if (el.mapRotateLeft) el.mapRotateLeft.onclick = () => map3d.rotateBy(0.22);
   if (el.mapRotateRight) el.mapRotateRight.onclick = () => map3d.rotateBy(-0.22);
   if (el.mapZoom) {
@@ -684,17 +741,26 @@ function wireControls() {
   }
   if (el.mapStreetView) el.mapStreetView.onchange = () => map3d.setStreetView(!!el.mapStreetView.checked);
   if (el.mapFollowStop) el.mapFollowStop.onclick = () => { ui.follow = null; updateFollow(); };
-  if (el.detailClose) el.detailClose.onclick = () => { state.selection = null; if (el.mapSelectionBadge) { el.mapSelectionBadge.classList.add('hidden'); el.mapSelectionBadge.textContent=''; } renderDetails(state.snapshot, null); syncSelectionHighlight(); };
-  if (el.mapClose) el.mapClose.onclick = () => { state.selection = null; ui.follow = null; if (el.mapSelectionBadge) { el.mapSelectionBadge.classList.add('hidden'); el.mapSelectionBadge.textContent=''; } renderDetails(state.snapshot, null); syncSelectionHighlight(); updateFollow(); };
-  if (el.focusQueen) el.focusQueen.onclick = () => { state.selection = { kind: 'castle', id: state.snapshot?.castle?.id ?? 1 }; renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); focusSelection(); };
+  const queenStop = document.getElementById('map-follow-queen-stop');
+  if (queenStop) queenStop.onclick = () => { ui.follow = null; updateFollow(); };
+  if (el.detailClose) el.detailClose.onclick = () => { clearSelection(); };
+  if (el.mapClose) el.mapClose.onclick = () => { ui.follow = null; clearSelection(); updateFollow(); };
+  if (el.focusQueen) el.focusQueen.onclick = () => {
+    state.selection = { kind: 'castle', id: state.snapshot?.castle?.id ?? 1 };
+    ui.follow = { kind: 'queen', id: state.snapshot?.castle?.id ?? 1 };
+    renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); focusSelection(); updateFollow();
+  };
   if (el.focusJester) el.focusJester.onclick = () => { state.selection = { kind: 'castle', id: state.snapshot?.castle?.id ?? 1 }; renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); focusSelection(); pushNotice(t('action.findJester')); };
   if (el.noticeDismiss) el.noticeDismiss.onclick = dismissNotice;
   if (el.notificationsDismissAll) {
     el.notificationsDismissAll.textContent = t('web.symbolDismiss');
     el.notificationsDismissAll.onclick = () => { ui.notifications = []; renderNotifications(); };
   }
-  if (el.settingsOpen) el.settingsOpen.onclick = () => el.settingsPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (el.settingsClose) el.settingsClose.onclick = () => document.getElementById('topbar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const settingsModal = () => el.settingsPanel || document.getElementById('settings-modal');
+  if (el.settingsOpen) el.settingsOpen.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const m = settingsModal(); if (m) m.style.display = 'flex'; };
+  if (el.settingsClose) el.settingsClose.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const m = settingsModal(); if (m) m.style.display = 'none'; };
+  const sm = settingsModal();
+  if (sm) sm.addEventListener('click', (e) => { if (e.target === sm) sm.style.display = 'none'; });
   const walkBtn = document.getElementById('toggle-walk');
   if (walkBtn) { walkBtn.disabled = false; walkBtn.onclick = () => setStatus(t('web.walkNotAvailable')); }
   if (el.applyGeneralRisk) el.applyGeneralRisk.onclick = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk?.value ?? 0) }, t('status.updated'));
@@ -825,7 +891,7 @@ function applyLanguageToStaticUI() {
   set('settings-local-dialogue-model','chat.settings.model');
   set('settings-local-dialogue-program','chat.settings.model');
   set('settings-local-dialogue-disable','label.off');
-  const localDlg = document.querySelector('#settings-panel summary'); if (localDlg) localDlg.textContent = t('web.localDialogueMacOnly');
+  const localDlg = document.querySelector('#settings-modal summary'); if (localDlg) localDlg.textContent = t('web.localDialogueMacOnly');
   set('hdr-events-side','label.events'); set('hdr-events-main','label.events');
   set('refresh-events','web.refreshEvents'); set('refresh-events-main','action.refresh');
   set('hdr-event-settings','web.eventNotifications');
@@ -982,7 +1048,19 @@ el.refreshSnapshot.onclick = () => refreshSnapshot().catch(err => setStatus(err.
 el.advance1.onclick = () => advance(1);
 el.advance60.onclick = () => advance(60);
 el.advanceDay.onclick = () => advance(1440);
-el.speed.onchange = () => { state.speed = Number(el.speed.value); pushSettings(); };
+el.speed.onchange = () => {
+  state.speed = Number(el.speed.value);
+  document.querySelectorAll('.btn.speed[data-speed]').forEach(b=>b.classList.toggle('active', Number(b.dataset.speed) === state.speed));
+  pushSettings();
+};
+document.querySelectorAll('.btn.speed[data-speed]').forEach((btn) => {
+  btn.onclick = () => {
+    state.speed = Number(btn.dataset.speed);
+    if (el.speed) el.speed.value = String(state.speed);
+    document.querySelectorAll('.btn.speed[data-speed]').forEach(b=>b.classList.toggle('active', b===btn));
+    pushSettings();
+  };
+});
 el.togglePause.onclick = () => { state.isPaused = !state.isPaused; el.togglePause.textContent = state.isPaused ? t('label.resume') : t('label.pause'); pushSettings(); };
 
 resize();
