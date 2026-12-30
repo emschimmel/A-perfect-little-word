@@ -149,17 +149,41 @@ extension GameEngine {
         guard var j = journey else { return false }
         var left = 1.0
         while j.next < j.points.count && left > 0 {
+            if world.fairResidentMovementBoundary?.stopsAnimals == true && j.next < 1 {
+                world.simulationError = "Invalid animal journey at movement boundary."
+                return false
+            }
             let from = j.points[j.next - 1], to = j.points[j.next]
-            if j.remaining == 0 {
-                let length = from.x != to.x && from.y != to.y ? sqrt(2.0) : 1.0
-                // D-428: animals get no speed gain on roads.
-                let edge = j.next - 1
-                if let times = j.stepMinutes, times.count == j.points.count - 1,
-                   times[edge].isFinite, times[edge] > 0 {
-                    j.remaining = times[edge]
-                } else {
-                    j.remaining = length * j.pace * speed
+            let length = from.x != to.x && from.y != to.y ? sqrt(2.0) : 1.0
+            let edge = j.next - 1
+            let duration: Double
+            if let times = j.stepMinutes, times.count == j.points.count - 1,
+               times[edge].isFinite, times[edge] > 0 {
+                duration = times[edge]
+            } else {
+                duration = length * j.pace * speed
+            }
+            if world.fairResidentMovementBoundary?.stopsAnimals == true {
+                let dx = abs(Double(from.x) - Double(to.x))
+                let dy = abs(Double(from.y) - Double(to.y))
+                guard j.pace.isFinite, j.pace > 0, speed.isFinite, speed > 0,
+                      dx <= 1, dy <= 1, dx + dy > 0,
+                      j.stepMinutes.map({
+                          $0.count == j.points.count - 1 &&
+                              $0.allSatisfy { $0.isFinite && $0 > 0 }
+                      }) != false,
+                      duration.isFinite, duration > 0, j.remaining.isFinite,
+                      j.remaining >= 0, j.remaining <= duration, position == from else {
+                    world.simulationError = "Invalid animal journey at movement boundary."
+                    return false
                 }
+            }
+            if world.fairResidentMovementBoundary?.stopsAnimal(
+                from: from, to: to, remaining: j.remaining, duration: duration
+            ) == true { break }
+            if j.remaining == 0 {
+                // D-428: animals get no speed gain on roads.
+                j.remaining = duration
             }
             let step = min(left, j.remaining)
             left -= step; j.remaining -= step

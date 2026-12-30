@@ -264,10 +264,14 @@ GameEngine.advanceDay()
 GameCore and Persistence have Swift Testing suites. App regression tests live
 under `App/Tests/APerfectLittleWorldTests/` and mirror their source groups under
 `Application/` and `Features/<area>/`; they remain in the existing App test
-target. Do not create or expand feature tests until the user has validated that
-feature in the running app. First finish the feature end to end and support its
-interactive verification; add tests only afterward, based on the validated
-behavior. With only the Command Line Tools, `swift test` needs extra
+target. Add and retain focused automated tests for decided behavior while
+implementing a feature, even before interactive validation. Give them permanent,
+descriptive names and update them if validation changes the agreed behavior.
+Keep tests fast and focused: they must not be added to the app build or delay
+feature development. Run the smallest relevant selection; keep lengthy soak
+tests opt-in rather than part of ordinary builds or test runs. Automated tests
+do not replace the user's interactive validation. With only the Command Line
+Tools, `swift test` needs extra
 framework/rpath flags (see README). Build and test commands:
 
 ```sh
@@ -337,9 +341,9 @@ asks to edit the plan.
 3. Make the smallest change that satisfies the brief.
 4. If the data contract changes, bump `schemaVersion`, update the mock data and
    the feasibility report, and tell the user.
-5. Finish behavior end to end and have the user validate it in the running app
-   before adding or expanding tests. After validation, add tests for the agreed
-   behavior. Update QA scenarios
+5. Add or expand focused tests during implementation for decided behavior;
+   retain them and adjust them when interactive validation warrants it. Have
+   the user validate the feature in the running app. Update QA scenarios
    ([`05-qa-playtester.md`](roles/05-qa-playtester.md)) when behaviour changes.
 6. Verify: run the build/tests you can actually run; state what you could not
    verify and why.

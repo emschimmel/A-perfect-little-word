@@ -116,11 +116,15 @@ struct MapScene: NSViewRepresentable {
     var onWalkBusStop: (ID, SCNVector3) -> Void = { _, _ in }
     var onWalkTrainBoard: (String?) -> Void = { _ in }
     var fairLocalAllowed = false
+    var fairVisitAllowed = false
+    var remoteFairReplies: [RemoteFairActionReply] = []
     var onFairAdmission: (FairSiteView, Int) -> EngineController.FairAdmissionOutcome = { _, _ in .unavailable }
     var confirmFairAdmission: (@escaping () -> EngineController.FairAdmissionOutcome) -> Void = { _ in }
+    var onFairAdmissionResult: (EngineController.FairAdmissionOutcome) -> Void = { _ in }
     var onFairEviction: (Bool) -> Void = { _ in }
     var onFairRideStart: (FairWalkAttraction, FairSiteView, Int) -> EngineController.FairRideStartOutcome = { _, _, _ in .unavailable }
     var onFairRideResult: (EngineController.FairRideStartOutcome) -> Void = { _ in }
+    var onFairRideEnded: () -> Void = {}
     var onFairFood: (FairFoodStallSide, FairSiteView, Int) -> EngineController.FairFoodOutcome = { _, _, _ in .unavailable }
     var onFairFoodResult: (EngineController.FairFoodOutcome) -> Void = { _ in }
     var onWalkBusStep: () -> Bool = { true }
@@ -168,11 +172,14 @@ struct MapScene: NSViewRepresentable {
         view.onWalkBusStop = onWalkBusStop
         view.onWalkTrainBoard = onWalkTrainBoard
         view.fairLocalAllowed = fairLocalAllowed
+        view.fairVisitAllowed = fairVisitAllowed
         view.onFairAdmission = onFairAdmission
         view.confirmFairAdmission = confirmFairAdmission
+        view.onFairAdmissionResult = onFairAdmissionResult
         view.onFairEviction = onFairEviction
         view.onFairRideStart = onFairRideStart
         view.onFairRideResult = onFairRideResult
+        view.onFairRideEnded = onFairRideEnded
         view.onFairFood = onFairFood
         view.onFairFoodResult = onFairFoodResult
         view.onWalkBusStep = onWalkBusStep
@@ -207,6 +214,7 @@ struct MapScene: NSViewRepresentable {
         view.updateRemoteTravellers(connection: railConnection, presentations: remoteTravellers)
         view.reportMeadowHorseAvailability()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
+        remoteFairReplies.forEach { view.applyRemoteFairReply($0) }
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.ignorePreviousPanCommand(panCommand)
         view.follow(id: followWorkerID, snapshot: snapshot)
@@ -230,11 +238,14 @@ struct MapScene: NSViewRepresentable {
         view.onWalkBusStop = onWalkBusStop
         view.onWalkTrainBoard = onWalkTrainBoard
         view.fairLocalAllowed = fairLocalAllowed
+        view.fairVisitAllowed = fairVisitAllowed
         view.onFairAdmission = onFairAdmission
         view.confirmFairAdmission = confirmFairAdmission
+        view.onFairAdmissionResult = onFairAdmissionResult
         view.onFairEviction = onFairEviction
         view.onFairRideStart = onFairRideStart
         view.onFairRideResult = onFairRideResult
+        view.onFairRideEnded = onFairRideEnded
         view.onFairFood = onFairFood
         view.onFairFoodResult = onFairFoodResult
         view.onWalkBusStep = onWalkBusStep
@@ -283,6 +294,7 @@ struct MapScene: NSViewRepresentable {
         view.reportMeadowHorseAvailability()
         view.validateWalkGathering()
         view.applyWalk(walk, snapshot: snapshot, fieldOfView: walkFieldOfView)
+        remoteFairReplies.forEach { view.applyRemoteFairReply($0) }
         view.applyCamera(zoom: zoom, rotation: rotation, lowAngle: lowAngle, resetVersion: resetVersion)
         view.applyPanCommand(panCommand)
         view.follow(id: followWorkerID, snapshot: snapshot)
@@ -324,11 +336,14 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     var onWalkBusStop: ((ID, SCNVector3) -> Void)?
     var onWalkTrainBoard: ((String?) -> Void)?
     var fairLocalAllowed = false
+    var fairVisitAllowed = false
     var onFairAdmission: ((FairSiteView, Int) -> EngineController.FairAdmissionOutcome)?
     var confirmFairAdmission: ((@escaping () -> EngineController.FairAdmissionOutcome) -> Void)?
+    var onFairAdmissionResult: ((EngineController.FairAdmissionOutcome) -> Void)?
     var onFairEviction: ((Bool) -> Void)?
     var onFairRideStart: ((FairWalkAttraction, FairSiteView, Int) -> EngineController.FairRideStartOutcome)?
     var onFairRideResult: ((EngineController.FairRideStartOutcome) -> Void)?
+    var onFairRideEnded: (() -> Void)?
     var onFairFood: ((FairFoodStallSide, FairSiteView, Int) -> EngineController.FairFoodOutcome)?
     var onFairFoodResult: ((EngineController.FairFoodOutcome) -> Void)?
     var onWalkBusStep: (() -> Bool)?
@@ -554,7 +569,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     private var walkPosition = SCNVector3Zero
     private var walkRailConnection: LANRailConnection?
     private var fairVisit: (site: FairSiteView, day: Int)?
+    private var fairPendingAdmission: (id: UUID, site: FairSiteView, day: Int, sent: Bool)?
     private var fairRide: WalkFairRide?
+    private var fairPendingRide: (id: UUID, attraction: FairWalkAttraction, site: FairSiteView,
+                                  day: Int, ride: WalkFairRide)?
+    private var fairPendingFood: (id: UUID, sent: Bool)?
     private var fairRideReservation: UUID?
     private weak var fairRideReservationOwner: WalkModeState?
     private var fairResidentRiderPoses: [ID: FairRideNodeBuilder.FairResidentRiderPose] = [:]
@@ -611,12 +630,18 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 telephoneBoothPositions: [TelephoneBoothPosition]? = nil,
                 telephoneResidentID: ID? = nil) {
         walkRailConnection = railConnection
+        if let pending = fairPendingAdmission,
+           !fairVisitAllowed || snapshot.fair?.isOpen != true ||
+            snapshot.day != pending.day || FairSiteScenery.site(in: snapshot) != pending.site {
+            fairPendingAdmission = nil
+        }
         let revokedFairVisit: FairSiteView?
         if let visit = fairVisit,
-           !fairLocalAllowed || snapshot.fair?.isOpen != true ||
+           !fairVisitAllowed || snapshot.fair?.isOpen != true ||
             snapshot.day != visit.day || FairSiteScenery.site(in: snapshot) != visit.site {
             revokedFairVisit = visit.site
             fairVisit = nil
+            fairPendingFood = nil
             stopFairRide()
         } else {
             revokedFairVisit = nil
@@ -881,7 +906,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 Palette.updateLighting(scene: currentScene, snapshot: snapshot, style: style)
             }
         }
-        if walking, (shouldRebuildScene || bridgePassabilityChanged || walkCollision == nil),
+        if walking, (shouldRebuildScene || bridgePassabilityChanged ||
+                     revokedFairVisit != nil || walkCollision == nil),
            let root = scene?.rootNode {
             root.childNode(withName: FairSiteScenery.gateName, recursively: true)?.isHidden = fairVisit != nil
             walkCollision = makeWalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)
@@ -1697,6 +1723,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                hypot(entrance.x - walkPosition.x, entrance.edgeZ - walkPosition.z) <= 1.2 {
                 heldKeys.stop()
                 cancelWalkJump()
+                if let pending = fairPendingAdmission {
+                    onFairAdmissionResult?(.pending(pending.id, sent: pending.sent))
+                    return
+                }
                 confirmFairAdmission? { [weak self] in
                     self?.requestFairAdmission(site) ?? .unavailable
                 }
@@ -2056,7 +2086,11 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     private func requestFairFood(_ side: FairFoodStallSide, hit: SCNHitTestResult) {
-        guard fairRide == nil, walking, fairLocalAllowed, walkInputEnabled,
+        if let pending = fairPendingFood {
+            onFairFoodResult?(.pending(pending.id, sent: pending.sent))
+            return
+        }
+        guard fairRide == nil, walking, fairVisitAllowed, walkInputEnabled,
               walkState?.isActive == true,
               walkState?.mountedHorse == nil, let visit = fairVisit,
               let snapshot = interactionSnapshot, snapshot.day == visit.day,
@@ -2076,18 +2110,20 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         heldKeys.stop()
         cancelWalkJump()
-        onFairFoodResult?(onFairFood?(side, visit.site, snapshot.day) ?? .unavailable)
+        if !fairLocalAllowed { reportWalkPose() }
+        let result = onFairFood?(side, visit.site, snapshot.day) ?? .unavailable
+        if case .pending(let id, let sent) = result { fairPendingFood = (id, sent) }
+        onFairFoodResult?(result)
     }
 
     private func requestFairRide(_ attraction: FairWalkAttraction, hit: SCNHitTestResult) {
-        guard fairRide == nil, walking, fairLocalAllowed, walkInputEnabled,
+        guard fairRide == nil, fairPendingRide == nil, walking, fairVisitAllowed, walkInputEnabled,
               let walkState, walkState.isActive,
               walkState.mountedHorse == nil, let visit = fairVisit,
               let snapshot = interactionSnapshot, snapshot.day == visit.day,
               snapshot.fair?.isOpen == true, !snapshot.isPaused,
-              snapshot.fair?.residentRides?.active == nil,
+              let rides = snapshot.fair?.residentRides, rides.active == nil,
               FairSiteScenery.site(in: snapshot) == visit.site,
-              let entrance = FairSiteScenery.entrance(visit.site),
               let root = scene?.rootNode, let collision = walkCollision,
               collision.allows(x: walkPosition.x, z: walkPosition.z),
               FairSiteScenery.contains(walkPosition, site: visit.site, margin: 0) else {
@@ -2096,19 +2132,16 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         // Both boarding points are in the clear strip between the models. The
         // visitor must actually walk there; the ride never grants site access.
-        let stationZ: CGFloat
         let kind: WalkFairRide.Kind
         switch attraction {
         case .rollerCoaster:
-            stationZ = CGFloat(visit.site.coasterCenter.y)
             kind = .coaster
         case .carousel:
-            stationZ = CGFloat(visit.site.carouselCenter.y)
             kind = .carousel
         }
         let hitPoint = root.convertPosition(hit.worldCoordinates, from: nil)
-        guard abs(walkPosition.x - entrance.x) <= 0.35,
-              abs(walkPosition.z - stationZ) <= 0.5,
+        guard FairSiteScenery.permitsRideBoarding(attraction, site: visit.site,
+                                                 x: Double(walkPosition.x), z: Double(walkPosition.z)),
               hypot(hitPoint.x - walkPosition.x, hitPoint.z - walkPosition.z) <= 1.2 else {
             onFairRideResult?(.unavailable)
             return
@@ -2124,16 +2157,27 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             onFairRideResult?(.unavailable)
             return
         }
-        let result = onFairRideStart?(attraction, visit.site, visit.day) ?? .unavailable
-        guard case .started = result else {
-            walkState.releaseFairRide(reservation)
-            onFairRideResult?(result)
-            return
-        }
-        heldKeys.stop()
-        cancelWalkJump()
         fairRideReservation = reservation
         fairRideReservationOwner = walkState
+        if !fairLocalAllowed { reportWalkPose() }
+        let result = onFairRideStart?(attraction, visit.site, visit.day) ?? .unavailable
+        switch result {
+        case .started:
+            beginFairRide(ride)
+        case .pending(let id, _):
+            heldKeys.stop()
+            cancelWalkJump()
+            fairPendingRide = (id, attraction, visit.site, visit.day, ride)
+            onFairRideResult?(result)
+        case .closed, .unavailable, .saveFailed:
+            stopFairRide()
+            onFairRideResult?(result)
+        }
+    }
+
+    private func beginFairRide(_ ride: WalkFairRide) {
+        heldKeys.stop()
+        cancelWalkJump()
         fairRide = ride
         fairRideLastTime = ProcessInfo.processInfo.systemUptime
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -2150,7 +2194,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = max(0, now - (fairRideLastTime ?? now))
         fairRideLastTime = now
-        guard walking, fairLocalAllowed, walkState?.isActive == true,
+        guard walking, fairVisitAllowed, walkState?.isActive == true,
               let visit = fairVisit, let snapshot = interactionSnapshot,
               !snapshot.isGameOver, snapshot.day == visit.day, snapshot.fair?.isOpen == true,
               FairSiteScenery.site(in: snapshot) == visit.site else {
@@ -2181,11 +2225,13 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         fairRideTimer?.invalidate()
         fairRideTimer = nil
         fairRideLastTime = nil
+        fairPendingRide = nil
         defer {
             if let reservation = fairRideReservation {
                 fairRideReservationOwner?.releaseFairRide(reservation)
                 fairRideReservation = nil
                 fairRideReservationOwner = nil
+                onFairRideEnded?()
             }
         }
         guard let ride = fairRide else { return }
@@ -2203,7 +2249,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     private func requestFairAdmission(_ site: FairSiteView) -> EngineController.FairAdmissionOutcome {
-        guard walking, fairVisit == nil, fairLocalAllowed, walkState?.isActive == true,
+        guard walking, fairVisit == nil, fairPendingAdmission == nil, fairVisitAllowed,
+              walkState?.isActive == true,
               walkState?.mountedHorse == nil,
               let snapshot = interactionSnapshot, FairSiteScenery.site(in: snapshot) == site,
               let entrance = FairSiteScenery.entrance(site), let root = scene?.rootNode,
@@ -2220,6 +2267,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                                    fromX: walkPosition.x, fromZ: walkPosition.z),
               openCollision.allows(x: inside.x, z: inside.z,
                                    fromX: outside.x, fromZ: outside.z) else { return .unavailable }
+        if !fairLocalAllowed { reportWalkPose() }
         let result = onFairAdmission?(site, snapshot.day) ?? .unavailable
         switch result {
         case .charged, .alreadyPaid:
@@ -2227,10 +2275,91 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             walkState?.recordFairAdmission()
             root.childNode(withName: FairSiteScenery.gateName, recursively: true)?.isHidden = true
             walkCollision = openCollision
+        case .pending(let id, let sent):
+            fairPendingAdmission = (id, site, snapshot.day, sent)
         case .closed, .unavailable, .saveFailed:
             break
         }
         return result
+    }
+
+    func applyRemoteFairReply(_ reply: RemoteFairActionReply?) {
+        guard let reply else { return }
+        if reply.request.requestID == fairPendingFood?.id {
+            fairPendingFood = nil
+            let result: EngineController.FairFoodOutcome
+            switch reply.outcome {
+            case .foodServed: result = .served
+            case .rejected(.closed): result = .closed
+            default: result = .unavailable
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.walking, self.fairVisit != nil else { return }
+                self.onFairFoodResult?(result)
+            }
+            return
+        }
+        if let pending = fairPendingRide, reply.request.requestID == pending.id {
+            fairPendingRide = nil
+            guard case .rideStarted = reply.outcome, walking, fairVisitAllowed,
+                 walkState?.isActive == true, walkState?.mountedHorse == nil,
+                 let visit = fairVisit, visit.site == pending.site, visit.day == pending.day,
+                 let snapshot = interactionSnapshot, snapshot.day == pending.day,
+                 !snapshot.isGameOver, !snapshot.isPaused, snapshot.fair?.isOpen == true,
+                 snapshot.fair?.residentRides?.active == nil,
+                 FairSiteScenery.site(in: snapshot) == pending.site,
+                 FairSiteScenery.permitsRideBoarding(pending.attraction, site: pending.site,
+                                                     x: Double(walkPosition.x), z: Double(walkPosition.z)),
+                 hypot(walkPosition.x - pending.ride.boardingPosition.x,
+                       walkPosition.z - pending.ride.boardingPosition.z) <= 0.05,
+                 let root = scene?.rootNode,
+                 walkCollision?.allows(x: walkPosition.x, z: walkPosition.z) == true,
+                 pending.ride.present(root: root, camera: SCNNode()) else {
+               stopFairRide()
+               onFairRideResult?(.unavailable)
+               return
+            }
+            beginFairRide(pending.ride)
+            return
+        }
+        guard let pending = fairPendingAdmission,
+              reply.request.requestID == pending.id else { return }
+        fairPendingAdmission = nil
+        func report(_ result: EngineController.FairAdmissionOutcome) {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.walking else { return }
+                self.onFairAdmissionResult?(result)
+            }
+        }
+        guard case .admitted(let admission) = reply.outcome else {
+            if case .rejected(.closed) = reply.outcome { report(.closed) }
+            else { report(.unavailable) }
+            return
+        }
+        guard walking, fairVisit == nil, fairVisitAllowed,
+              walkState?.isActive == true, walkState?.mountedHorse == nil,
+              let snapshot = interactionSnapshot, snapshot.day == pending.day,
+              snapshot.fair?.isOpen == true, FairSiteScenery.site(in: snapshot) == pending.site,
+              let entrance = FairSiteScenery.entrance(pending.site), let root = scene?.rootNode,
+              root.childNode(withName: FairSiteScenery.gateName, recursively: true) != nil,
+              hypot(entrance.x - walkPosition.x, entrance.edgeZ - walkPosition.z) <= 1.2,
+              walkPosition.z < entrance.edgeZ else {
+            report(.unavailable)
+            return
+        }
+        let collision = WalkCollision(root: root, bridgeOpen: castleBridge == .open, fairSiteOpen: true)
+        guard collision.allows(x: entrance.outside.x, z: entrance.outside.z,
+                               fromX: walkPosition.x, fromZ: walkPosition.z),
+              collision.allows(x: entrance.inside.x, z: entrance.inside.z,
+                               fromX: entrance.outside.x, fromZ: entrance.outside.z) else {
+            report(.unavailable)
+            return
+        }
+        fairVisit = (pending.site, pending.day)
+        walkState?.recordFairAdmission()
+        root.childNode(withName: FairSiteScenery.gateName, recursively: true)?.isHidden = true
+        walkCollision = collision
+        report(admission == .charged ? .charged : .alreadyPaid)
     }
 
     private func isAtCastleApproach() -> Bool {
@@ -2715,6 +2844,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         } else if !state.isActive && walking {
             stopFairRide()
             fairVisit = nil
+            fairPendingAdmission = nil
+            fairPendingFood = nil
             busCameraActive = false
             busCameraYawOffset = 0
             resetMountedHorseRide()
@@ -3185,6 +3316,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
     }
 
     func stopWalkPresentation() {
+        fairPendingAdmission = nil
+        fairPendingFood = nil
         stopFairRide()
         stopWalkPoseUpdates()
         resetMountedHorseRide()

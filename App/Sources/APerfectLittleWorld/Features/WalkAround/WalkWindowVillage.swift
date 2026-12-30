@@ -118,7 +118,7 @@ final class WalkWindowVillage {
             SceneKitPresentationSupport.removeNode(exterior)
             root.addChildNode(exterior)
         }
-        if let exterior { updateActors(root: exterior, snapshot: snapshot) }
+        if let exterior { Self.updateActors(root: exterior, snapshot: snapshot) }
         if installedRoot !== root {
             for node in root.childNodes {
                 let name = node.name ?? ""
@@ -137,8 +137,8 @@ final class WalkWindowVillage {
         view.technique = technique
     }
 
-    private static func fingerprint(_ snapshot: WorldSnapshot, buildingID: ID, hostName: String,
-                                    floor: Int, style: VisualStyle, language: Preferences.Language) -> Int {
+    static func fingerprint(_ snapshot: WorldSnapshot, buildingID: ID, hostName: String,
+                            floor: Int, style: VisualStyle, language: Preferences.Language) -> Int {
         var hash = Hasher()
         hash.combine(buildingID)
         hash.combine(hostName)
@@ -195,7 +195,7 @@ final class WalkWindowVillage {
         return hash.finalize()
     }
 
-    private func updateActors(root: SCNNode, snapshot: WorldSnapshot) {
+    static func updateActors(root: SCNNode, snapshot: WorldSnapshot) {
         for worker in snapshot.workers {
             guard let carrier = root.childNode(withName: "workerID:\(worker.id)", recursively: true) else {
                 continue

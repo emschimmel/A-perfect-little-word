@@ -9,6 +9,12 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v92 (fair resident movement boundary, partial)
+
+The existing worker delay flag also stops map extrapolation when any fair group
+member slips or an opt-in boundary may block movement. No new UI calculation is needed.
+This alone does not establish a safe railway crossing; LAN requires v92.
+
 ## Contract v91 (resident fair stall staff, partial)
 
 The food-stall snapshot identifies an active resident attendant, if present;

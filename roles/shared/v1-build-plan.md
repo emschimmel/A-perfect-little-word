@@ -76,28 +76,27 @@
 ## Kermis
 
 De kermis is nog niet als geheel speelbaar. Tijden zijn grove schattingen
-per onderdeel, geen doorlooptijd; afhankelijkheden en gedeeld werk kunnen de
-totale inspanning veranderen. Open ontwerpkeuzes staan uitsluitend in de
+per onderdeel, geen doorlooptijd. Open ontwerpkeuzes staan uitsluitend in de
 [kermisspec](../specs/kermis.md).
 
-| Onderdeel | Status | Tijd | Impact en afhankelijkheden | Blokkade door onduidelijke regels? |
-|---|---|---:|---|---|
-| 🟡 Kermis-tab: kas, prijzen en attractienamen | Deels | App-controle | De kas heeft een prominente kaart; souvenirprijzen en attractienamen zijn inline bewerkbaar. Attractienamen worden bewaard in GameCore en getoond bij de statistieken; controleer uiterlijk, wijzigen, annuleren en herladen in de app. | Nee |
-| ⬜ Terrein en bereikbaarheid | Open | 4–12 uur | GameCore/kaart/Walk: tijdelijk terrein ten zuiden van het station en aansluiting op bestaande routes; volledige bereikbaarheid hangt af van de spoorwegovergang. | Nee |
-| 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur | Losse SceneKit-builder voor wegdek en twee slagbomen; plaatsing, aansluiting, standen en visuele controle ontbreken. | Afhankelijk van terrein en veilige aansturing |
-| 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen | Hostregistratie en LAN-berichten voor het bevestigen en ongeldig maken van een gezamenlijke overweggeneratie zijn aanwezig, maar er wordt nog geen overweg geregistreerd en dit verleent geen toegang. De registratie-/wachtrijbasis reserveert geen volledige treinroutes en dekt geen voetgangers, bewoners, voertuigen, bestaande overstekers of herstel bij verbindingsverlies. De multiplayer-spec verbiedt activering totdat alle bewegingen en herstelpaden door een capability-onderhandeld protocol zijn afgedekt. Bestaande treinreizen blijven beschikbaar. | Veilig protocol, volledige bezettings-/routebewijzen en meer-Mac-herstel |
-| ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen | Slagbomen en Walk- en bewonersroutes koppelen; oversteken elders verhinderen, wachten en veilig uitlopen mogelijk maken. Solo mag geen multiplayer-spoorweg vereisen; multiplayer-toegang blijft gesloten totdat het volledige interlockprotocol veilig is aangesloten. | Afhankelijk van terrein en treinafstemming |
-| ⬜ Bezoek en begeleiding | Open | 4–12 uur | GameCore: bewoners plannen optionele bezoeken en begeleiden kinderen, met bestaande risico-, werk-, school- en reisregels. Volledige werking hangt af van terrein en bereikbaarheid. | Nee |
-| 🟡 Entree en kermiskas | Deels | 1–2 dagen | De kas blijft bewaard; GameCore kan de externe Walk-entree per lokale of externe bezoeker eenmaal per dag registreren. Voor succesvolle externe verzoeken blijven ID, speler, dag en antwoord bewaard; herhaling na herladen of een dagwisseling boekt niet opnieuw. Er is nog geen toegang gekoppeld: veilige terrein- en LAN-afhandeling inclusief opslaan vóór antwoorden, bewonersentree, personeelsvrijstelling en salaris ontbreken. | Terrein, toegang en betrouwbare LAN-verzoeken |
-| ⬜ Voedselkramen en maaltijden | Open | 4–12 uur | GameCore: restaurant- en vervangend kermispersoneel, voedselverstrekking, vergoeding en afhandeling van de verplichte maaltijd zonder dubbeltelling. | Nee |
-| ⬜ Stemming en bonussen | Open | 4–12 uur | GameCore: feeststemming en extra leer- en werkbonus de volgende dag voor daadwerkelijk kwalificerende bezoekers en begeleiders. Sluit aan op het bestaande stemmingswerk. | Nog open: gedeelde stemmingsregels |
-| ⬜ Souveniraankopen | Open | 4–12 uur | GameCore: aankoopkeuze en risicoafweging, huishoudafrekening en opbrengst naar de kas. | Nee |
-| 🟡 Statistieken verzamelen | Deels | 1–3 uur | GameCore telt en projecteert gestarte ritten per attractie, editie en totaal; de jaarrondtab toont deze aantallen. Voedselporties en kramen hebben nog geen service-/verkoopkoppeling en blijven daarom terecht als niet beschikbaar getoond. | Voedselafhandeling en snapshotkoppeling |
-| 🟡 Opslaan en herstel | Deels | 1–2 dagen | Kalender, kas, souvenirprijzen, aangepaste attractienamen en statistiekfundament worden bewaard; oude saves laden met standaardnamen. Herladen, daadwerkelijke telling en lopende acties moeten nog in de app worden gecontroleerd. | Afhankelijk van verificatie en overige onderdelen |
-| 🟡 Snapshotcontract en compatibiliteit | Deels | 4–12 uur | Contract v87 projecteert kermiskalender, kas, prijzen, terreinstatus, krantenadvertentie, ritstatistieken en aangepaste attractienamen; de LAN-versiewacht vereist v87. Voedselverkoop ontbreekt totdat porties worden geserveerd; interactieve compatibiliteit blijft open. | Voedselafhandeling en multiplayer-integratie |
-| ⬜ Zichtbare souvenirs | Open | 2–6 uur | GameCore-snapshot en App: ballon, knuffel en feesthoedje bij bewoners tonen, ook in het dorp, tot zeven speldagen na aankoop. Volledige werking hangt af van aankopen en snapshot. | Nee |
-| ⬜ Multiplayer-integratie | Open | 2–5 dagen | Bestaande LAN-snapshot- en versiecompatibiliteit controleren en benodigde aansluiting realiseren. Fair-toegang blijft geblokkeerd totdat treinreservering, alle relevante bewegingen, volledige route-/bezettingsbewijzen en veilig herstel over alle deelnemers zijn geïntegreerd; huidige observaties en wachtrijen zijn geen toestemming. | Veilig overwegprotocol, contract en kermisacties |
-| ⏸️ Integratie en gebruikersvalidatie | Geblokkeerd | 1–3 dagen | App-controle van terrein, ritten, bewoners, eten, kas, statistieken, krant en bewaren/herladen; daarna gerichte regressietests. | Afhankelijk van implementatie en interactieve controle |
+| Onderdeel | Status | Tijd |
+|---|---|---:|
+| 🟡 Kermis-tab: kas, prijzen en attractienamen | Deels | 0–30 min |
+| ⬜ Terrein en bereikbaarheid | Open | 1–3 uur |
+| 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur |
+| 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen |
+| ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen |
+| ⬜ Bezoek en begeleiding | Open | 1–4 uur |
+| 🟡 Entree en kermiskas | Deels | 1–4 uur |
+| ⬜ Voedselkramen en maaltijden | Open | 1–3 uur |
+| ⬜ Stemming en bonussen | Open | 2–6 uur |
+| ⬜ Souveniraankopen | Open | 1–3 uur |
+| 🟡 Statistieken verzamelen | Deels | 0–30 min |
+| 🟡 Opslaan en herstel | Deels | 2–8 uur |
+| 🟡 Snapshotcontract en compatibiliteit | Deels | 1–4 uur |
+| ⬜ Zichtbare souvenirs | Open | 30–90 min |
+| ⬜ Multiplayer-integratie | Open | 2–5 dagen |
+| ⬜ Integratie en gebruikersvalidatie | Open | 1–3 dagen |
 
 ## Wereld en interface
 

@@ -88,6 +88,21 @@ private struct FairRemoteRideReceipt: Codable, Sendable {
     let playerID: String
     let day: Int
     let attraction: FairWalkAttraction
+    var finished: Bool? = nil
+}
+
+private struct FairRemoteRideFinishReceipt: Codable, Sendable {
+    let requestID: UUID
+    let playerID: String
+    let day: Int
+    let startID: UUID
+}
+
+struct FairRemoteRideReservation: Codable, Equatable, Sendable {
+    let requestID: UUID
+    let playerID: String
+    let day: Int
+    let attraction: FairWalkAttraction
 }
 
 /// Prices are saved per game and changed independently (D-886–D-891).
@@ -151,12 +166,16 @@ struct FairState: Codable, Sendable {
     private var remoteAdmissionReceipts: [FairRemoteAdmissionReceipt] = []
     private var remoteFoodReceipts: [FairRemoteFoodReceipt] = []
     private var remoteRideReceipts: [FairRemoteRideReceipt] = []
+    private var remoteRideFinishReceipts: [FairRemoteRideFinishReceipt] = []
+    private var remoteRejectedActions: [RemoteFairActionReply] = []
+    private(set) var remoteRideReservation: FairRemoteRideReservation?
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
-        case remoteAdmissionReceipts, remoteFoodReceipts, remoteRideReceipts
+        case remoteAdmissionReceipts, remoteFoodReceipts, remoteRideReceipts, remoteRideFinishReceipts
+        case remoteRejectedActions, remoteRideReservation
         case editionStatistics, sitePlan, attractionIDs, attractionNames, foodStalls
     }
 
@@ -180,6 +199,15 @@ struct FairState: Codable, Sendable {
         remoteRideReceipts = try container.decodeIfPresent(
             [FairRemoteRideReceipt].self, forKey: .remoteRideReceipts
         ) ?? []
+        remoteRideFinishReceipts = try container.decodeIfPresent(
+            [FairRemoteRideFinishReceipt].self, forKey: .remoteRideFinishReceipts
+        ) ?? []
+        remoteRejectedActions = try container.decodeIfPresent(
+            [RemoteFairActionReply].self, forKey: .remoteRejectedActions
+        ) ?? []
+        remoteRideReservation = try container.decodeIfPresent(
+            FairRemoteRideReservation.self, forKey: .remoteRideReservation
+        )
         guard wallet >= 0 else {
             throw DecodingError.dataCorruptedError(forKey: .wallet, in: container,
                 debugDescription: "Fair wallet cannot be negative.")
@@ -258,8 +286,36 @@ struct FairState: Codable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .remoteRideReceipts, in: container,
                 debugDescription: "Fair ride receipts must have valid days, player IDs and unique request IDs.")
         }
+        guard remoteRideReservation.map({ reservation in
+            remoteRideReceipts.contains {
+                $0.requestID == reservation.requestID && $0.playerID == reservation.playerID &&
+                    $0.day == reservation.day && $0.attraction == reservation.attraction &&
+                    $0.finished != true
+            }
+        }) ?? true else {
+            throw DecodingError.dataCorruptedError(forKey: .remoteRideReservation, in: container,
+                debugDescription: "A fair ride reservation must match a recorded ride start.")
+        }
+        guard remoteRideFinishReceipts.allSatisfy({ finish in
+            finish.day > 0 && Self.validPlayerID(finish.playerID) &&
+                finish.requestID != finish.startID && remoteRideReceipts.contains {
+                    $0.requestID == finish.startID && $0.playerID == finish.playerID && $0.finished == true
+                }
+        }) else {
+            throw DecodingError.dataCorruptedError(forKey: .remoteRideFinishReceipts, in: container,
+                debugDescription: "Finished fair rides must match a completed ride and its owner.")
+        }
+        guard remoteRejectedActions.allSatisfy({
+            guard $0.isValid, case .rejected = $0.outcome else { return false }
+            return true
+        }) else {
+            throw DecodingError.dataCorruptedError(forKey: .remoteRejectedActions, in: container,
+                debugDescription: "Rejected fair actions must contain valid requests and rejection outcomes.")
+        }
         let requestIDs = remoteAdmissionReceipts.map(\.requestID) +
-            remoteFoodReceipts.map(\.requestID) + remoteRideReceipts.map(\.requestID)
+            remoteFoodReceipts.map(\.requestID) + remoteRideReceipts.map(\.requestID) +
+            remoteRideFinishReceipts.map(\.requestID) +
+            remoteRejectedActions.map(\.request.requestID)
         guard Set(requestIDs).count == requestIDs.count else {
             throw DecodingError.dataCorruptedError(forKey: .remoteRideReceipts, in: container,
                 debugDescription: "Fair request IDs must be unique across action types.")
@@ -293,12 +349,25 @@ struct FairState: Codable, Sendable {
         !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && playerID.count <= 128
     }
 
+    func replayedRejection(_ request: RemoteFairActionRequest)
+        -> Result<RemoteFairActionReply, RemoteFairActionError>? {
+        guard let reply = remoteRejectedActions.first(where: { $0.request.requestID == request.requestID })
+        else { return nil }
+        return reply.request == request ? .success(reply) : .failure(.requestConflict)
+    }
+
+    mutating func recordRejection(_ reply: RemoteFairActionReply) {
+        remoteRejectedActions.append(reply)
+    }
+
     func replayedFoodPortion(playerID: String, requestID: UUID, day: Int, side: FairFoodStallSide)
         -> Result<Void, FairRemoteFoodServiceError>? {
         guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
         guard day > 0 else { return .failure(.staleRequest) }
         guard !remoteAdmissionReceipts.contains(where: { $0.requestID == requestID }),
-              !remoteRideReceipts.contains(where: { $0.requestID == requestID }) else {
+              !remoteRideReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRideFinishReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRejectedActions.contains(where: { $0.request.requestID == requestID }) else {
             return .failure(.requestConflict)
         }
         guard let receipt = remoteFoodReceipts.first(where: { $0.requestID == requestID }) else { return nil }
@@ -321,7 +390,9 @@ struct FairState: Codable, Sendable {
         guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
         guard day > 0 else { return .failure(.staleRequest) }
         guard !remoteAdmissionReceipts.contains(where: { $0.requestID == requestID }),
-              !remoteFoodReceipts.contains(where: { $0.requestID == requestID }) else {
+              !remoteFoodReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRideFinishReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRejectedActions.contains(where: { $0.request.requestID == requestID }) else {
             return .failure(.requestConflict)
         }
         guard let receipt = remoteRideReceipts.first(where: { $0.requestID == requestID }) else { return nil }
@@ -335,13 +406,71 @@ struct FairState: Codable, Sendable {
         remoteRideReceipts.append(.init(requestID: requestID, playerID: playerID, day: day, attraction: attraction))
     }
 
+    func replayedRideFinish(playerID: String, requestID: UUID, day: Int, startID: UUID)
+        -> Result<Void, RemoteFairActionError>? {
+        guard Self.validPlayerID(playerID), day > 0, requestID != startID else {
+            return .failure(.invalidRequest)
+        }
+        guard !remoteAdmissionReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteFoodReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRideReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRejectedActions.contains(where: { $0.request.requestID == requestID }) else {
+            return .failure(.requestConflict)
+        }
+        guard let receipt = remoteRideFinishReceipts.first(where: { $0.requestID == requestID }) else {
+            return nil
+        }
+        guard receipt.playerID == playerID, receipt.day == day, receipt.startID == startID else {
+            return .failure(.requestConflict)
+        }
+        return .success(())
+    }
+
+    mutating func recordRideFinish(playerID: String, requestID: UUID, day: Int, startID: UUID) {
+        remoteRideFinishReceipts.append(.init(requestID: requestID, playerID: playerID,
+                                             day: day, startID: startID))
+    }
+
+    mutating func reserveRemoteRide(playerID: String, requestID: UUID, day: Int,
+                                    attraction: FairWalkAttraction) {
+        remoteRideReservation = .init(requestID: requestID, playerID: playerID, day: day,
+                                      attraction: attraction)
+    }
+
+    func remoteRideStatus(playerID: String, requestID: UUID) -> FairRemoteRideStatus {
+        guard let receipt = remoteRideReceipts.first(where: { $0.requestID == requestID }),
+              receipt.playerID == playerID else { return .unknown }
+        if receipt.finished == true { return .finished }
+        if remoteRideReservation?.requestID == requestID,
+           remoteRideReservation?.playerID == playerID { return .active }
+        return .unknown
+    }
+
+    mutating func releaseRemoteRide(playerID: String, requestID: UUID)
+        -> Result<Void, FairRemoteRideFinishError> {
+        guard let index = remoteRideReceipts.firstIndex(where: { $0.requestID == requestID }) else {
+            return .failure(.notReserved)
+        }
+        guard remoteRideReceipts[index].playerID == playerID else { return .failure(.wrongOwner) }
+        if remoteRideReceipts[index].finished == true { return .success(()) }
+        guard let reservation = remoteRideReservation else { return .failure(.notReserved) }
+        guard reservation.requestID == requestID, reservation.playerID == playerID else {
+            return .failure(.notReserved)
+        }
+        remoteRideReceipts[index].finished = true
+        remoteRideReservation = nil
+        return .success(())
+    }
+
     func replayedAdmission(_ visitor: FairVisitor)
         -> Result<FairVisitorAdmissionResult, FairVisitorAdmissionError>? {
         guard case let .remote(playerID, requestID, day) = visitor else { return nil }
         guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
         guard day > 0 else { return .failure(.staleRequest) }
         guard !remoteFoodReceipts.contains(where: { $0.requestID == requestID }),
-              !remoteRideReceipts.contains(where: { $0.requestID == requestID }) else {
+              !remoteRideReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRideFinishReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRejectedActions.contains(where: { $0.request.requestID == requestID }) else {
             return .failure(.requestConflict)
         }
         guard let receipt = remoteAdmissionReceipts.first(where: { $0.requestID == requestID }) else {

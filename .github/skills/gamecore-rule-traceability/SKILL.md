@@ -28,7 +28,7 @@ description: Use when adding or changing GameCore simulation rules, balance numb
 1. Find the owning D-number/spec; note exact rule being implemented.
 2. Change the smallest GameCore surface (model/state/engine/system) that fits existing structure.
 3. Wire into the day/engine flow where existing similar rules run; preserve event ordering decisions.
-4. Add/update GameCore tests after the behavior is validated/decided; mirror source domain folders under `GameCore/Tests/GameCoreTests/`.
+4. Add/update and retain focused GameCore tests for decided behavior during implementation; mirror source domain folders under `GameCore/Tests/GameCoreTests/`. Interactive validation remains separate.
 5. If the rule needs UI data, stop and update the data contract via the `snapshot-contract-evolution` skill.
 
 ## Avoid

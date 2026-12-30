@@ -62,7 +62,7 @@ final class WalkInteriorCamera {
                 var ancestor: SCNNode? = hit.node
                 var ignored = false
                 while let node = ancestor {
-                    if node === avatar || node.name == "gardenView" ||
+                    if node === avatar || node.name == "gardenView" || node.name == WalkGardenBackdrop.nodeName ||
                         node.name == WalkWindowVillage.nodeName { ignored = true; break }
                     ancestor = node.parent
                 }

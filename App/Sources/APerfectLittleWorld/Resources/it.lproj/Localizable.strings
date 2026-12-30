@@ -2,6 +2,8 @@
 "table.title.fair" = "Luna park";
 "fair.entry.title" = "Ingresso al luna park";
 "fair.entry.prompt" = "L'ingresso costa %@ monete al giorno. Rientrare lo stesso giorno è gratuito.";
+"fair.entry.remote" = "L'ingresso si paga una volta al giorno. Rientrare lo stesso giorno è gratuito.";
+"fair.entry.received" = "Ingresso confermato.";
 "fair.entry.action" = "Entra";
 "fair.entry.paid" = "Ingresso salvato. Il cancello è aperto.";
 "fair.entry.again" = "Hai già pagato oggi. Il cancello è aperto.";
@@ -30,6 +32,8 @@
 "fair.stats.visits" = "Visite alle attrazioni";
 "fair.stats.food" = "Vendite dei chioschi di cibo";
 "fair.stats.stall" = "Chiosco di cibo (ID %lld)";
+"fair.stall.red" = "Chiosco di cibo rosso";
+"fair.stall.teal" = "Chiosco di cibo turchese";
 "fair.stats.foodMissing" = "I dati sulle vendite dei chioschi non sono disponibili.";
 "fair.stats.countUnknown" = "Non disponibile";
 "fair.ride.coaster" = "Montagne russe";
@@ -55,7 +59,7 @@
 "news.story.birth" = "Il giornale è felice di fare spazio a un nuovo lettore piccolissimo.";
 "news.adverts" = "Annunci";
 "news.feastAd" = "Festa del villaggio il giorno %@! Vieni a festeggiare.";
-"news.fairAd" = "Settimana del luna park! I chioschi di cibo non funzionano ancora.";
+"news.fairAd" = "Settimana del luna park! Visita le giostre e i chioschi di cibo.";
 "news.restaurantAd" = "Ristorante %@: vieni a trovarci!";
 "news.adsPending" = "Le donazioni avvengono solo in casi limitati di bisogno urgente.";
 "news.adsEmpty" = "Non sono stati pubblicati annunci di cibo.";

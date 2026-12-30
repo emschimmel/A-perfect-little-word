@@ -499,6 +499,7 @@ final class WalkBuildingSceneView: SCNView {
     private let lanPresence = LANInteriorPresence()
     private let storageDoors = WalkHouseStorageDoors()
     private let windowVillage = WalkWindowVillage()
+    private let gardenBackdrop = WalkGardenBackdrop()
     private var sceneFingerprint: WalkSceneFingerprint?
     private var sceneMeadow: MeadowView?
     private var sceneUnavailableMeadowHorseIDs: Set<ID> = []
@@ -673,7 +674,7 @@ final class WalkBuildingSceneView: SCNView {
             }
             camera.camera?.usesOrthographicProjection = false
             camera.camera?.zNear = 0.03
-            camera.camera?.zFar = 100
+            camera.camera?.zFar = isHouse && floor == -1 ? 5000 : 100
             if firstScene, case .crafting(let action) = snapshot.visitorAction,
                action.buildingID == buildingID,
                let bench = newScene.rootNode.childNode(withName: "workbench", recursively: false),
@@ -781,6 +782,8 @@ final class WalkBuildingSceneView: SCNView {
         windowVillage.update(view: self, snapshot: snapshot, buildingID: buildingID,
                              isHouse: isHouse, floor: floor, style: style, language: language,
                              indoors: indoors && meadow == nil)
+        gardenBackdrop.update(root: scene?.rootNode, snapshot: snapshot, buildingID: buildingID,
+                              style: style, language: language, visible: isHouse && floor == -1)
         if let root = scene?.rootNode { storageDoors.update(root: root, isFood: storageIsFood) }
         jumpAnimator.update(
             version: jumpVersion,
@@ -1116,15 +1119,14 @@ final class WalkBuildingSceneView: SCNView {
             node.removeFromParentNode()
             view.addChildNode(node)
         }
-        WalkGardenBackdrop.add(to: view, snapshot: snapshot, buildingID: buildingID,
-                               style: style, language: language)
         root.addChildNode(view)
     }
 
     private func movementObstacles(in root: SCNNode) -> [WalkInteriorBounds] {
         var result: [WalkInteriorBounds] = []
         func visit(_ node: SCNNode) {
-            if node.isHidden || node.name == "gardenView" || (node.name == "doorSign" && node.parent === root) ||
+            if node.isHidden || node.name == "gardenView" || node.name == WalkGardenBackdrop.nodeName ||
+                (node.name == "doorSign" && node.parent === root) ||
                 node.name == WalkWindowVillage.nodeName ||
                 node.name == WalkAvatar.nodeName ||
                 node.name?.hasPrefix("scavengerSearchItem:") == true ||
@@ -1269,13 +1271,17 @@ final class WalkBuildingSceneView: SCNView {
         let gardenWasHidden = garden?.isHidden
         let village = root.childNode(withName: WalkWindowVillage.nodeName, recursively: false)
         let villageWasHidden = village?.isHidden
+        let backdrop = root.childNode(withName: WalkGardenBackdrop.nodeName, recursively: false)
+        let backdropWasHidden = backdrop?.isHidden
         garden?.isHidden = true
         village?.isHidden = true
+        backdrop?.isHidden = true
         let hit = interiorCamera.withoutAvatar {
             hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue]).first
         }
         if let gardenWasHidden { garden?.isHidden = gardenWasHidden }
         if let villageWasHidden { village?.isHidden = villageWasHidden }
+        if let backdropWasHidden { backdrop?.isHidden = backdropWasHidden }
         craftingPresentation.setHidden(false)
         guard let hit else { return }
         dispatchClick(hit, root: root)

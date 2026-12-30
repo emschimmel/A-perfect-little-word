@@ -334,6 +334,7 @@ extension GameEngine {
             }
             var budget = 1.0
             while journey.next < journey.points.count && budget > 0 {
+                if world.fairResidentMovementBoundary?.stops(journey, in: world) == true { break }
                 if journey.remainingOnEdge == 0 {
                     journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
                 }

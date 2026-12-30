@@ -110,6 +110,11 @@ Confirmation owner:
   untransformable samples as unknown; even a fresh sample is not an occupancy
   certificate, and residents and other movement are not covered. A changed
   observation invalidates any existing queue-only crossing registration.
+  The interlock also has a FIFO exclusive-reservation primitive: it requires
+  all clear reports, fences delayed reports with a new clear-round identifier
+  when a reservation starts or finishes, and retains reservations across an
+  epoch change. It is not connected to movement and does not establish that any
+  participant is actually clear.
   Until pedestrian and resident movement is covered, the service neither
   emits nor accepts crossing-clear confirmations. When a fair display is
   revoked or appears around the Walk visitor, a multiplayer reposition is
@@ -117,14 +122,14 @@ Confirmation owner:
   railway corridor. This is only an exclusion for that reposition, not
   pedestrian registration, an escape guarantee, or a crossing permit. If the
   topology is unknown or no candidate is available, Walk is stopped.
-  After a solo Walk visitor has entered the fair, hosting or joining is
-  refused until Walk mode ends. This conservative guard prevents rails from
-  appearing around that visitor before their position can be safely handled.
-  An already-listening host may use its solo fair only while it has no pending,
-  connected or reserved peers; incoming connections are refused while the
-  visitor or a resident group is away.
+  Until that work is complete, D-925 permits local fair visits and LAN
+  connections without coordinating fair traffic with trains. This is a
+  deliberately unsafe temporary exception, not a crossing implementation.
+  Remote admission and food request handling has position and durable-reply
+  groundwork, but access remains disabled until the crossing is complete;
+  remote rides and interactive LAN verification remain open.
 
-  Before activation, a new capability-negotiated protocol must hold and
+  To complete safe crossing operation, a capability-negotiated protocol must hold and
   acknowledge every train and every relevant pedestrian movement at safe
   boundaries, including existing occupants, visiting players, residents,
   vehicles and recovery paths. The host needs current route/occupancy evidence
@@ -132,6 +137,8 @@ Confirmation owner:
   route; stale reports, old peers and disconnects must not grant passage.
   Diagnostic train-stop reports are checked in the owner's coordinate frame
   against the complete route, directional lane and possible recovery extent.
+  A playable participant without an active train can report idle even outside
+  Walk mode.
   A matching report is not evidence that the crossing is clear.
   Release requires authenticated recovery acknowledgements and correction of
   held train clocks. Anyone already on the crossing must retain an escape path.
@@ -262,8 +269,8 @@ implementation details (not additional gameplay decisions): IPv4 multicast
 `239.255.81.42:45444`, JSON advertisements every 1.5 seconds, discovery expiry
 after 5 seconds without an announcement, a dynamically assigned TCP port, a
 10-second metadata-handshake timeout, a 1 KiB discovery-announcement limit and
-an 8 MiB limit per newline-delimited TCP frame. Protocol version `42` uses
-snapshot schema `91` and sends the
+an 8 MiB limit per newline-delimited TCP frame. Protocol version `44` uses
+snapshot schema `92` and sends the
 village name, stable participant ID, station grid position, map bounds and
 session size in the TCP handshake. The host distributes an ordered roster
 including reserved station positions in host coordinates and their layouts. The host

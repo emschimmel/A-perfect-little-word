@@ -1,13 +1,16 @@
 # Kermis
 
-Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914–D-924). The spring calendar,
+Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914–D-926). The spring calendar,
 opening-state projection and persistent fair wallet are implemented. Calendar
 values load from `Shared/Sources/Shared/Resources/game-config.yml`;
 the currently bundled partial rule set applies only the fair values at startup.
 Invalid fair timing stops the simulation and reports a configuration
 error; its diagnostic is logged. The year-round tab displays the wallet, allows
 inline editing of attraction names and the three saved souvenir prices, and
-clearly marks unavailable statistics.
+clearly marks unavailable statistics. Enter saves an edit; X, Escape or an
+outside click cancels it, without a separate save button.
+Price and attraction-name edits are saved before changing the live setting;
+a failed save leaves the previous value in use.
 Interactive validation remains open. The terrain, attendance and rides remain
 incomplete. A solo Walk visitor can request admission to a reserved site and
 start either ride; payment and ride starts are saved before confirmation.
@@ -21,33 +24,82 @@ return fits before closing. Two replacement attendants serve free
 portions at the stalls; each portion is counted and paid, with the queen covering
 any shortfall. A portion served by 18:00 satisfies that resident's dinner once.
 A trip with no surviving group members is cleared without stopping the simulation.
+If a slip delays a group beyond closing, it returns without a late food sale;
+its original site and return route remain available across the day boundary.
 After the parents die, a child is out of luck if no adult wants to accompany
-them (D-923). If an escort dies during the return from the fair, surviving
-children continue home alone (D-924). An escort dying before the group starts
-home remains unresolved.
+them (D-923). If an escort dies on the way to, at, or returning from the fair,
+surviving children go home alone (D-924/D-926).
 Residents with a current restaurant staff assignment or stock commitment do
 not leave as fair visitors; a household that could not yet choose can do so
 once it becomes free. A completed gatherer's home-return handler does not
 interrupt their fair visit.
-An admitted solo Walk visitor can request a free portion at a staffed counter;
-the portion and payment are saved before confirmation. Group journeys and their return routes
-survive saving and reloading. Starting or joining LAN waits until groups have
-returned. A host without connected, pending or reserved peers may still use the
-solo fair; an incoming connection is refused while visitors or resident groups
-are away. Visits remain disabled while peers or train recovery are active.
-Remote admission receipts exist in GameCore, but multiplayer access remains closed
-until the railway and recovery protocol are safe. GameCore can also record a
+A finished restaurant plan with no pending bookings or stock no longer keeps
+its former employees away from visits or stall work; a plan for a removed
+restaurant also does not block them. Existing stock commitments still do.
+An admitted local Walk visitor can request a free portion at a staffed counter;
+the portion and payment are saved before confirmation. Group journeys and their
+return routes survive saving and reloading. Local resident and Walk visits
+remain enabled in multiplayer, including while connections start or recover
+(D-925). Trains and fair traffic are not yet coordinated; the user accepts this
+temporary unsafe behaviour. GameCore also has an opt-in boundary for fair
+resident journeys: it can stop new entry, let an occupant finish crossing and
+retain a delayed return across midnight and reload. Reload closes the boundary.
+Fair transactions stage an already-initialized engine without reopening the save,
+so staging does not change an explicitly opened boundary.
+An optional wider scope also stops ordinary resident journeys, including
+restaurant guests, newspaper couriers, work orders and approaches to bus stops;
+snapshot interpolation respects the same stop. It is not connected to the app
+or trains and only considers grid-centre paths. When that wider boundary is
+closed, GameCore can report resident grid centres and in-progress edges inside
+it, or report an incomplete observation. Changing or removing that wider
+boundary is refused while a resident occupies it or resident occupancy is
+uncertain, even when it was open. A separate optional scope stops new cat,
+mouse, chicken nest-journey and direct foraging-group movements at that
+boundary while allowing an in-progress edge to finish. Its grid-centre and
+in-progress-edge observation can reject boundary removal or narrowing when
+occupied or uncertain. This does not cover every way animals are placed or
+all visible body footprints. Neither observation is clearance for other
+traffic; the queen, Walk visitors and vehicles are not protected and this
+does not establish a safe railway crossing.
+Remote admission receipts exist in GameCore, but
+visits to another player's fair are not yet connected. GameCore can also record a
 remote food portion or ride start against a previously admitted player and save
-its request receipt; replay does not repeat the sale, wage or ride count. This
-is settlement groundwork, not a network endpoint, evidence of physical access,
-exclusive ride access or permission to cross. The visiting world can also save
+its request receipt; replay does not repeat the sale, wage or ride count. A
+remote ride start also saves an exclusive reservation that blocks other
+remote, local Walk and resident starts until its owner is explicitly released.
+That reservation and the finished status survive reload; repeating a finished
+release cannot free a newer reservation. A replayed start receipt records the
+original outcome, not permission to board; the caller must separately check
+that the reservation is still active, exclude a local Walk ride before
+starting, verify the rider has left before release and persist each change.
+This is not evidence of physical access or permission to cross. The host can
+persist an authenticated finish request and replay its reply after reconnect,
+including after a day change. The Walk client queues a durable finish when a
+confirmed ride ends or needs recovery; the full network ride flow remains
+disabled and unverified in live play. A rejected finish does not count as a
+completed release and remains eligible for recovery after reconnection or the
+next day change. The visiting world can also save
 outgoing admission, food and ride requests and their matching replies, so
-retries after reload retain the same request ID. LAN protocol 42 can retransmit
+retries after reload retain the same request ID. LAN protocol 44 can retransmit
 pending requests and recover previously saved successful receipts, saving
-before sending, replying or acknowledging. New remote actions are still refused: LAN
-transport does not establish physical access, ride exclusivity or railway
-safety. Walk interactions are not connected. A request ID cannot be reused
-for a different kind of fair action.
+before sending, replying or acknowledging. Outgoing requests, ride-recovery
+requests and incoming replies are staged before saving, so a failed save does
+not modify the live outbox. Walk matches food replies separately from admission
+and ride replies and allows only one outstanding food request in the scene.
+Requests use the visited village's day, which may differ from the visitor's
+own day; ride-finish recovery retains the destination day of the original start.
+Walk also reports whether a remote admission succeeded or was rejected rather
+than leaving its pending notice as the only feedback.
+Admission and food requests now
+have entrance/counter position checks, staged save-before-reply settlement,
+durable rejections and a Walk response path. Local and remote ride-position
+checks use the same boarding geometry;
+the host can commit a checked ride start and exclusive reservation before
+replying, but no remote boarding is enabled yet. Remote access remains disabled:
+D-925 permits the temporary railway
+exception only in the player's own village. Ride exclusivity and railway
+safety across participants are not yet established. A request ID cannot be reused for a different
+kind of fair action.
 GameCore has internal, saved group-arrival and souvenir-purchase settlement:
 it checks actual presence, child escorts, household food reserves and fair
 wallet overflow, and records the applicable mood and next-day bonus eligibility.
@@ -56,16 +108,24 @@ projection are connected to those records. Some other applicable work remains
 unconnected. The adult bonus
 is applied to ordinary gathering, crafting, farming, construction and teaching,
 as well as divine gathering, crafting, farming and construction.
+An interrupted completed builder day retains its earned bonus and fractional
+construction credit.
+Recorded lessons retain the teacher's earned fair bonus even if the teacher
+dies before the lesson is settled.
 Current souvenirs are also shown on awake residents in house, school, workplace
 and market interiors, and on miniature bus passengers on the map; these
 presentations await interactive validation.
+The web host also enables local resident trips and rides, including when
+resuming a saved trip; the web frontend does not yet support Walk mode.
 GameCore initializes and saves per-edition attraction and food-stall count
 storage when its calendar reaches an edition. Older saves acquire empty counts
 without inventing historical visits or sales.
 Per-edition and cumulative ride-start counts are projected in the snapshot and
 shown in the year-round tab; solo Walk ride starts are counted. Known stalls
 show zero sales until a portion is actually served; older unknown data remains
-unavailable.
+unavailable, including a cumulative total when any edition lacks that stall's
+sales count. Known stall statistics use the red and teal canopy colors shown
+on the map; an older stall without a matching side is identified by its ID.
 Solo residents can walk to a ride and, if there is enough time, start an
 exclusive group ride. The configurable initial duration is 20 game minutes;
 each actual rider start is counted. An adult with children uses the carousel;
@@ -118,12 +178,12 @@ separate general calendar rule.
 | Ride site | Place the temporary fair south of the train station, far enough south to leave the train tracks clear. Its size is at least six house-sized tiles. Where the active multiplayer railway intersects the access route, use a level crossing with barriers (D-905). | Required; exact dimensions, layout and implementation remain open |
 | Walk mode | The visitor can reach and ride the coaster and carousel. Attractions are visible only during fair week. | Required; ride timing, pause and exit behavior remain open |
 | Opening and admission | Open 16:00–22:00; everyone must be outside by 22:00. Admission is 100 coins per person per day even for an hour; employees are exempt. Admission goes into the fair's wallet (D-868). The Walk visitor also pays 100 coins per day as an external payment without a visitor wallet (D-878). | Required; visit eligibility remains open |
-| Residents | Attendance is optional; work and school continue. Children have a stronger desire to attend and need at least one adult escort. Apply existing household effective-risk rules to admission affordability rather than a separate fair reserve (D-870). | Required; solo group visits and escorts connected, multiplayer remains open |
-| Food | Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable and receive the same payment (D-892/D-896). Food actually eaten at the fair before or at the 18:00 dinner can satisfy that dinner once; attendance alone does not (D-867/D-895). | Required; solo service and restaurant-experienced resident staffing connected; multiplayer remains open |
+| Residents | Attendance is optional; work and school continue. Children have a stronger desire to attend and need at least one adult escort. Apply existing household effective-risk rules to admission affordability rather than a separate fair reserve (D-870). | Required; local group visits and escorts also run during multiplayer; cross-village visits remain open |
+| Food | Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable and receive the same payment (D-892/D-896). Food actually eaten at the fair before or at the 18:00 dinner can satisfy that dinner once; attendance alone does not (D-867/D-895). | Required; local service and restaurant-experienced resident staffing also run during multiplayer; remote service remains open |
 | Wallet | The first fair starts with zero coins (D-874); the queen covers any shortfall paying employees (D-869). Money remaining after a fair stays in the wallet for the next fair (D-875). | Required |
-| Bonuses | A child who attends gets 25% extra learning efficiency the following day; an adult who accompanies at least one child gets 10% extra work efficiency the following day. Repeated visits or accompanying multiple children do not stack the same bonus; both are additional to mood, skill and other bonuses (D-865/D-894). | Required; solo attendance records eligibility, and school learning, ordinary productive work and divine gathering, farming, construction and crafting use the bonus. Other applicable work remains open |
-| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882); the buyer's household pays under its own risk rules (D-897). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). | Required; solo resident purchases connected, including bus-passenger visuals awaiting interactive validation; multiplayer remains open |
-| Mood | Fair attendance gives a positive mood until 22:00 on the next day; if the resident bought a souvenir, it lasts until 22:00 on the second day after the visit (D-915). | Required; connected to solo resident arrivals and purchases |
+| Bonuses | A child who attends gets 25% extra learning efficiency the following day; an adult who accompanies at least one child gets 10% extra work efficiency the following day. Repeated visits or accompanying multiple children do not stack the same bonus; both are additional to mood, skill and other bonuses (D-865/D-894). | Required; local attendance records eligibility, and school learning, ordinary productive work and divine gathering, farming, construction and crafting use the bonus. Other applicable work remains open |
+| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882); the buyer's household pays under its own risk rules (D-897). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). | Required; local resident purchases also run during multiplayer, including bus-passenger visuals awaiting interactive validation; cross-village purchases remain open |
+| Mood | Fair attendance gives a positive mood until 22:00 on the next day; if the resident bought a souvenir, it lasts until 22:00 on the second day after the visit (D-915). | Required; connected to local resident arrivals and purchases |
 | Newspaper | The weekly newspaper carries an advertisement during fair week (D-866). It is informational and adds no separate attendance modifier (D-898). | Required |
 | Statistics | A separate fair tab shows visits per attraction, food stalls with individual sales counts, and the fair wallet balance (D-868). Visit and sales counts are available per edition and as totals across all editions (D-876). The tab is available year-round (D-877). Each person starting a ride counts once, including repeat rides and rides not completed (D-879). Each food portion served counts as one sale, including free portions (D-896). | Required |
 | Future expansion | Using the fair budget for possible future improvements is an idea, inspired by OpenRCT2. | Not a decided upgrade or spending mechanic |
@@ -137,31 +197,31 @@ The shared festival mood rules remain a separate unresolved dependency.
 
 - Establish exact safe site dimensions and access clear of tracks, plus the
   coaster's Walk-mode ride interaction and pause/exit behavior.
-- Extend resident visits, meal service and souvenir purchases to multiplayer
-  without bypassing escort, affordability or railway-safety rules. Recovery
-  of saved food receipts uses authenticated LAN transport; new food requests
-  still need physical counter validation and durable settlement before the
-  caller acknowledges the result.
-- Verify the connected solo meal, staffing and souvenir flows interactively;
+- Extend visits, meal service and souvenir purchases to other players' fairs
+  without bypassing escort or affordability rules. Admission and food request
+  handling has position checks and durable settlement, but remains disabled
+  pending the remote crossing and interactive LAN verification.
+- Verify the connected local meal, staffing and souvenir flows interactively;
   any additional fair events remain to be detailed.
-- Connect visitor admission to validated entrance and durable LAN request
-  handling. GameCore retains successful request receipts and rejects stale
-  unprocessed requests; the LAN integration must persist those receipts before
-  responding and recover pending requests after reconnect.
+- Finish and verify remote visitor admission, ride exclusion and recovery
+  across multiple Macs after the crossing is available.
 - Detail the shared festival mood implementation and save/snapshot projection
   without inventing undecided mood rules.
 
 ## Railway crossing
 
-The crossing is not implemented yet. During an active multiplayer session,
+The crossing is not implemented yet. D-925 temporarily permits local fair
+traffic during multiplayer without train coordination; it does not remove the
+requirement to implement the crossing. During an active multiplayer session,
 both tracks must be clear before the barriers open. Close them for an
 approaching train and make pedestrians wait; a pedestrian already on the
 crossing must be able to leave, and a train must wait if necessary until the
-crossing is clear (D-905). Do not grant unsafe access when train or connection
-status is uncertain. Account for multiple trains and participants, and prevent
+crossing is clear (D-905). The completed crossing must not grant unsafe access
+when train or connection status is uncertain. Account for multiple trains and participants, and prevent
 crossing the active tracks at other points. Rails between stations appear only
 in multiplayer (D-830); a solo game must retain access without requiring a
-multiplayer connection.
+multiplayer connection. The map no longer animates an independent decorative
+train; displayed travelling LAN trains follow participant presentations instead.
 
 ## Inspiration and boundaries
 
@@ -237,3 +297,10 @@ formulas, or external runtime services are required.
 | K-36 | Train or participant status becomes uncertain | No unsafe crossing is granted; disconnection and reconnection do not strand a pedestrian on the tracks |
 | K-37 | A visitor walks to the fair in a solo game | The route remains accessible without multiplayer rails or a network connection |
 | K-38 | Rename each fair attraction, save, and reload | Each custom name persists independently and appears in its statistics; unset names use the localized defaults and names may duplicate |
+| K-39 | A remote ride or admission reply arrives alongside other fair replies | The pending action receives its own reply; unrelated or late replies do not replace it or leave the visitor waiting |
+| K-40 | Saving remote admission or a food portion fails after the request is checked | No admission, sale, wage or wallet change is retained; after storage recovers, retrying the request settles it once |
+| K-41 | A remote ride finish is rejected or still awaiting a reply at a day change | Recovery retries without treating the ride as released or creating multiple pending finishes |
+| K-42 | Saving an outgoing fair request or its reply fails | The live outbox remains unchanged; after storage recovers, the request or reply can be retried safely |
+| K-43 | A remote fair food request completes | Walk reports the matching served or rejected result without overwriting admission or ride replies; another food request waits for the pending reply |
+| K-44 | A remote admission request completes | Walk reports acceptance or rejection; a stale position or blocked entrance does not silently admit the visitor, and repeated clicks do not create another request |
+| K-45 | An escort dies on the way to, at, or returning from the fair, then the game reloads | The child goes home alone without stopping the simulation |

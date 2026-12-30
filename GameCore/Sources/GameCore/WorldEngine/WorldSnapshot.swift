@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 91 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 92 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -181,7 +181,8 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var routeProgress: Double
     /// In-game minutes each route step takes (road steps are faster); count == route.count - 1, empty without a route.
     public var routeStepMinutes: [Double]
-    /// True while a winter slip (D-390) pauses the journey; do not extrapolate then.
+    /// Do not extrapolate during a slip (including a fair group member's slip)
+    /// or near an opt-in fair resident boundary.
     public var isRouteDelayed: Bool
     // v14
     /// Highest skill level (0 without skills). Adults have no `age` (TODO(design): adult age is not specified).
@@ -897,7 +898,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 91
+    public var schemaVersion: Int       // == 92
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool

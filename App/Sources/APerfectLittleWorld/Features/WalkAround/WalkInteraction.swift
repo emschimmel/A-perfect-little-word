@@ -159,7 +159,7 @@ final class WalkGathering {
         return inReach(point, visitor: visitor)
     }
 
-    private static func inReach(_ point: SCNVector3, visitor: SCNVector3) -> Bool {
+    static func inReach(_ point: SCNVector3, visitor: SCNVector3) -> Bool {
         hypot(point.x - visitor.x, point.z - visitor.z) <= 1.2
     }
 

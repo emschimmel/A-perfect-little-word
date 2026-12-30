@@ -255,6 +255,8 @@ final class GameHost: @unchecked Sendable {
             let saved = try store.load()
             let world = try World.decodedForWebHost(from: saved.worldJSON)
             let engine = GameEngine(world: world)
+            engine.setFairResidentSoloEnabled(true)
+            engine.setFairResidentRidesEnabled(true)
             let sessionID = requestedSessionID ?? UUID().uuidString.lowercased()
             sessions[sessionID] = ActiveSession(sessionID: sessionID, gameID: id, lastSeen: now,
                                                 engine: engine, store: store,

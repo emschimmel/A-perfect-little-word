@@ -645,8 +645,8 @@ enum LANMultiplayerIssue {
 @MainActor
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
-        static let protocolVersion = 42
-        static let snapshotSchemaVersion = 91
+        static let protocolVersion = 44
+        static let snapshotSchemaVersion = 92
         static let railCrossingRegistrationVersion = 2
         static let railTrainStopVersion = 1
         static let railTrainStopHeartbeatNanoseconds: UInt64 = 1_000_000_000
@@ -821,6 +821,7 @@ final class LANMultiplayerService: ObservableObject {
     @Published private(set) var sessionVillages: [LANSessionVillage] = []
     @Published private(set) var participantSnapshots: [String: WorldSnapshot] = [:]
     @Published private(set) var participantTravellers: [String: LANTravellerPresentation] = [:]
+    private var travellerReceivedAt: [String: TimeInterval] = [:]
     @Published private(set) var railCrossingRegistration: LANRailCrossingRegistration?
     @Published private(set) var railTrainReservation: LANRailTrainReservation?
     private var railTrainHoldLifecycle = RailTrainHoldLifecycle()
@@ -844,6 +845,7 @@ final class LANMultiplayerService: ObservableObject {
     var onPendingRemoteResidentInstructions: (() -> [RemoteResidentInstructionRequest]?)?
     var onPendingDeferredResidentRewards: (() -> [DeferredRemoteResidentReward]?)?
     var onPendingRemoteVillageActions: (() -> [RemoteVillageActionRequest]?)?
+    var onPrepareRemoteFairRecovery: (() -> Bool)?
     var onPendingRemoteFairActions: (() -> [RemoteFairActionRequest]?)?
     var onPendingRemoteScavengerHuntSearches: (() -> [RemoteScavengerHuntSearchRequest]?)?
     var onPendingRemoteScavengerHuntSearchSettlements: (() -> [RemoteScavengerHuntSearchSettlement]?)?
@@ -1145,6 +1147,10 @@ final class LANMultiplayerService: ObservableObject {
         false
     }
 
+    /// D-925 permits the temporary exception only in the player's own village.
+    /// Remote fair access still requires the complete crossing interlock.
+    var remoteFairCrossingAccessAvailable: Bool { false }
+
     /// Diagnostic registration state only, not a safety or departure decision.
     var railCrossingConfirmedMembers: Set<String> {
         railCrossingInterlock?.confirmedMembers ?? []
@@ -1388,6 +1394,7 @@ final class LANMultiplayerService: ObservableObject {
         participantSnapshots = [:]
         participantSnapshotData = [:]
         participantTravellers = [:]
+        travellerReceivedAt = [:]
         localTraveller = nil
         stopNetworkGroupIfUnused()
     }
@@ -1501,6 +1508,38 @@ final class LANMultiplayerService: ObservableObject {
         }
     }
 
+    /// Send a current position immediately before a fair action, including
+    /// when the visitor has remained still since the previous presentation.
+    func sendFairTravellerPosition(destinationID: String) -> Bool {
+        guard hasPlayablePeers, !isClockSynchronizing,
+              let localParticipantID, let traveller = localTraveller,
+              traveller.isValid, traveller.phase == .visitingPeer,
+              traveller.villageID == destinationID, traveller.interior == nil,
+              traveller.posture == nil else { return false }
+        if isHosting {
+            broadcastHostTraveller()
+        } else if let clientPeerID, connectedHost != nil {
+            sendTraveller(traveller, sourceParticipantID: localParticipantID, to: clientPeerID)
+        } else {
+            return false
+        }
+        return true
+    }
+
+    func remoteFairVisitorPosition(_ participantID: String) -> (x: Double, z: Double)? {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard hasPlayablePeers, !isClockSynchronizing, let localParticipantID,
+              sessionVillages.contains(where: {
+                  $0.participantID == participantID && $0.isConnected && !$0.isRecoveryOnly
+              }), let receivedAt = travellerReceivedAt[participantID],
+              now >= receivedAt, now - receivedAt <= 10,
+              let traveller = participantTravellers[participantID], traveller.isValid,
+              traveller.phase == .visitingPeer, traveller.villageID == localParticipantID,
+              traveller.interior == nil, traveller.posture == nil,
+              let x = traveller.x, let z = traveller.z else { return nil }
+        return (x, z)
+    }
+
     @discardableResult
     func requestRemoteHotelAction(_ action: LANHotelAction, destinationParticipantID: String,
                                   playerName: String, requestID: UUID = UUID()) -> UUID? {
@@ -1596,6 +1635,7 @@ final class LANMultiplayerService: ObservableObject {
 
     private func replayVisitorTransfers(to participantID: String) {
         guard hasConnectedPeers, canExchangeTransfers(with: participantID),
+              onPrepareRemoteFairRecovery?() != false,
               let requests = onPendingVisitorRequests?(),
               let deliveries = onPendingVisitorDeliveries?(participantID),
               let instructions = onPendingRemoteResidentInstructions?(),
@@ -2437,6 +2477,9 @@ final class LANMultiplayerService: ObservableObject {
                     participantTravellers = participantTravellers.filter {
                         connectedNames[$0.key] != nil
                     }
+                    travellerReceivedAt = travellerReceivedAt.filter {
+                        participantTravellers[$0.key] != nil && connected.contains($0.key)
+                    }
                 case .snapshot:
                     guard let sourceID = message.sourceParticipantID,
                           sourceID != localParticipantID,
@@ -2486,6 +2529,8 @@ final class LANMultiplayerService: ObservableObject {
                         return
                     }
                     participantTravellers[sourceID] = message.traveller
+                    travellerReceivedAt[sourceID] = message.traveller == nil
+                        ? nil : ProcessInfo.processInfo.systemUptime
                     if isHosting, peer.role == .incomingClient,
                        peer.connectionReady, !peer.isRecoveryOnly {
                         recordRailHostSample(participantID: sourceID, connectionID: peer.id,
@@ -3642,6 +3687,7 @@ final class LANMultiplayerService: ObservableObject {
             participantSnapshots.removeValue(forKey: participantID)
             participantSnapshotData.removeValue(forKey: participantID)
             participantTravellers.removeValue(forKey: participantID)
+            travellerReceivedAt.removeValue(forKey: participantID)
             if isHosting, peer.role == .incomingClient {
                 for recipient in peers.values where recipient.role == .incomingClient && recipient.villageName != nil {
                     sendTraveller(nil, sourceParticipantID: participantID, to: recipient.id)
@@ -3672,6 +3718,7 @@ final class LANMultiplayerService: ObservableObject {
             participantSnapshots = [:]
             participantSnapshotData = [:]
             participantTravellers = [:]
+            travellerReceivedAt = [:]
             pendingClockRequest = nil
             hostClockObservation = nil
             isConnectingTo = nil

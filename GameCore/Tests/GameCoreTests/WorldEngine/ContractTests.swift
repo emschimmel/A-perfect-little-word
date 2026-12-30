@@ -5,7 +5,7 @@ import Testing
 @Suite struct ContractTests {
     @Test func mockSnapshotHasCurrentSchemaVersion() {
         let snapshot = MockWorldSnapshot.make()
-        #expect(snapshot.schemaVersion == 91)
+        #expect(snapshot.schemaVersion == 92)
         #expect(snapshot.busService?.secondBus != nil)
         #expect(snapshot.fair?.siteAvailability?.status == .outsideFairWeek)
         #expect(snapshot.fair?.siteAvailability?.site == nil)
@@ -13,6 +13,14 @@ import Testing
         #expect(snapshot.fair?.statistics?.foodSalesAvailable == false)
         #expect(snapshot.fair?.statistics?.foodStalls.isEmpty == true)
         #expect(snapshot.fair?.attractionNames != nil)
+    }
+
+    @Test func previousWorkerDelaySnapshotStillDecodes() throws {
+        var old = MockWorldSnapshot.make()
+        old.schemaVersion = 91
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONEncoder().encode(old))
+        #expect(decoded.schemaVersion == 91)
+        #expect(decoded.workers == old.workers)
     }
 
     @Test func workplaceSearchLocationAndEarlierHouseLocationRoundTrip() throws {
@@ -363,7 +371,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 91)
+        #expect(snapshot.schemaVersion == 92)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

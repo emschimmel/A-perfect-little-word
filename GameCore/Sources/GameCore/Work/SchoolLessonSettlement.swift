@@ -297,7 +297,7 @@ extension GameEngine {
                     Double(Balance.schoolProgressPerLevel) * entry.minutes / duration
                 amount *= world.moodTeacherBonusMultiplier(teacherID: entry.teacherID, studySkill: entry.studySkill) // D-823
                 if let teacher = world.people.first(where: { $0.id == entry.teacherID }) {
-                    amount *= world.fairWorkMultiplier(for: teacher) // D-894
+                    amount *= world.fairWorkMultiplier(for: teacher, recordedWork: true) // D-894
                 }
                 guard amount.isFinite, amount >= 0 else {
                     world.simulationError = "Invalid saved divine school participation."

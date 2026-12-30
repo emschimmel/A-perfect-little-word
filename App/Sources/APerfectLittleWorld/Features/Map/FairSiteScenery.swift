@@ -60,6 +60,49 @@ enum FairSiteScenery {
         return site
     }
 
+    @MainActor static func permitsRemoteAction(_ action: RemoteFairAction, snapshot: WorldSnapshot,
+                                    x: Double, z: Double) -> Bool {
+        guard x.isFinite, z.isFinite, snapshot.fair?.isOpen == true,
+              let site = site(in: snapshot) else { return false }
+        let visitor = SCNVector3(x, 0, z)
+        switch action {
+        case .admission:
+            guard let gate = entrance(site), z < Double(gate.edgeZ) else { return false }
+            return WalkGathering.inReach(SCNVector3(gate.x, 0, gate.edgeZ), visitor: visitor)
+        case .food(let side):
+            guard contains(visitor, site: site, margin: 0),
+                  snapshot.fair?.foodStalls?.contains(where: {
+                      $0.side == side && $0.isStaffed
+                  }) == true else { return false }
+            let stallZ = Double(site.origin.y) + Double(site.depth) - 1
+            guard z < stallZ,
+                  Double(site.coasterCenter.y) + Double(FairRideNodeBuilder.coasterBounds.maxZ) <
+                    stallZ - Double(FairFoodStallScenery.depth) / 2,
+                  Double(site.carouselCenter.y) + Double(FairRideNodeBuilder.carouselRadius) <
+                    stallZ - Double(FairFoodStallScenery.depth) / 2 else { return false }
+            let stallX = Double(site.origin.x) + (side == .west ? 2 : 4)
+            let halfWidth = Double(FairFoodStallScenery.width) / 2
+            let halfDepth = Double(FairFoodStallScenery.depth) / 2
+            let nearest = SCNVector3(min(max(x, stallX - halfWidth), stallX + halfWidth), 0,
+                                     min(max(z, stallZ - halfDepth), stallZ + halfDepth))
+            return WalkGathering.inReach(nearest, visitor: visitor)
+        case .ride(let attraction):
+            guard snapshot.schemaVersion >= 90, let rides = snapshot.fair?.residentRides,
+                  rides.active == nil else { return false }
+            return permitsRideBoarding(attraction, site: site, x: x, z: z)
+        case .rideFinish:
+            return false
+        }
+    }
+
+    static func permitsRideBoarding(_ attraction: FairWalkAttraction, site: FairSiteView,
+                                    x: Double, z: Double) -> Bool {
+        guard x.isFinite, z.isFinite, let gate = entrance(site),
+              contains(SCNVector3(x, 0, z), site: site, margin: 0) else { return false }
+        let stationZ = attraction == .rollerCoaster ? site.coasterCenter.y : site.carouselCenter.y
+        return abs(x - Double(gate.x)) <= 0.35 && abs(z - Double(stationZ)) <= 0.5
+    }
+
     static func hash(_ snapshot: WorldSnapshot, into hasher: inout Hasher) {
         guard let site = site(in: snapshot) else { hasher.combine(false); return }
         hasher.combine(true)

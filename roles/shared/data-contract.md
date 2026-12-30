@@ -1,8 +1,17 @@
 # Engine ↔ UI Data Contract
 
-**Version 91 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 92 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v92 change (D-893):** `WorkerView.isRouteDelayed` also suppresses
+extrapolation when any member of a travelling fair group is delayed by a slip,
+or an opt-in fair resident movement boundary could stop the journey within the
+next minute. It may suppress interpolation conservatively before the resident
+reaches the boundary. The field keeps its existing shape
+and decoding; older snapshots remain readable. LAN protocol 44 requires v92
+and rejects older peers during handshake. This constraint alone is not a
+railway crossing grant.
 
 **v91 change (D-921):** Every known fair food stall has a `staffing` wrapper.
 Its `residentID` identifies the resident currently working there, or is nil
@@ -897,7 +906,8 @@ saved world. This action does not change the snapshot shape.
 already walked at the snapshot minute; 0 without a route),
 `routeStepMinutes: [Double]` (in-game minutes each remaining step takes, road
 steps ×0.75, diagonals ×√2; count = `route.count - 1`, empty without a route) and
-`isRouteDelayed: Bool` (a winter slip pauses the journey). Animals get the same fields in v11 (`AnimalView`). **Interpolation:** the drawn pose at
+`isRouteDelayed: Bool` (a winter slip pauses the journey; v92 also covers fair
+resident boundary stops). Animals get the same fields in v11 (`AnimalView`). **Interpolation:** the drawn pose at
 the snapshot is `route[0] + routeProgress × (route[1] − route[0])`. To animate
 `m` in-game minutes later (`m` = elapsed real seconds × speed × 1440 / 300, at
 most 1 until the next snapshot): start with `p = routeProgress`; for each step
@@ -1238,7 +1248,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 91 for newly produced snapshots
+    public var schemaVersion: Int       // == 92 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x

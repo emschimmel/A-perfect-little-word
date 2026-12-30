@@ -2,6 +2,8 @@
 "table.title.fair" = "移動遊園地";
 "fair.entry.title" = "遊園地の入口";
 "fair.entry.prompt" = "入場料は1日%@コインです。同じ日の再入場は無料です。";
+"fair.entry.remote" = "入場料は1日1回支払います。同じ日の再入場は無料です。";
+"fair.entry.received" = "入場が確認されました。";
 "fair.entry.action" = "入場する";
 "fair.entry.paid" = "入場料を保存しました。門が開きました。";
 "fair.entry.again" = "今日は支払い済みです。門が開きました。";
@@ -30,6 +32,8 @@
 "fair.stats.visits" = "アトラクションの利用回数";
 "fair.stats.food" = "飲食屋台の販売";
 "fair.stats.stall" = "飲食屋台（ID %lld）";
+"fair.stall.red" = "赤い飲食屋台";
+"fair.stall.teal" = "青緑の飲食屋台";
 "fair.stats.foodMissing" = "飲食屋台の販売数は利用できません。";
 "fair.stats.countUnknown" = "利用不可";
 "fair.ride.coaster" = "ジェットコースター";
@@ -55,7 +59,7 @@
 "news.story.birth" = "新聞は、とても小さな新しい読者を喜んでお迎えします。";
 "news.adverts" = "広告";
 "news.feastAd" = "%@日目は村のお祭り！ みんなでお祝いしましょう。";
-"news.fairAd" = "移動遊園地の週！ 飲食屋台はまだ利用できません。";
+"news.fairAd" = "移動遊園地の週！ アトラクションや飲食屋台に遊びに来てね。";
 "news.restaurantAd" = "レストラン「%@」へ、ぜひお越しください！";
 "news.adsPending" = "贈り物は、緊急の必要がある限られた場合にのみ行われます。";
 "news.adsEmpty" = "食べ物の広告はありません。";

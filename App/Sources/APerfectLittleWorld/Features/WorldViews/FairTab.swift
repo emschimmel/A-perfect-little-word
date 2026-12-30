@@ -35,7 +35,8 @@ struct FairTab: View {
                                 EditableTableName(
                                     name: fair.attractionNames?[attraction] ??
                                         preferences.text(attractionDefaultKey(attraction)),
-                                    enabled: controller.canRenameVillage
+                                    enabled: controller.canRenameVillage,
+                                    cancelButtonOnly: true
                                 ) {
                                     controller.renameFairAttraction($0, attraction: attraction).message
                                 }
@@ -67,7 +68,8 @@ struct FairTab: View {
             }
             if let statistics = fair?.statistics {
                 GroupBox {
-                    FairStatisticsPanel(statistics: statistics, attractionNames: fair?.attractionNames)
+                    FairStatisticsPanel(statistics: statistics, attractionNames: fair?.attractionNames,
+                                        foodStalls: fair?.foodStalls)
                 } label: {
                     Text(preferences.text("fair.tab.stats"))
                 }
@@ -113,6 +115,7 @@ struct FairTab: View {
 private struct FairStatisticsPanel: View {
     let statistics: FairStatisticsView
     let attractionNames: FairAttractionNames?
+    let foodStalls: [FairFoodStallView]?
     @EnvironmentObject private var preferences: Preferences
 
     var body: some View {
@@ -141,7 +144,10 @@ private struct FairStatisticsPanel: View {
             Text(preferences.text("fair.stats.food")).font(.caption)
             if statistics.foodSalesAvailable {
                 ForEach(statistics.foodStalls, id: \.stallID) { stall in
-                    statisticRow(stallName(stall.stallID), value: stall.totalSales)
+                    let complete = statistics.editions.allSatisfy { edition in
+                        edition.foodStalls.contains { $0.stallID == stall.stallID }
+                    }
+                    statisticRow(stallName(stall.stallID), value: complete ? stall.totalSales : nil)
                 }
             } else {
                 Text(preferences.text("fair.stats.foodMissing"))
@@ -181,7 +187,13 @@ private struct FairStatisticsPanel: View {
     }
 
     private func stallName(_ id: ID) -> String {
-        AppLocalization.format("fair.stats.stall", language: preferences.language, id)
+        guard let side = foodStalls?.first(where: { $0.stallID == id })?.side else {
+            return AppLocalization.format("fair.stats.stall", language: preferences.language, id)
+        }
+        switch side {
+        case .west: return preferences.text("fair.stall.red")
+        case .east: return preferences.text("fair.stall.teal")
+        }
     }
 }
 

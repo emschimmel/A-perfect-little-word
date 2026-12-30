@@ -181,6 +181,7 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
     let remoteMarketBridge: RemoteMarketPreviewBridge
     let remoteResidentInstructionBridge: RemoteResidentInstructionBridge
     let remoteBusBridge: RemoteVisitorBusBridge
+    let remoteFairBridge: RemoteFairActionBridge
     let walk: WalkModeState
     let onVisitorActionChange: () -> Void
     @Binding var trainTravel: WalkTrainTravel?
@@ -199,6 +200,7 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                 remoteMarketBridge.clear()
                 remoteResidentInstructionBridge.clear()
                 remoteBusBridge.clear()
+                remoteFairBridge.clear()
                 multiplayer.updateLocalParticipantID(gameID, generation: controller.gameGeneration)
                 if gameID != nil { multiplayer.updateLocalSnapshot(controller.snapshot) }
                 joinNotices.removeAll()
@@ -406,6 +408,12 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                   sessionGameID == controller.activeGameID,
                   multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
             return controller.pendingRemoteVillageActions()
+        }
+        multiplayer.onPrepareRemoteFairRecovery = {
+            guard let sessionGameID = multiplayer.sessionParticipantID,
+                  sessionGameID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return false }
+            return walk.hasActiveFairRide || controller.prepareRemoteFairRideRecovery()
         }
         multiplayer.onPendingRemoteFairActions = {
             guard let sessionGameID = multiplayer.sessionParticipantID,
@@ -761,6 +769,26 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                         request, sourceID: sourceID, expectedGeneration: generation
                     ) {
                     case .success(let reply): return .success(.fairActionReply(reply))
+                    case .failure(.unavailable):
+                        switch controller.applyRemoteFairAction(
+                            request, sourceID: sourceID, expectedGeneration: generation,
+                            contextIsValid: {
+                                guard multiplayer.remoteFairCrossingAccessAvailable,
+                                      let position = multiplayer.remoteFairVisitorPosition(sourceID) else {
+                                    return false
+                                }
+                                if case .ride = request.action, walk.hasActiveFairRide { return false }
+                                return FairSiteScenery.permitsRemoteAction(
+                                    request.action, snapshot: controller.snapshot,
+                                    x: position.x, z: position.z
+                                )
+                            }
+                        ) {
+                        case .success(let reply): return .success(.fairActionReply(reply))
+                        case .failure(let error):
+                            if case .saveFailed = error { return .failure(.saveFailed) }
+                            return .failure(.unavailable)
+                        }
                     case .failure(let error):
                         if case .saveFailed = error { return .failure(.saveFailed) }
                         return .failure(.unavailable)
@@ -769,7 +797,28 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                     switch controller.receiveRemoteFairActionReply(
                         reply, sourceID: sourceID, expectedGeneration: generation
                     ) {
-                    case .success: return .success(nil)
+                    case .success:
+                        remoteFairBridge.receive(reply)
+                        if case .rideStarted = reply.outcome, !walk.hasActiveFairRide {
+                            guard controller.prepareRemoteFairRideRecovery() else {
+                                return .failure(controller.persistenceError == nil ? .unavailable : .saveFailed)
+                            }
+                            multiplayer.resumeVisitorTransfers()
+                        }
+                        if visitedVillageID == sourceID && walk.isActive {
+                            let key: String
+                            switch reply.outcome {
+                            case .admitted: key = "fair.entry.received"
+                            case .foodServed: key = "fair.food.served"
+                            case .rideStarted: return .success(nil)
+                            case .rideFinished: return .success(nil)
+                            case .rejected:
+                                if case .food = reply.request.action { key = "fair.food.unavailable" }
+                                else { key = "fair.entry.unavailable" }
+                            }
+                            walk.showNotice(controller.preferences.text(key))
+                        }
+                        return .success(nil)
                     case .failure(let error):
                         if case .saveFailed = error { return .failure(.saveFailed) }
                         return .failure(.unavailable)
@@ -886,6 +935,7 @@ struct ContentView: View {
     @StateObject private var remoteMarketBridge = RemoteMarketPreviewBridge()
     @StateObject private var remoteResidentInstructionBridge = RemoteResidentInstructionBridge()
     @StateObject private var remoteBusBridge = RemoteVisitorBusBridge()
+    @StateObject private var remoteFairBridge = RemoteFairActionBridge()
     @State private var showCastle = false
     @State private var showQueen = false
     @State private var pendingQueenNavigation = false
@@ -1157,6 +1207,52 @@ struct ContentView: View {
     private var fairLocalAllowed: Bool {
         activeVillageContext.isLocal && trainTravel == nil
     }
+    private var fairVisitAllowed: Bool {
+        guard trainTravel == nil else { return false }
+        if activeVillageContext.isLocal { return true }
+        return multiplayer.remoteFairCrossingAccessAvailable &&
+            visitedVillageAvailable && visitedVillageSnapshot != nil &&
+            multiplayer.hasPlayablePeers && !multiplayer.isClockSynchronizing &&
+            multiplayer.sessionParticipantID == controller.activeGameID &&
+            multiplayer.sessionGameGeneration == controller.gameGeneration
+    }
+
+    private func queueRemoteFairAction(
+        _ action: RemoteFairAction, destinationID: String, destinationDay: Int,
+        generation: Int, sceneRevision: Int
+    ) -> Result<(id: UUID, sent: Bool), RemoteFairActionFailure> {
+        func isCurrent() -> Bool {
+            generation == controller.gameGeneration && sceneRevision == mapSceneRevision &&
+                walk.isActive && visitedVillageID == destinationID && fairVisitAllowed &&
+                visitedVillageSnapshot?.day == destinationDay &&
+                visitedVillageSnapshot?.fair?.isOpen == true
+        }
+        guard isCurrent(), multiplayer.sendFairTravellerPosition(destinationID: destinationID) else {
+            return .failure(.unavailable)
+        }
+        switch controller.queueRemoteFairAction(destinationID: destinationID, destinationDay: destinationDay, action: action,
+                                                 expectedGeneration: generation, contextIsValid: isCurrent) {
+        case .failure(let error): return .failure(error)
+        case .success(let request):
+            remoteFairBridge.track(request)
+            let sent = multiplayer.sendVisitorTransfer(.fairAction(request), destinationID: destinationID)
+            return .success((request.requestID, sent))
+        }
+    }
+
+    private func showFairAdmissionResult(_ result: EngineController.FairAdmissionOutcome) {
+        let key: String
+        switch result {
+        case .charged: key = "fair.entry.paid"
+        case .alreadyPaid: key = "fair.entry.again"
+        case .closed: key = "fair.entry.closed"
+        case .unavailable: key = "fair.entry.unavailable"
+        case .saveFailed: key = "fair.entry.saveFailed"
+        case .pending(_, let sent): key = sent ? "walk.stock.pending" : "walk.transfer.unknown"
+        }
+        walk.showNotice(preferences.text(key))
+    }
+
     private var displayRemoteSnapshots: [String: WorldSnapshot] {
         var snapshots = multiplayer.participantSnapshots
         if let visitedVillageID, let localID = multiplayer.localParticipantID {
@@ -1362,6 +1458,7 @@ struct ContentView: View {
                         if let menu = walk.meadowHorseMenu {
                             MeadowHorseMenuCard(menu: menu, preferences: preferences, walk: walk,
                                                 snapshot: activeSnapshot, rename: renameWalkMeadowHorse)
+                                .frame(width: min(420, availableWidth))
                         }
                         if let confirmation {
                             if hasBasePopup {
@@ -1423,6 +1520,7 @@ struct ContentView: View {
                                               remoteMarketBridge: remoteMarketBridge,
                                               remoteResidentInstructionBridge: remoteResidentInstructionBridge,
                                               remoteBusBridge: remoteBusBridge,
+                                              remoteFairBridge: remoteFairBridge,
                                               walk: walk,
                                               onVisitorActionChange: queueReadyRemoteCraft,
                                               trainTravel: $trainTravel,
@@ -1726,15 +1824,25 @@ struct ContentView: View {
                              showTrainBoard = true
                          },
                          fairLocalAllowed: fairLocalAllowed,
+                         fairVisitAllowed: fairVisitAllowed,
+                         remoteFairReplies: remoteFairBridge.pendingReplies,
                          onFairAdmission: { site, day in
-                             guard fairLocalAllowed, mapGeneration == controller.gameGeneration,
+                             guard fairVisitAllowed, mapGeneration == controller.gameGeneration,
                                    sceneRevision == mapSceneRevision, walk.isActive,
                                    trainTravel == nil, !hasPopup else { return .unavailable }
+                             if let destination = activeVillageContext.remoteParticipantID {
+                                 switch queueRemoteFairAction(.admission, destinationID: destination, destinationDay: day,
+                                                              generation: mapGeneration, sceneRevision: sceneRevision) {
+                                 case .success(let pending): return .pending(pending.id, sent: pending.sent)
+                                 case .failure(.saveFailed): return .saveFailed
+                                 case .failure: return .unavailable
+                                 }
+                             }
                              return controller.admitLocalFairVisitor(site: site, day: day,
                                                                      expectedGeneration: mapGeneration)
                          },
                          confirmFairAdmission: { attempt in
-                             guard fairLocalAllowed, walk.isActive, !hasPopup,
+                             guard fairVisitAllowed, walk.isActive, !hasPopup,
                                    let price = controller.fairAdmissionPrice else {
                                  walk.showNotice(preferences.text("fair.entry.unavailable"))
                                  return
@@ -1745,21 +1853,17 @@ struct ContentView: View {
                              }
                              confirmation = InWindowConfirmation(
                                  title: preferences.text("fair.entry.title"),
-                                 message: AppLocalization.format("fair.entry.prompt", language: preferences.language,
-                                                                 String(price)),
+                                 message: activeVillageContext.isLocal
+                                    ? AppLocalization.format("fair.entry.prompt", language: preferences.language,
+                                                             String(price))
+                                    : preferences.text("fair.entry.remote"),
                                  actionTitle: preferences.text("fair.entry.action"),
                                  action: {
-                                     let result = attempt()
-                                     let key: String
-                                     switch result {
-                                     case .charged: key = "fair.entry.paid"
-                                     case .alreadyPaid: key = "fair.entry.again"
-                                     case .closed: key = "fair.entry.closed"
-                                     case .unavailable: key = "fair.entry.unavailable"
-                                     case .saveFailed: key = "fair.entry.saveFailed"
-                                     }
-                                     walk.showNotice(preferences.text(key))
+                                     showFairAdmissionResult(attempt())
                                  })
+                         },
+                         onFairAdmissionResult: { result in
+                             showFairAdmissionResult(result)
                          },
                          onFairEviction: { safe in
                              DispatchQueue.main.async {
@@ -1767,11 +1871,19 @@ struct ContentView: View {
                              }
                          },
                          onFairRideStart: { attraction, site, day in
-                             guard fairLocalAllowed, mapGeneration == controller.gameGeneration,
+                             guard fairVisitAllowed, mapGeneration == controller.gameGeneration,
                                    sceneRevision == mapSceneRevision, walk.isActive,
                                    trainTravel == nil, !hasPopup, !walkInteractionActive,
                                    !walkSchoolBellActive, walkGathering.id == nil,
                                    walk.mountedHorse == nil else { return .unavailable }
+                             if let destination = activeVillageContext.remoteParticipantID {
+                                 switch queueRemoteFairAction(.ride(attraction), destinationID: destination, destinationDay: day,
+                                                              generation: mapGeneration, sceneRevision: sceneRevision) {
+                                 case .success(let pending): return .pending(pending.id, sent: pending.sent)
+                                 case .failure(.saveFailed): return .saveFailed
+                                 case .failure: return .unavailable
+                                 }
+                             }
                              return controller.startLocalFairRide(attraction, site: site, day: day,
                                                                   expectedGeneration: mapGeneration)
                          },
@@ -1782,15 +1894,29 @@ struct ContentView: View {
                              case .closed: key = "fair.entry.closed"
                              case .unavailable: key = "fair.entry.unavailable"
                              case .saveFailed: key = "fair.ride.saveFailed"
+                             case .pending(_, let sent): key = sent ? "walk.stock.pending" : "walk.transfer.unknown"
                              }
                              walk.showNotice(preferences.text(key))
                          },
+                         onFairRideEnded: {
+                             if controller.prepareRemoteFairRideRecovery() {
+                                 multiplayer.resumeVisitorTransfers()
+                             }
+                         },
                          onFairFood: { side, site, day in
-                             guard fairLocalAllowed, mapGeneration == controller.gameGeneration,
+                             guard fairVisitAllowed, mapGeneration == controller.gameGeneration,
                                    sceneRevision == mapSceneRevision, walk.isActive,
                                    trainTravel == nil, !hasPopup, !walkInteractionActive,
                                    !walkSchoolBellActive, walkGathering.id == nil,
                                    walk.mountedHorse == nil else { return .unavailable }
+                             if let destination = activeVillageContext.remoteParticipantID {
+                                 switch queueRemoteFairAction(.food(side), destinationID: destination, destinationDay: day,
+                                                              generation: mapGeneration, sceneRevision: sceneRevision) {
+                                 case .success(let pending): return .pending(pending.id, sent: pending.sent)
+                                 case .failure(.saveFailed): return .saveFailed
+                                 case .failure: return .unavailable
+                                 }
+                             }
                              return controller.serveLocalFairFood(side, site: site, day: day,
                                                                   expectedGeneration: mapGeneration)
                          },
@@ -1801,6 +1927,7 @@ struct ContentView: View {
                              case .closed: key = "fair.entry.closed"
                              case .unavailable: key = "fair.food.unavailable"
                              case .saveFailed: key = "fair.food.saveFailed"
+                             case .pending(_, let sent): key = sent ? "walk.stock.pending" : "walk.transfer.unknown"
                              }
                              walk.showNotice(preferences.text(key))
                          },
@@ -3735,7 +3862,7 @@ struct ContentView: View {
     private func advanceTrainTravel() {
         guard var travel = trainTravel else {
             if multiplayer.railTrainMovementHeld {
-                if walk.isActive, !snapshot.isGameOver, multiplayer.hasPlayablePeers,
+                if !snapshot.isGameOver, multiplayer.hasPlayablePeers,
                    multiplayer.sessionParticipantID == controller.activeGameID,
                    multiplayer.sessionGameGeneration == controller.gameGeneration {
                     multiplayer.confirmLocalRailTrainStopped(.idle)
@@ -3763,6 +3890,7 @@ struct ContentView: View {
                 }
             } catch {
                 trainTravel = travel
+                reportTrainClockFailure(error)
             }
             return
         }
@@ -3770,13 +3898,15 @@ struct ContentView: View {
             multiplayer.sessionParticipantID == controller.activeGameID &&
             multiplayer.sessionGameGeneration == controller.gameGeneration
         if travel.hasActiveHold && !sessionConnected {
-            try? travel.observeHold(snapshot: snapshot)
+            do { try travel.observeHold(snapshot: snapshot) }
+            catch { reportTrainClockFailure(error) }
             trainTravel = travel
             return
         }
         if sessionConnected && multiplayer.hasPlayablePeers && multiplayer.railConnection == nil {
             if travel.hasActiveHold {
-                try? travel.observeHold(snapshot: snapshot)
+                do { try travel.observeHold(snapshot: snapshot) }
+                catch { reportTrainClockFailure(error) }
                 trainTravel = travel
                 return
             }
@@ -3840,15 +3970,20 @@ struct ContentView: View {
         } catch {
             if wasHeld {
                 trainTravel = travel
+                reportTrainClockFailure(error)
                 return
             }
             multiplayer.updateLocalTraveller(nil)
             lastTrainPresentationTime = 0
-            let message = preferences.text("settings.multi.clockError")
-            if bridgeNotice != message {
-                NSLog("Cannot advance train journey: %@", String(describing: error))
-                bridgeNotice = message
-            }
+            reportTrainClockFailure(error)
+        }
+    }
+
+    private func reportTrainClockFailure(_ error: Error) {
+        let message = preferences.text("settings.multi.clockError")
+        if bridgeNotice != message {
+            NSLog("Cannot advance or resume train journey: %@", String(describing: error))
+            bridgeNotice = message
         }
     }
 

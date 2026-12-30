@@ -1,10 +1,9 @@
 import Foundation
 
-/// Host-side topology registration and request queue only. This type cannot
-/// authorize entry: requests stay queued and no movement consumes them.
-/// Grants require a separately integrated protocol that authenticates peers,
-/// validates complete topology and actual routes, and enforces every movement
-/// boundary, including occupant clearance and recovery.
+/// Host-side topology registration and exclusive reservation queue.
+/// A reservation is not movement authorization: the integrated protocol must
+/// authenticate peers, validate complete topology and routes, and enforce
+/// every movement boundary, including occupant clearance and recovery.
 struct RailCrossingInterlock {
     enum Kind: Equatable {
         case pedestrian
@@ -32,9 +31,11 @@ struct RailCrossingInterlock {
         case wrongOwner
         case unknownCrossing
         case staleEpoch
+        case staleClearRound
     }
 
     private(set) var epoch = UUID()
+    private(set) var clearRound = UUID()
     private(set) var members: Set<String> = []
     private(set) var crossings: Set<String> = []
     private(set) var confirmedMembers: Set<String> = []
@@ -72,6 +73,7 @@ struct RailCrossingInterlock {
     @discardableResult
     mutating func invalidateSynchronization() -> [Claim] {
         epoch = UUID()
+        clearRound = UUID()
         confirmedMembers.removeAll()
         let cancelled = waiting
         waiting.removeAll()
@@ -80,8 +82,9 @@ struct RailCrossingInterlock {
 
     /// Records a peer's clear report for this epoch; this does not authorize
     /// entry or change queued claims.
-    mutating func confirmClear(participantID: String, epoch: UUID) throws {
+    mutating func confirmClear(participantID: String, epoch: UUID, clearRound: UUID) throws {
         guard epoch == self.epoch else { throw InterlockError.staleEpoch }
+        guard clearRound == self.clearRound else { throw InterlockError.staleClearRound }
         guard members.contains(participantID) else { throw InterlockError.unknownParticipant }
         guard !active.contains(where: { $0.participantID == participantID }) else {
             throw InterlockError.participantBusy
@@ -109,6 +112,18 @@ struct RailCrossingInterlock {
         return .waiting
     }
 
+    /// Reserve the oldest request only after every member has confirmed clear.
+    /// Callers must independently establish and maintain that evidence.
+    mutating func reserveNext(epoch: UUID) throws -> Claim? {
+        guard epoch == self.epoch else { throw InterlockError.staleEpoch }
+        guard isSynchronized, active.isEmpty, !waiting.isEmpty else { return nil }
+        let claim = waiting.removeFirst()
+        active.append(claim)
+        clearRound = UUID()
+        confirmedMembers.removeAll()
+        return claim
+    }
+
     /// Release only when the entire occupant has left and cannot re-enter,
     /// including during train recovery or reversal.
     mutating func release(id: UUID, participantID: String, crossing: String, epoch: UUID) throws {
@@ -120,7 +135,11 @@ struct RailCrossingInterlock {
         guard active[index].participantID == participantID else { throw InterlockError.wrongOwner }
         guard active[index].crossings.contains(crossing) else { throw InterlockError.unknownCrossing }
         active[index].crossings.remove(crossing)
-        if active[index].crossings.isEmpty { active.remove(at: index) }
+        if active[index].crossings.isEmpty {
+            active.remove(at: index)
+            clearRound = UUID()
+            confirmedMembers.removeAll()
+        }
     }
 
     mutating func cancelWaiting(id: UUID, participantID: String, epoch: UUID) throws {

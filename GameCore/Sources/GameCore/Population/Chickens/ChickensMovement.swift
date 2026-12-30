@@ -13,6 +13,9 @@ extension GameEngine {
         guard var groups = world.coops[coopIndex].foragingGroups,
               let index = groups.firstIndex(where: { $0.animalIDs.contains(memberID) }),
               !blockedCells.contains(position) else { return false }
+        if world.fairResidentMovementBoundary?.stopsAnimal(
+            from: groups[index].position, to: position, remaining: 0, duration: 1
+        ) == true { return false }
         func near(_ point: GridPoint, _ center: GridPoint) -> Bool {
             abs(center.x - point.x) <= Balance.chickenForageRadius &&
                 abs(center.y - point.y) <= Balance.chickenForageRadius
