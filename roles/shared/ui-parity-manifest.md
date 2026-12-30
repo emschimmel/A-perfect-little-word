@@ -161,7 +161,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | events.filter.severity | picker | `Severity filter` | `VillageTables.swift` | Filter events by severity | partial | `events-filter-severity` | |
-| events.filter.type | picker | `Event type` | `VillageTables.swift` | Filter events by type | partial | `events-filter-type` | WebClient options now rendered via i18n keys (`event.kind.*`); real select has `data-testid` (build verified 2026-12-30). |
+| events.filter.type | picker | `Event type` | `VillageTables.swift` | Filter events by type | partial | `events-filter-type` | WebClient options/list labels now rendered via existing `event.kind.*` locale keys (engine-type mapping in WebClient); real select has `data-testid` (build+parity-id verified 2026-12-30). |
 | events.load_more | button | `Load more` | `VillageTables.swift` | Load more event rows | partial | `events-load-more` | |
 | events.goto_building | button | `Ga naar gebouw` | `VillageTables.swift` | Navigate from event to related building/house | partial | `events-goto-building` | |
 | events.table.day | column | `events.table.day` | `VillageTables.swift` | Event day column | partial | `events-col-day` | |

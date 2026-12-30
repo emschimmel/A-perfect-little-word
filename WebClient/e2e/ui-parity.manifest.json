@@ -917,7 +917,7 @@
     "action": "Filter events by type",
     "status": "partial",
     "test_id": "events-filter-type",
-    "notes": "WebClient options now rendered via i18n keys (`event.kind.*`); real select has `data-testid` (build verified 2026-12-30)."
+    "notes": "WebClient options/list labels now rendered via existing `event.kind.*` locale keys (engine-type mapping in WebClient); real select has `data-testid` (build+parity-id verified 2026-12-30)."
   },
   {
     "id": "events.load_more",

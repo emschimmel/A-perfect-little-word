@@ -40,15 +40,25 @@ export function renderEvents(events, opts = {}) {
       const time = fmtTime(ev.minuteOfDay);
       const icon = KIND_ICON[ev.type] || '•';
       const sev = effectiveSeverity(ev);
-        if (asTable) {
+      const sevLabel = sev ? t(`events.severity.${sev}`, sev) : '-';
+      const typeLabel = t({
+        villagerDeath:'event.kind.death', queenIntervention:'event.kind.intervention', starvationWarning:'event.kind.hungerWarning',
+        buildingCollapse:'event.kind.collapse', starvationRecovery:'event.kind.hungerRecovery', buildingCompleted:'event.kind.buildingDone',
+        buildingUpgradeCompleted:'event.kind.upgradeDone', constructionAbandoned:'event.kind.abandoned', gatheringChest:'event.kind.chest',
+        catCatchesMouse:'event.kind.catHunt', mouseAppearsOrDies:'event.kind.mouseLifecycle', buildingWorkStarted:'event.kind.workStarted',
+        jobOrStudyAssignment:'event.kind.assignment', catAssignedOrRehomed:'event.kind.catAssignment', slippedOnIce:'event.kind.iceSlip',
+        immigrationArrival:'event.kind.immigration', pregnancyStarted:'event.kind.pregnancy', busInstructionFailed:'event.kind.busOrderFailed',
+        busJourneyFailed:'event.kind.busTripFailed'
+      }[ev.type] || `event.kind.${ev.type}`, ev.type || '');
+      if (asTable) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(sev)}</td><td><div class="subtle">${esc(icon)} ${esc(ev.type ?? '')}</div><div>${esc(ev.text || t('web.noEvents'))}</div></td>`;
+        tr.innerHTML = `<td>${esc(ev.day ?? '-')}</td><td>${esc(time)}</td><td>${esc(sevLabel)}</td><td><div class="subtle">${esc(icon)} ${esc(typeLabel)}</div><div>${esc(ev.text || t('web.noEvents'))}</div></td>`;
         tEl.append(tr);
       } else {
         const li = document.createElement('li');
         const meta = document.createElement('div');
         meta.className = 'meta';
-        meta.textContent = `${t('web.day')} ${ev.day ?? '-'} ${time} · ${sev} · ${icon} ${ev.type ?? ''}`;
+        meta.textContent = `${t('web.day')} ${ev.day ?? '-'} ${time} · ${sevLabel} · ${icon} ${typeLabel}`;
         const text = document.createElement('div');
         text.textContent = ev.text || t('web.noEvents');
         li.append(meta, text);

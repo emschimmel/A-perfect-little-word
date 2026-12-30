@@ -572,6 +572,30 @@ function wireDetailsActions() {
 }
 
 const EVENT_TYPES = ['gameOver','villagerDeath','queenIntervention','starvationWarning','childAtRisk','buildingCollapse','homelessness','birth','adulthood','adoption','move','starvationRecovery','skillLevelUp','buildingCompleted','buildingUpgradeCompleted','constructionAbandoned','marketOpened','gatheringChest','mouseFoodLoss','catCatchesMouse','mouseAppearsOrDies','buildingWorkStarted','marketTrade','jobOrStudyAssignment','catAssignedOrRehomed','coopLifecycle','slippedOnIce','immigrationArrival','pregnancyStarted','busInstructionFailed','busJourneyFailed','feastStarted'];
+const EVENT_TYPE_KEY = {
+  villagerDeath: 'event.kind.death',
+  queenIntervention: 'event.kind.intervention',
+  starvationWarning: 'event.kind.hungerWarning',
+  buildingCollapse: 'event.kind.collapse',
+  starvationRecovery: 'event.kind.hungerRecovery',
+  buildingCompleted: 'event.kind.buildingDone',
+  buildingUpgradeCompleted: 'event.kind.upgradeDone',
+  constructionAbandoned: 'event.kind.abandoned',
+  gatheringChest: 'event.kind.chest',
+  catCatchesMouse: 'event.kind.catHunt',
+  mouseAppearsOrDies: 'event.kind.mouseLifecycle',
+  buildingWorkStarted: 'event.kind.workStarted',
+  jobOrStudyAssignment: 'event.kind.assignment',
+  catAssignedOrRehomed: 'event.kind.catAssignment',
+  slippedOnIce: 'event.kind.iceSlip',
+  immigrationArrival: 'event.kind.immigration',
+  pregnancyStarted: 'event.kind.pregnancy',
+  busInstructionFailed: 'event.kind.busOrderFailed',
+  busJourneyFailed: 'event.kind.busTripFailed'
+};
+function eventTypeLabel(type) {
+  return t(EVENT_TYPE_KEY[type] || `event.kind.${type}`, type);
+}
 
 function renderEventTypeFilter() {
   if (!el.eventType) return;
@@ -585,7 +609,7 @@ function renderEventTypeFilter() {
   for (const type of EVENT_TYPES) {
     const opt = document.createElement('option');
     opt.value = type;
-    opt.textContent = t(`event.kind.${type}`, type);
+    opt.textContent = eventTypeLabel(type);
     el.eventType.append(opt);
   }
   el.eventType.value = current;
@@ -617,7 +641,7 @@ function renderEventPrefs() {
     label.style.gap = '6px';
     label.style.alignItems = 'center';
     const name = document.createElement('span');
-    name.textContent = t(`event.kind.${type}`, type);
+    name.textContent = eventTypeLabel(type);
     name.style.flex = '1';
     label.append(cb, name);
     const sel = document.createElement('select');
@@ -814,7 +838,7 @@ function applyLanguageToStaticUI() {
   set('notice-dismiss','action.close');
   set('hdr-details','label.detailsActions');
   set('detail-close','action.close');
-  if (el.details && (el.details.textContent || '').includes('Click a row')) el.details.textContent = t('web.noDetails');
+  if (el.details && !(el.details.textContent || '').trim()) el.details.textContent = t('web.noDetails');
   set('refresh-games','action.refresh');
   set('hdr-workers','tab.workers'); set('hdr-houses','tab.houses'); set('hdr-buildings','tab.buildings');
   set('hdr-farms','tab.farms'); set('hdr-meadows','web.meadows'); set('hdr-coops','tab.coops');
