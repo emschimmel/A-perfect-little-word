@@ -510,6 +510,8 @@ public struct World: Codable, Sendable {
     var pendingRemoteVillageActions: [RemoteVillageActionRequest]? = nil
     var completedRemoteVillageActions: [RemoteVillageActionReply]? = nil
     var receivedRemoteVillageActions: [ReceivedRemoteVillageAction]? = nil
+    var pendingRemoteFairActions: [RemoteFairActionRequest]? = nil
+    var completedRemoteFairActions: [RemoteFairActionReply]? = nil
     var pendingRemoteScavengerHuntSearches: [RemoteScavengerHuntSearchRequest]? = nil
     var completedRemoteScavengerHuntSearches: [RemoteScavengerHuntSearchReply]? = nil
     var receivedRemoteScavengerHuntSearches: [ReceivedRemoteScavengerHuntSearch]? = nil

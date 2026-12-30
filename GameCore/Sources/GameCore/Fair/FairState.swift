@@ -51,7 +51,7 @@ enum FairVisitor: Equatable {
     case remote(playerID: String, requestID: UUID, day: Int)
 }
 
-enum FairVisitorAdmissionError: Error, Equatable {
+public enum FairVisitorAdmissionError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, fairClosed, invalidVisitor, staleRequest, requestConflict, walletOverflow
 }
 
@@ -74,6 +74,20 @@ private struct FairRemoteAdmissionReceipt: Codable, Sendable {
     let playerID: String
     let day: Int
     let result: FairVisitorAdmissionResult
+}
+
+private struct FairRemoteFoodReceipt: Codable, Sendable {
+    let requestID: UUID
+    let playerID: String
+    let day: Int
+    let side: FairFoodStallSide
+}
+
+private struct FairRemoteRideReceipt: Codable, Sendable {
+    let requestID: UUID
+    let playerID: String
+    let day: Int
+    let attraction: FairWalkAttraction
 }
 
 /// Prices are saved per game and changed independently (D-886–D-891).
@@ -135,12 +149,15 @@ struct FairState: Codable, Sendable {
     var localVisitorAdmissionDay: Int?
     private var remoteVisitorAdmissions: [FairRemoteVisitorAdmission] = []
     private var remoteAdmissionReceipts: [FairRemoteAdmissionReceipt] = []
+    private var remoteFoodReceipts: [FairRemoteFoodReceipt] = []
+    private var remoteRideReceipts: [FairRemoteRideReceipt] = []
 
     init() {}
 
     private enum CodingKeys: String, CodingKey {
         case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
-        case remoteAdmissionReceipts, editionStatistics, sitePlan, attractionIDs, attractionNames, foodStalls
+        case remoteAdmissionReceipts, remoteFoodReceipts, remoteRideReceipts
+        case editionStatistics, sitePlan, attractionIDs, attractionNames, foodStalls
     }
 
     init(from decoder: Decoder) throws {
@@ -156,6 +173,12 @@ struct FairState: Codable, Sendable {
         ) ?? []
         remoteAdmissionReceipts = try container.decodeIfPresent(
             [FairRemoteAdmissionReceipt].self, forKey: .remoteAdmissionReceipts
+        ) ?? []
+        remoteFoodReceipts = try container.decodeIfPresent(
+            [FairRemoteFoodReceipt].self, forKey: .remoteFoodReceipts
+        ) ?? []
+        remoteRideReceipts = try container.decodeIfPresent(
+            [FairRemoteRideReceipt].self, forKey: .remoteRideReceipts
         ) ?? []
         guard wallet >= 0 else {
             throw DecodingError.dataCorruptedError(forKey: .wallet, in: container,
@@ -225,6 +248,16 @@ struct FairState: Codable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .remoteAdmissionReceipts, in: container,
                 debugDescription: "Fair admission receipts must have valid days, player IDs and unique request IDs.")
         }
+        guard remoteFoodReceipts.allSatisfy({ $0.day > 0 && Self.validPlayerID($0.playerID) }),
+              Set(remoteFoodReceipts.map(\.requestID)).count == remoteFoodReceipts.count else {
+            throw DecodingError.dataCorruptedError(forKey: .remoteFoodReceipts, in: container,
+                debugDescription: "Fair food receipts must have valid days, player IDs and unique request IDs.")
+        }
+        guard remoteRideReceipts.allSatisfy({ $0.day > 0 && Self.validPlayerID($0.playerID) }),
+              Set(remoteRideReceipts.map(\.requestID)).count == remoteRideReceipts.count else {
+            throw DecodingError.dataCorruptedError(forKey: .remoteRideReceipts, in: container,
+                debugDescription: "Fair ride receipts must have valid days, player IDs and unique request IDs.")
+        }
     }
 
     mutating func beginEditionIfNeeded(day: Int) {
@@ -252,6 +285,40 @@ struct FairState: Codable, Sendable {
 
     private static func validPlayerID(_ playerID: String) -> Bool {
         !playerID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && playerID.count <= 128
+    }
+
+    func replayedFoodPortion(playerID: String, requestID: UUID, day: Int, side: FairFoodStallSide)
+        -> Result<Void, FairRemoteFoodServiceError>? {
+        guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
+        guard day > 0 else { return .failure(.staleRequest) }
+        guard let receipt = remoteFoodReceipts.first(where: { $0.requestID == requestID }) else { return nil }
+        guard receipt.playerID == playerID, receipt.day == day, receipt.side == side else {
+            return .failure(.requestConflict)
+        }
+        return .success(())
+    }
+
+    func hasRemoteAdmission(playerID: String, day: Int) -> Bool {
+        remoteVisitorAdmissions.contains { $0.playerID == playerID && $0.day == day }
+    }
+
+    mutating func recordFoodReceipt(playerID: String, requestID: UUID, day: Int, side: FairFoodStallSide) {
+        remoteFoodReceipts.append(.init(requestID: requestID, playerID: playerID, day: day, side: side))
+    }
+
+    func replayedRideStart(playerID: String, requestID: UUID, day: Int, attraction: FairWalkAttraction)
+        -> Result<Void, FairRemoteRideStartError>? {
+        guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
+        guard day > 0 else { return .failure(.staleRequest) }
+        guard let receipt = remoteRideReceipts.first(where: { $0.requestID == requestID }) else { return nil }
+        guard receipt.playerID == playerID, receipt.day == day, receipt.attraction == attraction else {
+            return .failure(.requestConflict)
+        }
+        return .success(())
+    }
+
+    mutating func recordRideReceipt(playerID: String, requestID: UUID, day: Int, attraction: FairWalkAttraction) {
+        remoteRideReceipts.append(.init(requestID: requestID, playerID: playerID, day: day, attraction: attraction))
     }
 
     func replayedAdmission(_ visitor: FairVisitor)
@@ -306,6 +373,14 @@ struct FairState: Codable, Sendable {
 }
 
 extension GameEngine {
+    /// The caller validates the authenticated visitor and entrance, then
+    /// persists the resulting world before acknowledging admission. This does
+    /// not authorize crossing the railway.
+    public func recordRemoteFairVisitorAdmission(playerID: String, requestID: UUID, day: Int)
+        -> Result<FairVisitorAdmissionResult, FairVisitorAdmissionError> {
+        recordFairVisitorAdmission(.remote(playerID: playerID, requestID: requestID, day: day))
+    }
+
     /// Records the local Walk visitor's external payment, at most once per day (D-878).
     /// This does not validate location, crossing or access. The caller must validate
     /// those separately, serialize calls with clock advancement, and atomically

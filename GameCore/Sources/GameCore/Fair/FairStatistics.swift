@@ -1,3 +1,5 @@
+import Foundation
+
 /// Stable semantic identities for the two current Walk attractions.
 public enum FairWalkAttraction: String, Codable, CaseIterable, Hashable, Sendable {
     case rollerCoaster, carousel
@@ -29,6 +31,11 @@ struct FairFoodStalls: Codable, Sendable {
 public enum FairWalkRideStartError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, fairClosed, missingEdition, admissionRequired
     case siteUnavailable, idExhausted, invalidAttractionState, countOverflow, attractionBusy
+}
+
+public enum FairRemoteRideStartError: Error, Equatable, Sendable {
+    case invalidVisitor, staleRequest, requestConflict, admissionRequired
+    case ride(FairWalkRideStartError)
 }
 
 /// Global entity IDs, retained across editions rather than reused or invented by the UI.
@@ -105,6 +112,37 @@ extension GameEngine {
     public func recordLocalFairRideStart(_ attraction: FairWalkAttraction)
         -> Result<Void, FairWalkRideStartError> {
         recordFairRideStarts(attraction, count: 1, requiresLocalAdmission: true)
+    }
+
+    /// The caller authenticates the visitor, validates a real start and
+    /// exclusive access, and persists the resulting world before confirming.
+    /// This does not authorize fair entry or railway crossing.
+    public func recordRemoteFairRideStart(playerID: String, requestID: UUID, day: Int,
+                                          attraction: FairWalkAttraction)
+        -> Result<Void, FairRemoteRideStartError> {
+        let current = world.fairState ?? FairState()
+        if let replay = current.replayedRideStart(
+            playerID: playerID, requestID: requestID, day: day, attraction: attraction
+        ) { return replay }
+        guard !world.gameOver else { return .failure(.ride(.gameOver)) }
+        guard world.failure == nil else { return .failure(.ride(.simulationFailed)) }
+        guard day == world.day else { return .failure(.staleRequest) }
+        guard current.hasRemoteAdmission(playerID: playerID, day: day) else {
+            return .failure(.admissionRequired)
+        }
+        guard !(world.fairResidentTrips ?? []).contains(where: { $0.phase == .riding }) else {
+            return .failure(.ride(.attractionBusy))
+        }
+        let staged = GameEngine(projecting: world)
+        switch staged.recordFairRideStarts(attraction, count: 1) {
+        case .success: break
+        case .failure(let error): return .failure(.ride(error))
+        }
+        guard var fair = staged.world.fairState else { return .failure(.ride(.invalidAttractionState)) }
+        fair.recordRideReceipt(playerID: playerID, requestID: requestID, day: day, attraction: attraction)
+        staged.world.fairState = fair
+        world = staged.world
+        return .success(())
     }
 
     /// Commits every actual rider start as one transaction.

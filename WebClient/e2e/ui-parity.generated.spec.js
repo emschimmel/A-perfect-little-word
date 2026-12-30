@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// AUTO-GENERATED from roles/shared/ui-parity-manifest.md by scripts/generate-web-ui-parity-tests.py
+// AUTO-GENERATED from roles/shared/ui-parity-manifest.md by scripts/web-ui-parity.py generate-tests
 // Do not hand-edit. Update manifest, then regenerate.
 // Rows with web_status=done are active checks; others are fixme until implemented + data-testid exists.
 
@@ -1356,6 +1356,16 @@ const rows = [
     "notes": ""
   },
   {
+    "id": "walk.bus.passenger.souvenir",
+    "type": "state",
+    "label": "carried fair souvenir",
+    "source": "`WalkBusRideScene.swift`",
+    "action": "Show a passenger's current souvenir",
+    "status": "missing",
+    "test_id": "walk-bus-passenger-souvenir",
+    "notes": "Refresh when the snapshot changes; Mac presentation awaits interactive validation."
+  },
+  {
     "id": "walk.train.close",
     "type": "button",
     "label": "popup close",
@@ -1858,8 +1868,6 @@ test.describe('UI parity manifest (generated)', () => {
     run(title, async ({ page }) => {
       await page.goto('/');
       const loc = page.getByTestId(row.test_id);
-      // Generic manifest-derived assertion: element should exist once parity row is done.
-      // Refine with interaction-specific assertions when the row becomes done.
       await expect(loc.first(), row.id).toBeAttached();
     });
   }

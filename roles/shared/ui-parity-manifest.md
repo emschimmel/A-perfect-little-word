@@ -222,6 +222,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.zoom | slider | zoom | `WalkMode.swift` | Adjust walk camera zoom | partial | `walk-zoom` | |
 | walk.bus.choose | button | `walk.bus.choose` | `WalkBusRoute.swift` | Choose bus ride option | partial | `walk-bus-choose` | |
 | walk.bus.close | button | popup close | `WalkBusRoute.swift` | Close bus UI | partial | `walk-bus-close` | |
+| walk.bus.passenger.souvenir | state | n/a | `WalkBusRideScene.swift` | Show a passenger's current souvenir | missing | `walk-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |
 | walk.train.close | button | popup close | `WalkTrainRoute.swift` | Close train UI | partial | `walk-train-close` | |
 | walk.newspaper.open | button | newspaper action | `WalkNewspaperView.swift` | Open newspaper | partial | `walk-newspaper-open` | |
 | walk.newspaper.close | button | popup close | `WalkNewspaperView.swift` | Close newspaper | partial | `walk-newspaper-close` | |

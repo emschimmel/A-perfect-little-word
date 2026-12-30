@@ -76,7 +76,7 @@ Applies to living adults and children. Deceased have no mood.
   residents (whole-day boost is sufficient; 2026-12-26 clarification).
 - **Fair visit (D-915):** a visiting resident's positive mood lasts until 22:00
   the next day; if they bought a souvenir, until 22:00 on the second day after
-  the visit. Fair visits and purchases are not yet connected.
+  the visit. Solo resident visits and purchases are connected.
 - **Child born in household:** positive boost for the whole household for 24
   in-game hours (proposed).
 - **Jester near residents:** positive boost only when the jester is already

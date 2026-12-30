@@ -197,15 +197,22 @@ extension GameEngine {
                 world.people[adult].journey = nil
                 continue
             }
-            // TODO(design): resolve surviving children without violating D-870.
-            guard !world.people[adult].isDead else {
-                world.simulationError = "A fair group has lost its adult escort."
-                return
+            if world.people[adult].isDead {
+                // D-924: children already returning continue without their escort.
+                guard [.fromStall, .returning].contains(trip.phase),
+                      Set([trip.adultID] + trip.childIDs).count == trip.childIDs.count + 1,
+                      trip.childIDs.allSatisfy({ id in
+                          world.people.contains { $0.id == id && $0.kind == .child }
+                      }) else {
+                    world.simulationError = "A fair group has lost its adult escort."
+                    return
+                }
+                world.people[adult].journey = nil
             }
             trip.childIDs = trip.childIDs.filter { id in
                 world.people.contains { $0.id == id && !$0.isDead }
             }
-            let ids = [trip.adultID] + trip.childIDs
+            let ids = (world.people[adult].isDead ? [] : [trip.adultID]) + trip.childIDs
             guard Set(ids).count == ids.count,
                   let indices = fairGroupIndices(ids), validFairTripRoute(trip) else {
                 world.simulationError = "Invalid saved fair group."
@@ -214,7 +221,7 @@ extension GameEngine {
             switch trip.phase {
             case .outbound, .toStall, .toRide, .fromRide, .fromStall, .returning:
                 guard advanceFairGroup(indices) else { return }
-                if world.people[adult].journey != nil {
+                if world.people[indices[0]].journey != nil {
                     remaining.append(trip)
                     continue
                 }

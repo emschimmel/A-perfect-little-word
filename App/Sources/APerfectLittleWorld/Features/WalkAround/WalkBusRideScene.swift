@@ -38,7 +38,14 @@ final class WalkBusRideSceneView: SCNView {
     private var visitorAppearance = WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
     private var look = WalkAvatar.Look(hair: Palette.color("#573b2c"), longHair: false)
     private var perspective: WalkPerspective = .firstPerson
-    private var passengerSignature: [ID] = []
+    private struct PassengerSignature: Equatable {
+        let id: ID
+        let name: String
+        let sex: Sex
+        let kind: WorkerKind
+        let souvenir: FairSouvenirKind?
+    }
+    private var passengerSignature: [PassengerSignature] = []
     private var worldFingerprint: Int = 0
 
     override init(frame: NSRect, options: [String: Any]? = nil) {
@@ -101,10 +108,14 @@ final class WalkBusRideSceneView: SCNView {
         visitorAppearance = appearance
         look = walk.avatarLook
         perspective = walk.effectivePerspective
-        let ids = snapshot.workers.filter { !$0.isDead && $0.isRidingBus == true }.map(\.id).sorted()
-        if ids != passengerSignature {
-            passengerSignature = ids
-            rebuildPassengers(snapshot: snapshot, ids: ids)
+        let passengers = snapshot.workers.filter { !$0.isDead && $0.isRidingBus == true }
+            .sorted { $0.id < $1.id }
+        let signature = passengers.map {
+            PassengerSignature(id: $0.id, name: $0.name, sex: $0.sex, kind: $0.kind, souvenir: $0.fairSouvenir)
+        }
+        if signature != passengerSignature {
+            passengerSignature = signature
+            rebuildPassengers(snapshot: snapshot, ids: passengers.map(\.id))
         }
         applyCamera()
         SceneKitPresentationSupport.setPaused(snapshot.isPaused || snapshot.isGameOver, on: scene)
@@ -183,6 +194,14 @@ final class WalkBusRideSceneView: SCNView {
         let scale: CGFloat = worker.kind == .child ? 0.78 : 1.0
         avatar.scale = SCNVector3(scale, scale, scale)
         avatar.name = "busPassenger:\(worker.id)"
+        if let souvenir = worker.fairSouvenir {
+            let holder = SCNNode()
+            holder.scale = SCNVector3(0.4, 0.4, 0.4)
+            holder.eulerAngles.y = .pi
+            if souvenir == .balloon { holder.position.y = 0.07 }
+            FairSouvenirScenery.add(to: holder, kind: souvenir)
+            avatar.addChildNode(holder)
+        }
 
         let label = SCNText(string: worker.name as NSString, extrusionDepth: 0.1)
         label.font = NSFont.systemFont(ofSize: 0.08, weight: .semibold)

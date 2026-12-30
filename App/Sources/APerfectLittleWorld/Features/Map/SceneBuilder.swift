@@ -3856,9 +3856,22 @@ struct SceneBuilder {
             smile.position = SCNVector3(x, x == 0 ? 0.69 : 0.70, 0.18)
             group.addChildNode(smile)
         }
-        switch worker.fairSouvenir {
+        FairSouvenirScenery.add(to: group, kind: worker.fairSouvenir)
+        if worker.hasUmbrella {
+            cylinder(group, 0.03, 0.65, 0.2, 0.85, 0, Palette.color("#735c54"))
+            roof(group, radius: 0.5, height: 0.25, x: 0.2, y: 1.22, z: 0, color: Palette.color("#d87783"), segments: 12)
+        }
+    }
+}
+
+enum FairSouvenirScenery {
+    static func add(to group: SCNNode, kind: FairSouvenirKind?) {
+        switch kind {
         case .balloon:
-            cylinder(group, 0.008, 0.68, 0.35, 0.53, 0.04, Palette.color("#ece5dd"))
+            let string = SCNNode(geometry: SCNCylinder(radius: 0.008, height: 0.68))
+            string.geometry?.firstMaterial?.diffuse.contents = Palette.color("#ece5dd")
+            string.position = SCNVector3(0.35, 0.53, 0.04)
+            group.addChildNode(string)
             let balloon = SCNNode(geometry: SCNSphere(radius: 0.16))
             balloon.name = "fairSouvenirBalloon"
             balloon.geometry?.firstMaterial?.diffuse.contents = Palette.color("#e85b83")
@@ -3892,10 +3905,6 @@ struct SceneBuilder {
             group.addChildNode(hat)
         case nil:
             break
-        }
-        if worker.hasUmbrella {
-            cylinder(group, 0.03, 0.65, 0.2, 0.85, 0, Palette.color("#735c54"))
-            roof(group, radius: 0.5, height: 0.25, x: 0.2, y: 1.22, z: 0, color: Palette.color("#d87783"), segments: 12)
         }
     }
 }
