@@ -123,13 +123,13 @@ function renderGames() {
   for (const game of state.games) {
     const node = document.createElement('div');
     node.className = 'game';
-    node.dataset.testid = 'game-select';
+    node.setAttribute('data-testid', "game-select");
     const name = document.createElement('div');
     name.className = 'game-name';
     name.textContent = game.name;
     const meta = document.createElement('div');
     meta.className = 'game-meta';
-    meta.dataset.testid = 'game-lock-state';
+    meta.setAttribute('data-testid', "game-lock-state");
     const locked = game.locked ? ` · ${t('web.locked')}` : '';
     const over = game.isGameOver ? ` · ${t('event.kind.gameOver')}` : '';
     meta.textContent = `${t('label.day')} ${game.day} · ${game.population} ${t('tab.workers').toLowerCase()} · ${game.difficulty}${locked}${over}`;
@@ -138,23 +138,30 @@ function renderGames() {
 
     const openBtn = document.createElement('button');
     openBtn.className = 'secondary';
-    openBtn.dataset.testid = 'game-continue';
-    openBtn.textContent = game.isGameOver ? t('games.action.viewVillage') : t('action.open');
+    openBtn.setAttribute('data-testid', "game-continue");
+    openBtn.textContent = game.isGameOver ? t('games.action.viewVillage') : t('games.action.continue', t('action.open'));
     openBtn.onclick = () => openGame(game.id);
+
+    const recoverBtn = document.createElement('button');
+    recoverBtn.className = 'secondary';
+    recoverBtn.setAttribute('data-testid', "game-recover");
+    recoverBtn.textContent = t('games.action.recover');
+    recoverBtn.hidden = !game.needsRecovery;
+    recoverBtn.onclick = () => openGame(game.id);
 
     const renameBtn = document.createElement('button');
     renameBtn.className = 'secondary';
-    renameBtn.dataset.testid = 'game-rename';
+    renameBtn.setAttribute('data-testid', "game-rename");
     renameBtn.textContent = t('action.rename');
     renameBtn.onclick = () => renameGame(game);
 
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'danger';
-    deleteBtn.dataset.testid = 'game-delete';
+    deleteBtn.setAttribute('data-testid', "game-delete");
     deleteBtn.textContent = t('action.delete');
     deleteBtn.onclick = () => deleteGame(game);
 
-    actions.append(openBtn, renameBtn, deleteBtn);
+    actions.append(openBtn, recoverBtn, renameBtn, deleteBtn);
     node.append(name, meta, actions);
     el.games.append(node);
   }
@@ -450,14 +457,16 @@ function updateFollow() {
     return;
   }
   const lists = { worker: state.snapshot.workers || [], queen: [] };
+  const queenStop = document.getElementById('map-follow-queen-stop');
   if (follow.kind === 'worker') {
     const w = lists.worker.find((x) => String(x.id) === String(follow.id));
     const p = w?.gridPosition ?? w?.position;
     if (p && typeof p.x === 'number') map3d.focusOn(p.x, p.y);
     el.mapFollowText.textContent = `${t('follow.label')}: ${w?.name || follow.id}`;
     el.mapFollowBanner.classList.remove('hidden');
-    el.mapFollowBanner.dataset.testid = 'map-following-worker';
-    if (el.mapFollowStop) el.mapFollowStop.dataset.testid = 'map-follow-worker-stop';
+    el.mapFollowBanner.setAttribute('data-testid','map-following-worker');
+    if (el.mapFollowStop) { el.mapFollowStop.classList.remove('hidden'); el.mapFollowStop.setAttribute('data-testid','map-follow-worker-stop'); }
+    if (queenStop) queenStop.classList.add('hidden');
     return;
   }
   if (follow.kind === 'queen') {
@@ -465,8 +474,9 @@ function updateFollow() {
     if (p && typeof p.x === 'number') map3d.focusOn(p.x, p.y);
     el.mapFollowText.textContent = `${t('follow.label')}: ${state.snapshot.queen?.name || t('building.type.castle')}`;
     el.mapFollowBanner.classList.remove('hidden');
-    el.mapFollowBanner.dataset.testid = 'map-following-queen';
-    if (el.mapFollowStop) el.mapFollowStop.dataset.testid = 'map-follow-queen-stop';
+    el.mapFollowBanner.setAttribute('data-testid','map-following-queen');
+    if (el.mapFollowStop) el.mapFollowStop.classList.add('hidden');
+    if (queenStop) { queenStop.classList.remove('hidden'); queenStop.onclick = () => { ui.follow = null; updateFollow(); }; }
     return;
   }
   el.mapFollowBanner.classList.add('hidden');
