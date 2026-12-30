@@ -142,7 +142,10 @@ private struct FairStatisticsPanel: View {
             Text(preferences.text("fair.stats.food")).font(.caption)
             if statistics.foodSalesAvailable {
                 ForEach(statistics.foodStalls, id: \.stallID) { stall in
-                    statisticRow(stallName(stall.stallID), value: stall.totalSales)
+                    let complete = statistics.editions.allSatisfy { edition in
+                        edition.foodStalls.contains { $0.stallID == stall.stallID }
+                    }
+                    statisticRow(stallName(stall.stallID), value: complete ? stall.totalSales : nil)
                 }
             } else {
                 Text(preferences.text("fair.stats.foodMissing"))

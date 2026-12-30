@@ -1458,6 +1458,7 @@ struct ContentView: View {
                         if let menu = walk.meadowHorseMenu {
                             MeadowHorseMenuCard(menu: menu, preferences: preferences, walk: walk,
                                                 snapshot: activeSnapshot, rename: renameWalkMeadowHorse)
+                                .frame(width: min(420, availableWidth))
                         }
                         if let confirmation {
                             if hasBasePopup {
@@ -3889,6 +3890,7 @@ struct ContentView: View {
                 }
             } catch {
                 trainTravel = travel
+                reportTrainClockFailure(error)
             }
             return
         }
@@ -3896,13 +3898,15 @@ struct ContentView: View {
             multiplayer.sessionParticipantID == controller.activeGameID &&
             multiplayer.sessionGameGeneration == controller.gameGeneration
         if travel.hasActiveHold && !sessionConnected {
-            try? travel.observeHold(snapshot: snapshot)
+            do { try travel.observeHold(snapshot: snapshot) }
+            catch { reportTrainClockFailure(error) }
             trainTravel = travel
             return
         }
         if sessionConnected && multiplayer.hasPlayablePeers && multiplayer.railConnection == nil {
             if travel.hasActiveHold {
-                try? travel.observeHold(snapshot: snapshot)
+                do { try travel.observeHold(snapshot: snapshot) }
+                catch { reportTrainClockFailure(error) }
                 trainTravel = travel
                 return
             }
@@ -3966,15 +3970,20 @@ struct ContentView: View {
         } catch {
             if wasHeld {
                 trainTravel = travel
+                reportTrainClockFailure(error)
                 return
             }
             multiplayer.updateLocalTraveller(nil)
             lastTrainPresentationTime = 0
-            let message = preferences.text("settings.multi.clockError")
-            if bridgeNotice != message {
-                NSLog("Cannot advance train journey: %@", String(describing: error))
-                bridgeNotice = message
-            }
+            reportTrainClockFailure(error)
+        }
+    }
+
+    private func reportTrainClockFailure(_ error: Error) {
+        let message = preferences.text("settings.multi.clockError")
+        if bridgeNotice != message {
+            NSLog("Cannot advance or resume train journey: %@", String(describing: error))
+            bridgeNotice = message
         }
     }
 

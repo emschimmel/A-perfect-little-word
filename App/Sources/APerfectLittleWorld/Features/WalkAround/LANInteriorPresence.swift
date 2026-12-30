@@ -60,6 +60,10 @@ final class LANInteriorPresence {
     private var place: LANTravellerPresentation.Interior?
     private var pose: (() -> (SCNVector3, CGFloat, LANTravellerPresentation.Posture?)?)?
 
+    var hasSleepingFigure: Bool {
+        figures.values.contains { $0.appearance.posture == .sleeping }
+    }
+
     func update(root: SCNNode?, environment: LANInteriorEnvironment?,
                 place: LANTravellerPresentation.Interior,
                 pose: @escaping () -> (SCNVector3, CGFloat, LANTravellerPresentation.Posture?)?) {

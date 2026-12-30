@@ -81,8 +81,8 @@ per onderdeel, geen doorlooptijd. Open ontwerpkeuzes staan uitsluitend in de
 
 | Onderdeel | Status | Tijd |
 |---|---|---:|
-| 🟡 Kermis-tab: kas, prijzen en attractienamen | Deels | 30–90 min |
-| ⬜ Terrein en bereikbaarheid | Open | 2–6 uur |
+| 🟡 Kermis-tab: kas, prijzen en attractienamen | Deels | 0–30 min |
+| ⬜ Terrein en bereikbaarheid | Open | 1–3 uur |
 | 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur |
 | 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen |
 | ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen |
@@ -91,7 +91,7 @@ per onderdeel, geen doorlooptijd. Open ontwerpkeuzes staan uitsluitend in de
 | ⬜ Voedselkramen en maaltijden | Open | 1–3 uur |
 | ⬜ Stemming en bonussen | Open | 2–6 uur |
 | ⬜ Souveniraankopen | Open | 1–3 uur |
-| 🟡 Statistieken verzamelen | Deels | 30–90 min |
+| 🟡 Statistieken verzamelen | Deels | 0–30 min |
 | 🟡 Opslaan en herstel | Deels | 2–8 uur |
 | 🟡 Snapshotcontract en compatibiliteit | Deels | 1–4 uur |
 | ⬜ Zichtbare souvenirs | Open | 30–90 min |

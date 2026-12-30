@@ -906,7 +906,8 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
                 Palette.updateLighting(scene: currentScene, snapshot: snapshot, style: style)
             }
         }
-        if walking, (shouldRebuildScene || bridgePassabilityChanged || walkCollision == nil),
+        if walking, (shouldRebuildScene || bridgePassabilityChanged ||
+                     revokedFairVisit != nil || walkCollision == nil),
            let root = scene?.rootNode {
             root.childNode(withName: FairSiteScenery.gateName, recursively: true)?.isHidden = fairVisit != nil
             walkCollision = makeWalkCollision(root: root, bridgeOpen: snapshot.castle.bridge == .open)

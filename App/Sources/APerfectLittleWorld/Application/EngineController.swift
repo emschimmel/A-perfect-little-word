@@ -386,7 +386,7 @@ final class EngineController: ObservableObject {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             let before = try encoder.encode(engine.world)
-            let staged = GameEngine(world: engine.world)
+            let staged = engine.copyForFairTransaction()
             guard try encoder.encode(staged.world) == before else { return .unavailable }
             let result: FairVisitorAdmissionResult
             switch staged.recordLocalFairVisitorAdmission() {
@@ -481,7 +481,7 @@ final class EngineController: ObservableObject {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             let before = try encoder.encode(engine.world)
-            let staged = GameEngine(world: engine.world)
+            let staged = engine.copyForFairTransaction()
             guard try encoder.encode(staged.world) == before else { return .unavailable }
             switch action(staged) {
             case .success: break
@@ -2000,7 +2000,7 @@ final class EngineController: ObservableObject {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             let before = try encoder.encode(engine.world)
-            let staged = GameEngine(world: engine.world)
+            let staged = engine.copyForFairTransaction()
             guard try encoder.encode(staged.world) == before else { return .failure(.unavailable) }
             let reply: Value
             switch action(staged) {

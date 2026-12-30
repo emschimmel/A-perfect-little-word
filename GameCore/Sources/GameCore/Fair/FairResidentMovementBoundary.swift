@@ -1,19 +1,24 @@
-/// An opt-in grid-centre movement constraint for fair resident journeys only.
+/// An opt-in grid-centre movement constraint for resident journeys.
 ///
 /// This rectangle is supplied by the caller and tests line segments of grid
 /// centres, not the swept body or the map's sidewalk animation. It does not
 /// establish a railway footprint, a clear crossing, a train hold, or permission
-/// for LAN movement. Other residents, visitors, vehicles and recovery are not
-/// covered. After reload it always stops new entry until explicitly reset.
+/// for LAN movement. By default it applies only to fair groups; the optional
+/// wider scope also covers ordinary resident journeys. Visitors, vehicles,
+/// animals, the queen and recovery are not covered. After reload it always
+/// stops new entry until explicitly reset.
 public struct FairResidentMovementBoundary: Codable, Equatable, Sendable {
     public let minimum: GridPoint
     public let maximum: GridPoint
     public var stopsNewEntry: Bool
+    private let includesAllResidents: Bool?
 
-    public init(minimum: GridPoint, maximum: GridPoint, stopsNewEntry: Bool) {
+    public init(minimum: GridPoint, maximum: GridPoint, stopsNewEntry: Bool,
+                includesAllResidents: Bool = false) {
         self.minimum = minimum
         self.maximum = maximum
         self.stopsNewEntry = stopsNewEntry
+        self.includesAllResidents = includesAllResidents ? true : nil
     }
 
     var isValid: Bool { minimum.x <= maximum.x && minimum.y <= maximum.y }
@@ -49,7 +54,7 @@ public struct FairResidentMovementBoundary: Codable, Equatable, Sendable {
     }
 
     func stops(_ journey: World.Journey, in world: World) -> Bool {
-        guard isValid, stopsNewEntry, journey.purpose == .fair,
+        guard isValid, stopsNewEntry, (journey.purpose == .fair || includesAllResidents == true),
               journey.next >= 1, journey.next < journey.points.count else { return false }
         let duration = world.journeyStepMinutes(journey, at: journey.next - 1)
         guard duration.isFinite, duration > 0, journey.remainingOnEdge.isFinite,
@@ -63,7 +68,7 @@ public struct FairResidentMovementBoundary: Codable, Equatable, Sendable {
     /// Suppress the existing one-minute map extrapolation if it could reach a
     /// stopped edge. The saved route and its real timings stay unchanged.
     func preventsInterpolation(_ journey: World.Journey, in world: World) -> Bool {
-        guard isValid, stopsNewEntry, journey.purpose == .fair,
+        guard isValid, stopsNewEntry, (journey.purpose == .fair || includesAllResidents == true),
               journey.next >= 1, journey.next < journey.points.count else { return false }
         var probe = journey
         var minutes = 0.0

@@ -42,8 +42,13 @@ remain enabled in multiplayer, including while connections start or recover
 temporary unsafe behaviour. GameCore also has an opt-in boundary for fair
 resident journeys: it can stop new entry, let an occupant finish crossing and
 retain a delayed return across midnight and reload. Reload closes the boundary.
-It is not connected to the app or trains and only considers grid-centre paths;
-it does not protect other traffic or establish a safe railway crossing.
+Fair transactions stage an already-initialized engine without reopening the save,
+so staging does not change an explicitly opened boundary.
+An optional wider scope also stops ordinary resident journeys, including
+restaurant guests, newspaper couriers, work orders and approaches to bus stops;
+snapshot interpolation respects the same stop. It is not connected to the app
+or trains and only considers grid-centre paths; it does not protect the queen,
+Walk visitors, animals or vehicles and does not establish a safe railway crossing.
 Remote admission receipts exist in GameCore, but
 visits to another player's fair are not yet connected. GameCore can also record a
 remote food portion or ride start against a previously admitted player and save
@@ -106,7 +111,8 @@ without inventing historical visits or sales.
 Per-edition and cumulative ride-start counts are projected in the snapshot and
 shown in the year-round tab; solo Walk ride starts are counted. Known stalls
 show zero sales until a portion is actually served; older unknown data remains
-unavailable.
+unavailable, including a cumulative total when any edition lacks that stall's
+sales count.
 Solo residents can walk to a ride and, if there is enough time, start an
 exclusive group ride. The configurable initial duration is 20 game minutes;
 each actual rider start is counted. An adult with children uses the carousel;
@@ -201,7 +207,8 @@ crossing is clear (D-905). The completed crossing must not grant unsafe access
 when train or connection status is uncertain. Account for multiple trains and participants, and prevent
 crossing the active tracks at other points. Rails between stations appear only
 in multiplayer (D-830); a solo game must retain access without requiring a
-multiplayer connection.
+multiplayer connection. The map no longer animates an independent decorative
+train; displayed travelling LAN trains follow participant presentations instead.
 
 ## Inspiration and boundaries
 

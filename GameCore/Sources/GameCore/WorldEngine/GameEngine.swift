@@ -65,6 +65,17 @@ public final class GameEngine {
         self.world = world
     }
 
+    /// Stage a fair transaction from this already-initialized engine without
+    /// treating it as a save reload. The caller must commit or discard it.
+    public func copyForFairTransaction() -> GameEngine {
+        let copy = GameEngine(projecting: world)
+        copy.fairResidentSoloEnabled = fairResidentSoloEnabled
+        copy.fairResidentRidesEnabled = fairResidentRidesEnabled
+        copy.visitorActionRunning = visitorActionRunning
+        copy.immigrationLanguageOptions = immigrationLanguageOptions
+        return copy
+    }
+
     public init(world: World) {
         self.world = world
         if self.world.fairResidentMovementBoundary?.isValid == false {

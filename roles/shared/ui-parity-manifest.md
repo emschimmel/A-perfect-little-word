@@ -74,6 +74,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | map.canvas | state | 3D village map | `Features/Map/MapScene.swift`, `SceneBuilder.swift` | Renders current world snapshot on 3D map | partial | `map-canvas` | Web uses browser 3D renderer. |
+| map.building.snow | state | n/a | `Features/Map/SceneBuilder.swift` | Show snow on configured building roofs at their current height | partial | `map-building-snow` | Mac presentation awaits interactive validation. |
 | map.zoom | slider | `map.mapZoom` | `ContentView` | Zoom map in/out | partial | `map-zoom` | |
 | map.street_view | toggle | `Street view` | `ContentView` | Toggle low-angle/street view mode | partial | `map-street-view` | WebClient uses `label.streetView` key (localized); no Mac street-view camera parity proven. |
 | map.walk_around.enter | button | `map.walkAround` | `ContentView` | Enter walk-around mode | partial | `map-walk-around` | |
@@ -86,7 +87,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | map.follow.worker.stop | button | `action.stop` | `ContentView` | Stop following worker on map | partial | `map-follow-worker-stop` | Visible only while following worker. |
 | map.follow.queen.stop | button | `action.stop` | `ContentView` | Stop following queen on map | partial | `map-follow-queen-stop` | Visible only while following queen. |
 | map.telephone_picker | picker/menu | telephone resident picker | `ContentView` (`telephoneResidentPicker`) | Pick resident for telephone interaction | partial | `map-telephone-picker` | |
-| map.meadow.menu | menu/state | meadow horse menu | `ContentView` (`MeadowHorseMenuCard`) | Open meadow/horse interaction menu | partial | `map-meadow-menu` | |
+| map.meadow.menu | menu/state | meadow horse menu | `ContentView` (`MeadowHorseMenuCard`) | Open a compact meadow/horse interaction menu | partial | `map-meadow-menu` | Mac popup size awaits interactive validation. |
 | map.meadow.pet | button | `walk.meadow.pet` | `ContentView` / `MeadowHorseMenuCard` | Pet horse | partial | `map-meadow-pet` | |
 | map.meadow.brush | button | `walk.meadow.brush` | `ContentView` / `MeadowHorseMenuCard` | Brush horse | partial | `map-meadow-brush` | |
 | map.meadow.ride | button | `walk.meadow.ride` | `ContentView` / `MeadowHorseMenuCard` | Ride horse | partial | `map-meadow-ride` | |
@@ -207,7 +208,8 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | detail.mood | state | mood presentation | `Features/WorldViews/PersonMoodPresentation.swift` | Shows mood/status indicators | partial | `detail-mood` | |
 | detail.risk_slider | slider | risk slider | `Features/WorldViews/RiskSlider.swift` | Adjust risk where permitted | partial | `detail-risk-slider` | |
 | detail.farm | state | farm details | `Features/WorldViews/FarmPresentation.swift` | Farm-specific details/visuals | partial | `detail-farm` | |
-| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. |
+| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. Food-stall totals with unknown historical editions are shown as unknown. |
+| walk.fair.access | state | n/a | `Features/Map/MapScene.swift` | Close fair access and safely remove the visitor when admission is revoked | missing | `walk-fair-access` | Mac presentation awaits interactive validation. |
 
 ## Walk around / interiors / interactions (functional parity)
 
@@ -225,7 +227,11 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.bus.passenger.souvenir | state | n/a | `WalkBusRideScene.swift` | Show a passenger's current souvenir | missing | `walk-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |
 | map.bus.passenger.souvenir | state | n/a | `SceneBuilder.swift` | Show a bus passenger's current souvenir on the map | missing | `map-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |
 | walk.interior.resident.souvenir | state | n/a | `BuildingInterior.swift` / `WorkplaceInterior.swift` / `MarketInterior.swift` | Show a resident's current souvenir indoors | missing | `walk-interior-resident-souvenir` | Refresh on snapshot changes; hidden while sleeping. Mac presentation awaits interactive validation. |
+| walk.interior.house.windows | state | n/a | `WalkBuildingInterior.swift` | Show the snapshot village through house windows, not inside rooms | missing | `walk-interior-house-windows` | Mac presentation awaits interactive validation. |
+| walk.house.garden.village | state | n/a | `WalkGardenBackdrop.swift` | Show the snapshot village beyond the house garden | missing | `walk-house-garden-village` | Mac presentation awaits interactive validation. |
+| map.multiplayer.trains | state | n/a | `SceneBuilder.swift` / `LANTravellerDisplay.swift` | Show travelling participants on the multiplayer railway | missing | `map-multiplayer-trains` | No independent decorative train; Mac presentation awaits interactive validation. |
 | walk.train.close | button | popup close | `WalkTrainRoute.swift` | Close train UI | partial | `walk-train-close` | |
+| walk.train.clock_error | state | `settings.multi.clockError` | `Application/APerfectLittleWorldApp.swift` | Report a train clock failure while keeping a held train stopped | missing | `walk-train-clock-error` | Mac presentation awaits interactive validation. |
 | walk.newspaper.open | button | newspaper action | `WalkNewspaperView.swift` | Open newspaper | partial | `walk-newspaper-open` | |
 | walk.newspaper.close | button | popup close | `WalkNewspaperView.swift` | Close newspaper | partial | `walk-newspaper-close` | |
 | walk.scavenger_hunt.open | button | scavenger hunt button | `Features/ScavengerHunt/WalkScavengerHuntViews.swift` | Open scavenger hunt UI | partial | `walk-scavenger-open` | |
@@ -240,6 +246,8 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.storage.deposit | button | `walk.storage.deposit` | `WalkHouseStorageView.swift` | Deposit item/food into storage | partial | `walk-storage-deposit` | |
 | walk.hotel.book | button | `hotel.booking.action` | `WalkHotelInterior.swift` | Book hotel room | partial | `walk-hotel-book` | |
 | walk.hotel.floor | picker/button | `hotel.floor.label` | `WalkHotelInterior.swift` | Choose hotel floor | partial | `walk-hotel-floor` | |
+| walk.hotel.lighting | state | n/a | `WalkHotelInterior.swift` | Illuminate the lounge, hall and booked room at night | missing | `walk-hotel-lighting` | Mac presentation awaits interactive validation. |
+| walk.hotel.sleep | state | n/a | `WalkHotelInterior.swift` / `LANInteriorPresence.swift` | Show a local or shared sleeping visitor beneath the duvet without weather-driven scene replacement | partial | `walk-hotel-sleep` | Mac presentation awaits interactive validation. |
 | walk.castle.leave_carriage | button | `castle.carriage.leave` | `WalkCastleInterior.swift` | Leave carriage in castle context | partial | `walk-castle-leave-carriage` | |
 | castle.room.navigate | button | room/door/stairs labels | `CastleInterior.swift` | Navigate castle room/stair/door target | partial | `castle-room-navigate` | |
 | castle.jester.go | button | jester room title | `CastleInterior.swift` | Go to jester location | partial | `castle-jester-go` | |

@@ -1925,24 +1925,6 @@ struct SceneBuilder {
             }
         }
 
-        // Decorative mini train, inspired by OpenSC2K moving/train.rs (route follow/pause pattern), visual-only.
-        let train = SCNNode()
-        train.name = "decorativeTrain"
-        train.position = SCNVector3(trackStart, 0.13, Float(localStation.position.y) + laneOffsets[0])
-        track.addChildNode(train)
-        box(train, 0.62, 0.24, 0.24, 0, 0.12, 0, Palette.color("#4e7ea8"))
-        box(train, 0.28, 0.18, 0.2, -0.45, 0.09, 0, Palette.color("#c96a5a"))
-        box(train, 0.18, 0.14, 0.18, 0.42, 0.2, 0, Palette.color("#d8c8a6"))
-        let chimney = SCNNode(geometry: SCNCylinder(radius: 0.045, height: 0.16))
-        chimney.position = SCNVector3(0.2, 0.34, 0)
-        chimney.geometry?.firstMaterial?.diffuse.contents = Palette.color("#55524f")
-        train.addChildNode(chimney)
-        let travel = trackEnd - trackStart
-        let duration = max(6.0, TimeInterval(travel) * 0.8)
-        let go = SCNAction.moveBy(x: CGFloat(travel), y: 0, z: 0, duration: duration)
-        let wait = SCNAction.wait(duration: 1.5)
-        let back = SCNAction.moveBy(x: CGFloat(-travel), y: 0, z: 0, duration: duration)
-        train.runAction(.repeatForever(.sequence([go, wait, back, wait])), forKey: "decorativeTrainRide")
     }
 
     private func building(_ root: SCNNode, position: GridPoint, name: String, appearance: BuildingAppearance,
@@ -2046,16 +2028,18 @@ struct SceneBuilder {
             box(bellTarget, 0.045, 0.16, 0.05, 0.46, 1.06, 0.60, Palette.color("#80583d"))
             box(bellTarget, 0.19, 0.04, 0.16, 0.46, 1.045, 0.64, Palette.color("#80583d"))
         } else if appearance.roofColorHex != nil {
-            box(group, 0.16, 0.45, 0.16, -0.35, 1.54, -0.15, Palette.color("#976956"))
+            box(group, 0.16, 0.45, 0.16, -0.35, Float(bodyHeight + 0.49), -0.15, Palette.color("#976956"))
         }
         if snapshot.season.hasSnowCover && appearance.roofColorHex != nil {
             if type == .school {
-                box(group, width + 0.1, 0.035, 1.2, 0, 1.187, 0, Palette.color("#f0f7f7")).name = "schoolRoofSnow"
+                box(group, width + 0.1, 0.035, 1.2, 0, Float(bodyHeight + 0.1375), 0,
+                    Palette.color("#f0f7f7")).name = "schoolRoofSnow"
             } else {
-                roof(group, radius: width * 0.83, height: 0.72, x: 0, y: 1.42, z: 0, color: Palette.color("#f0f7f7"))
+                roof(group, radius: width * 0.83, height: 0.72, x: 0,
+                     y: Float(bodyHeight + 0.36), z: 0, color: Palette.color("#f0f7f7"))
             }
         }
-        buildingLayout(group, index: appearance.layoutIndex, width: width, wall: wall,
+        buildingLayout(group, index: appearance.layoutIndex, width: width, bodyHeight: bodyHeight, wall: wall,
                        roofColor: appearance.roofColorHex.map { Palette.color($0) })
         buildingDetails(group, type: type)
         if type == .restaurant {
@@ -2636,9 +2620,10 @@ struct SceneBuilder {
         }
     }
 
-    private func buildingLayout(_ group: SCNNode, index: Int, width: CGFloat, wall: NSColor, roofColor: NSColor?) {
+    private func buildingLayout(_ group: SCNNode, index: Int, width: CGFloat, bodyHeight: CGFloat,
+                                wall: NSColor, roofColor: NSColor?) {
         let wood = Palette.color("#80583d")
-        let roofTint = snapshot.season.hasSnowCover ? Palette.color("#f0f7f7") : roofColor
+        let roofTint = roofColor.map { snapshot.season.hasSnowCover ? Palette.color("#f0f7f7") : $0 }
         switch index {
         case 1:
             // A covered entrance, with a clear view of the existing door.
@@ -2652,9 +2637,11 @@ struct SceneBuilder {
                 roof(group, radius: 0.52, height: 0.35, x: Float(width / 2) + 0.14, y: 0.85, z: -0.12, color: roofTint)
             }
         case 3:
-            let dormer = SCNNode(); dormer.position = SCNVector3(0, 1.02, 0.38); group.addChildNode(dormer)
+            let dormer = SCNNode(); dormer.position = SCNVector3(0, bodyHeight - 0.03, 0.38); group.addChildNode(dormer)
             box(dormer, 0.4, 0.4, 0.34, 0, 0.2, 0, wall)
-            if let roofTint { roof(group, radius: 0.36, height: 0.3, x: 0, y: 1.57, z: 0.38, color: roofTint) }
+            if let roofTint {
+                roof(group, radius: 0.36, height: 0.3, x: 0, y: Float(bodyHeight + 0.52), z: 0.38, color: roofTint)
+            }
         case 4:
             let bay = SCNNode(); bay.position = SCNVector3(-Float(width / 2), 0.3, 0.5); group.addChildNode(bay)
             windowedBody(bay, width: 0.3, height: 0.5, depth: 0.28, bottom: 0, wall: wall,

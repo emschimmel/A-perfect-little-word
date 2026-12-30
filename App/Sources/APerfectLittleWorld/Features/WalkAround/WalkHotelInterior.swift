@@ -297,8 +297,7 @@ private final class WalkHotelSceneView: SCNView {
     private var checkoutTimer: Timer?
     private var baseEnabled = true
     private var visualStyle: VisualStyle?
-    private var season: SeasonView?
-    private var windowIsDark: Bool?
+    private var interiorWeather: Weather?
     private var position = SCNVector3(0, 1.58, 2.8)
     private var yaw: CGFloat = 0
     private var pitch: CGFloat = 0
@@ -335,10 +334,12 @@ private final class WalkHotelSceneView: SCNView {
                            place: .hotel(location: location, floor: floorIndex)) { [weak self] in
             guard let self, let root = self.scene?.rootNode else { return nil }
             if self.sleeping, case .room = self.location {
-                return (SCNVector3(-1.8, 0.85 + 1.58, 0.1), 0, .sleeping)
+                return (SCNVector3(-1.8, 0.85 + 1.58, -0.75), 0, .sleeping)
             }
             return (self.seat?.eye(in: root) ?? self.position, self.yaw, self.seat == nil ? nil : .seated)
         }
+        scene?.rootNode.childNode(withName: "hotelSleepDuvet", recursively: false)?.isHidden =
+            !sleeping && !lanPresence.hasSleepingFigure
     }
 
     func apply(snapshot: WorldSnapshot, style: VisualStyle, fieldOfView: Double,
@@ -352,10 +353,13 @@ private final class WalkHotelSceneView: SCNView {
         perspective = walk.effectivePerspective
         visitorAppearance = appearance
         look = walk.avatarLook
-        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
-        if location != hotel.location || visualStyle != style || season != snapshot.season ||
+        var rebuiltScene = false
+        // Weather only affects the interior material tint. Defer that rebuild
+        // while asleep so accelerated clock/weather updates cannot replace the
+        // scene underneath the sleeping camera and its window stencil.
+        let weatherChanged = interiorWeather != snapshot.season.weather && !isSleeping
+        if location != hotel.location || visualStyle != style || weatherChanged ||
             floorIndex != floor || self.floorCount != floorCount ||
-            windowIsDark != dark ||
             forcedCheckout != hotel.forcedCheckout {
             let changedPlace = location != hotel.location
             let changedFloor = floorIndex != floor
@@ -365,8 +369,7 @@ private final class WalkHotelSceneView: SCNView {
             self.floorCount = floorCount
             forcedCheckout = hotel.forcedCheckout
             visualStyle = style
-            season = snapshot.season
-            windowIsDark = dark
+            interiorWeather = snapshot.season.weather
             if changedPlace || (changedFloor && hotel.location == .hall) {
                 seat = nil
                 switch hotel.location {
@@ -379,6 +382,7 @@ private final class WalkHotelSceneView: SCNView {
             }
             let scene = HotelInteriorBuilder(snapshot: snapshot, style: style,
                                              floorIndex: floor, floorCount: floorCount).build()
+            rebuiltScene = true
             self.scene = scene
             windowVillage.invalidate()
             sleepingAppearanceKey = nil
@@ -397,6 +401,7 @@ private final class WalkHotelSceneView: SCNView {
         }
         if let scene {
             Palette.updateLighting(scene: scene, snapshot: snapshot, style: style)
+            HotelInteriorBuilder.updateLamps(in: scene, snapshot: snapshot)
             SceneKitPresentationSupport.setPaused(snapshot.isPaused && !isSleeping, on: scene)
         }
         sleeping = isSleeping
@@ -404,7 +409,7 @@ private final class WalkHotelSceneView: SCNView {
         let windowFloor = hotel.location == .lounge ? 0 : floor
         // The sleeping camera cannot see a window. Avoid rebuilding the full
         // village on every accelerated simulation update; reconcile on waking.
-        if !isSleeping {
+        if !isSleeping || rebuiltScene {
             windowVillage.updateHotel(view: self, snapshot: snapshot, floor: windowFloor,
                                       style: style, language: language)
         }
@@ -446,20 +451,8 @@ private final class WalkHotelSceneView: SCNView {
         guard let root = scene?.rootNode else { return }
         guard sleeping, case .room = location else {
             root.childNode(withName: "hotelSleepingVisitor", recursively: false)?.removeFromParentNode()
-            root.childNode(withName: "hotelSleepLight", recursively: false)?.removeFromParentNode()
             sleepingAppearanceKey = nil
             return
-        }
-        if root.childNode(withName: "hotelSleepLight", recursively: false) == nil {
-            let light = SCNLight()
-            light.type = .omni
-            light.color = Palette.color("#ffe2b5")
-            light.intensity = 350
-            let node = SCNNode()
-            node.name = "hotelSleepLight"
-            node.light = light
-            node.position = SCNVector3(-1, 2.4, -1.1)
-            root.addChildNode(node)
         }
         let key = "\(visitorAppearance.skin.hashValue):\(visitorAppearance.clothes.hashValue):\(look.hair.hashValue):\(look.longHair)"
         if sleepingAppearanceKey == key,
@@ -470,7 +463,7 @@ private final class WalkHotelSceneView: SCNView {
         bedPose.name = "hotelSleepingVisitor"
         bedPose.scale = SCNVector3(4.94, 4.94, 4.94)
         bedPose.eulerAngles.x = -.pi / 2
-        bedPose.position = SCNVector3(-1.8, 0.85, 0.1)
+        bedPose.position = SCNVector3(-1.8, 0.85, -0.75)
         let figure = WalkAvatar.build(appearance: visitorAppearance, look: look)
         figure.eulerAngles.y = .pi
         bedPose.addChildNode(figure)
@@ -669,6 +662,7 @@ struct HotelOverview: View {
                 }, onUpdate: { view, _ in
                     if let scene = view.scene {
                         Palette.updateLighting(scene: scene, snapshot: snapshot, style: style)
+                        HotelInteriorBuilder.updateLamps(in: scene, snapshot: snapshot)
                         SceneKitPresentationSupport.setPaused(snapshot.isPaused, on: scene)
                     }
                 }, onSelect: { value in
@@ -708,7 +702,8 @@ struct HotelOverview: View {
                     model.position = SCNVector3(x, 0, -4.1)
                     model.scale = SCNVector3(0.3, 0.3, 0.3)
                     let furniture = Set(["floor", "hotel:bed", "desk", "chairSeat", "chairBack",
-                                         "chairLeg", "hotelPlant", "hotelPlantLeaf", "lamp", "rug"])
+                                         "chairLeg", "hotelPlant", "hotelPlantLeaf", "lamp",
+                                         "hotelLampShade", "rug"])
                     for child in roomScene.rootNode.childNodes where furniture.contains(child.name ?? "") {
                         child.removeFromParentNode()
                         model.addChildNode(child)
@@ -767,6 +762,8 @@ private struct HotelInteriorBuilder {
         switch location {
         case .outside: break
         case .lounge:
+            ceilingLamp(root, x: -2.8, z: 0)
+            ceilingLamp(root, x: 2.8, z: 0)
             box(root, "hotel:reception", 2.8, 1.0, 0.6, 0, 0.5, -2.0, "#79563d")
             box(root, "hotel:reception", 3, 0.12, 0.8, 0, 1.04, -2, "#b18a62")
             person(root, name: "hotel:reception", x: 0, z: -2.6, angry: false)
@@ -780,6 +777,8 @@ private struct HotelInteriorBuilder {
             plant(root, x: 5.2, z: 2.9)
             plant(root, x: -5.3, z: 3)
         case .hall:
+            ceilingLamp(root, x: -2.5, z: 0)
+            ceilingLamp(root, x: 2.5, z: 0)
             if locationOverride == nil {
                 box(root, "hotelStairShaftBottom", 1.4, 0.1, 0.8, -5.1, -0.75, -0.3, "#78664f")
                 for z: CGFloat in [-0.72, 0.12] {
@@ -815,6 +814,8 @@ private struct HotelInteriorBuilder {
             box(root, "hotel:bed", 2, 0.18, 2.6, -1.8, 0.56, -1.5, "#f2ede1")
             box(root, "hotel:bed", 2, 0.12, 1.55, -1.8, 0.7, -0.92, "#829c91")
             box(root, "hotel:bed", 1.2, 0.12, 0.55, -1.8, 0.71, -2.35, "#ffffff")
+            box(root, "hotelSleepDuvet", 1.9, 0.34, 1.65, -1.8, 0.93, -1.18, "#829c91")
+            root.childNode(withName: "hotelSleepDuvet", recursively: false)?.isHidden = true
             box(root, "desk", 1.6, 0.8, 0.8, 2.75, 0.4, -2.7, "#916847")
             chair(root, x: 2.75, z: -1.5)
             plant(root, x: 3.35, z: 2.9)
@@ -828,6 +829,7 @@ private struct HotelInteriorBuilder {
         camera.camera?.zFar = 100
         root.addChildNode(camera)
         Palette.apply(style: style, weather: snapshot.season.weather, to: scene)
+        Self.updateLamps(in: scene, snapshot: snapshot)
         if locationOverride == nil {
             for name in ["hotel:stairs_up", "hotel:stairs_down"] {
                 guard let stair = root.childNode(withName: name, recursively: false) else { continue }
@@ -934,11 +936,45 @@ private struct HotelInteriorBuilder {
         box(root, "lamp", 0.55, 0.5, 0.55, x, 0.25, z, "#9d734d")
         box(root, "lamp", 0.07, 0.45, 0.07, x, 0.72, z, "#c49b5b")
         let shade = SCNNode(geometry: SCNCone(topRadius: 0.13, bottomRadius: 0.28, height: 0.32))
-        shade.name = "lamp"
+        shade.name = "hotelLampShade"
         shade.position = SCNVector3(x, 1.02, z)
         shade.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f5dfb1")
-        shade.geometry?.firstMaterial?.emission.contents = Palette.color("#66512d")
         root.addChildNode(shade)
+        addLampLight(root, x: x, y: 1.18, z: z)
+    }
+
+    private func ceilingLamp(_ root: SCNNode, x: CGFloat, z: CGFloat) {
+        let shade = SCNNode(geometry: SCNCone(topRadius: 0.15, bottomRadius: 0.38, height: 0.28))
+        shade.name = "hotelLampShade"
+        shade.position = SCNVector3(x, 2.95, z)
+        shade.geometry?.firstMaterial?.diffuse.contents = Palette.color("#f5dfb1")
+        root.addChildNode(shade)
+        addLampLight(root, x: x, y: 2.75, z: z)
+    }
+
+    private func addLampLight(_ root: SCNNode, x: CGFloat, y: CGFloat, z: CGFloat) {
+        let light = SCNLight()
+        light.type = .omni
+        light.color = Palette.color("#ffdb98")
+        light.castsShadow = false
+        let node = SCNNode()
+        node.name = "hotelLampLight"
+        node.light = light
+        node.position = SCNVector3(x, y, z)
+        root.addChildNode(node)
+    }
+
+    static func updateLamps(in scene: SCNScene, snapshot: WorldSnapshot) {
+        let dark = snapshot.dayProgress < 7.0 / 24 || snapshot.dayProgress >= 19.0 / 24
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        for node in scene.rootNode.childNodes {
+            if node.name == "hotelLampLight" { node.light?.intensity = dark ? 350 : 0 }
+            if node.name == "hotelLampShade" {
+                node.geometry?.firstMaterial?.emission.contents = Palette.color(dark ? "#9c6722" : "#000000")
+            }
+        }
+        SCNTransaction.commit()
     }
     private func chair(_ root: SCNNode, x: CGFloat, z: CGFloat) {
         box(root, "chairSeat", 0.75, 0.2, 0.7, x, 0.5, z, "#ad7f70")

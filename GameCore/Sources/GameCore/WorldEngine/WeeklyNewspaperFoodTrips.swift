@@ -224,6 +224,7 @@ extension GameEngine {
             if delayedBySlip(world.people[index]) { continue }
             var time = budget
             while journey.next < journey.points.count && time > 0 {
+                if world.fairResidentMovementBoundary?.stops(journey, in: world) == true { break }
                 if journey.remainingOnEdge == 0 {
                     journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)
                 }
