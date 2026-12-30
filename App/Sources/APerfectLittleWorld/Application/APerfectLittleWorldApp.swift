@@ -421,6 +421,12 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                   multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
             return controller.pendingRemoteVillageActions()
         }
+        multiplayer.onPendingRemoteFairActions = {
+            guard let sessionGameID = multiplayer.sessionParticipantID,
+                  sessionGameID == controller.activeGameID,
+                  multiplayer.sessionGameGeneration == controller.gameGeneration else { return nil }
+            return controller.pendingRemoteFairActions()
+        }
         multiplayer.onPendingRemoteScavengerHuntSearches = {
             guard let sessionGameID = multiplayer.sessionParticipantID,
                   sessionGameID == controller.activeGameID,
@@ -760,6 +766,24 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                             }
                         }
                         return .success(nil)
+                    case .failure(let error):
+                        if case .saveFailed = error { return .failure(.saveFailed) }
+                        return .failure(.unavailable)
+                    }
+                case .fairAction(let request):
+                    switch controller.replayRemoteFairAction(
+                        request, sourceID: sourceID, expectedGeneration: generation
+                    ) {
+                    case .success(let reply): return .success(.fairActionReply(reply))
+                    case .failure(let error):
+                        if case .saveFailed = error { return .failure(.saveFailed) }
+                        return .failure(.unavailable)
+                    }
+                case .fairActionReply(let reply):
+                    switch controller.receiveRemoteFairActionReply(
+                        reply, sourceID: sourceID, expectedGeneration: generation
+                    ) {
+                    case .success: return .success(nil)
                     case .failure(let error):
                         if case .saveFailed = error { return .failure(.saveFailed) }
                         return .failure(.unavailable)

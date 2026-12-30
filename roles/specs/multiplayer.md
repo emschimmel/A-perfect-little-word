@@ -262,8 +262,8 @@ implementation details (not additional gameplay decisions): IPv4 multicast
 `239.255.81.42:45444`, JSON advertisements every 1.5 seconds, discovery expiry
 after 5 seconds without an announcement, a dynamically assigned TCP port, a
 10-second metadata-handshake timeout, a 1 KiB discovery-announcement limit and
-an 8 MiB limit per newline-delimited TCP frame. Protocol version `41` uses
-snapshot schema `86` and sends the
+an 8 MiB limit per newline-delimited TCP frame. Protocol version `42` uses
+snapshot schema `91` and sends the
 village name, stable participant ID, station grid position, map bounds and
 session size in the TCP handshake. The host distributes an ordered roster
 including reserved station positions in host coordinates and their layouts. The host

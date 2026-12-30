@@ -258,6 +258,12 @@ struct FairState: Codable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .remoteRideReceipts, in: container,
                 debugDescription: "Fair ride receipts must have valid days, player IDs and unique request IDs.")
         }
+        let requestIDs = remoteAdmissionReceipts.map(\.requestID) +
+            remoteFoodReceipts.map(\.requestID) + remoteRideReceipts.map(\.requestID)
+        guard Set(requestIDs).count == requestIDs.count else {
+            throw DecodingError.dataCorruptedError(forKey: .remoteRideReceipts, in: container,
+                debugDescription: "Fair request IDs must be unique across action types.")
+        }
     }
 
     mutating func beginEditionIfNeeded(day: Int) {
@@ -291,6 +297,10 @@ struct FairState: Codable, Sendable {
         -> Result<Void, FairRemoteFoodServiceError>? {
         guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
         guard day > 0 else { return .failure(.staleRequest) }
+        guard !remoteAdmissionReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRideReceipts.contains(where: { $0.requestID == requestID }) else {
+            return .failure(.requestConflict)
+        }
         guard let receipt = remoteFoodReceipts.first(where: { $0.requestID == requestID }) else { return nil }
         guard receipt.playerID == playerID, receipt.day == day, receipt.side == side else {
             return .failure(.requestConflict)
@@ -310,6 +320,10 @@ struct FairState: Codable, Sendable {
         -> Result<Void, FairRemoteRideStartError>? {
         guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
         guard day > 0 else { return .failure(.staleRequest) }
+        guard !remoteAdmissionReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteFoodReceipts.contains(where: { $0.requestID == requestID }) else {
+            return .failure(.requestConflict)
+        }
         guard let receipt = remoteRideReceipts.first(where: { $0.requestID == requestID }) else { return nil }
         guard receipt.playerID == playerID, receipt.day == day, receipt.attraction == attraction else {
             return .failure(.requestConflict)
@@ -326,6 +340,10 @@ struct FairState: Codable, Sendable {
         guard case let .remote(playerID, requestID, day) = visitor else { return nil }
         guard Self.validPlayerID(playerID) else { return .failure(.invalidVisitor) }
         guard day > 0 else { return .failure(.staleRequest) }
+        guard !remoteFoodReceipts.contains(where: { $0.requestID == requestID }),
+              !remoteRideReceipts.contains(where: { $0.requestID == requestID }) else {
+            return .failure(.requestConflict)
+        }
         guard let receipt = remoteAdmissionReceipts.first(where: { $0.requestID == requestID }) else {
             return nil
         }
