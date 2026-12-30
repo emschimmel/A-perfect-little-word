@@ -40,6 +40,8 @@
   still choose to visit, and cannot depart too late to return before closing.
   Restaurant staff and stock commitments must prevent an individual from
   leaving as a visitor; check the household can choose when they are cleared.
+  If a visiting group has no surviving members, its trip must be cleared without
+  stopping the simulation. A surviving child whose escort dies remains unresolved.
   A gatherer who completed the day's collection can visit without the work
   return handler interrupting the visit or ride.
   Ordinary newly planned walks go around the fair fence and its corners;
@@ -69,7 +71,8 @@
   when the worker leaves, and save/reload works during each stage. Check the
   employee's household can visit with a child and escort while they work, and
   that an employee can depart after the escort and child have left together.
-  An unaccompanied child at home must still prevent the departure.
+  An unaccompanied child at home must still prevent the departure. A former
+  restaurant worker remains eligible if the restaurant no longer exists.
 - For D-915, check a fair
   visitor's positive mood lasts until 22:00 the following day, or until 22:00
   the second day after the visit if they bought a souvenir. Check both expiry

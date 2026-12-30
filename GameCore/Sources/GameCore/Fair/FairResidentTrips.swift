@@ -185,7 +185,20 @@ extension GameEngine {
             var trip = savedTrip
             guard trip.day == world.day,
                   let adult = world.people.firstIndex(where: { $0.id == trip.adultID }),
-                  !world.people[adult].isDead, world.people[adult].kind == .adult else {
+                  world.people[adult].kind == .adult else {
+                world.simulationError = "A fair group has lost its adult escort."
+                return
+            }
+            if world.people[adult].isDead,
+               Set([trip.adultID] + trip.childIDs).count == trip.childIDs.count + 1,
+               trip.childIDs.allSatisfy({ id in
+                   world.people.contains { $0.id == id && $0.isDead }
+               }) {
+                world.people[adult].journey = nil
+                continue
+            }
+            // TODO(design): resolve surviving children without violating D-870.
+            guard !world.people[adult].isDead else {
                 world.simulationError = "A fair group has lost its adult escort."
                 return
             }
@@ -369,8 +382,6 @@ extension GameEngine {
     }
 
     private func startFairRestaurantEmployees(on site: FairSite) {
-        let restaurantIDs = Set(world.buildings.filter { $0.type == .restaurant }.map(\.id))
-        guard !restaurantIDs.isEmpty else { return }
         for side in FairFoodStallSide.allCases {
             guard !(world.fairResidentTrips ?? []).contains(where: { $0.staffSide == side }),
                   let stallPoints = site.residentStallPath(for: side),

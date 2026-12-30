@@ -130,6 +130,9 @@ Confirmation owner:
   vehicles and recovery paths. The host needs current route/occupancy evidence
   from every owner, a fenced epoch and reservations for the complete train
   route; stale reports, old peers and disconnects must not grant passage.
+  Diagnostic train-stop reports are checked in the owner's coordinate frame
+  against the complete route, directional lane and possible recovery extent.
+  A matching report is not evidence that the crossing is clear.
   Release requires authenticated recovery acknowledgements and correction of
   held train clocks. Anyone already on the crossing must retain an escape path.
   The current local train hold and presentation observations do not implement

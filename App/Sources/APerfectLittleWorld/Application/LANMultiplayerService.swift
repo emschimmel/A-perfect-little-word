@@ -1019,7 +1019,7 @@ final class LANMultiplayerService: ObservableObject {
         guard railTrainMovementHeld, var context = railTrainStopContext,
               localParticipantID == sessionParticipantID, localGameGeneration == sessionGameGeneration,
               let participantID = localParticipantID, railConnection == context.topology,
-              validRailTrainStopReport(report, topology: context.topology) else { return }
+              report.matches(topology: context.topology, participantID: participantID) else { return }
         let now = ProcessInfo.processInfo.systemUptime
         if isHosting {
             guard context.hostPeerID == nil, context.sessionID == localSessionID,
@@ -1088,22 +1088,6 @@ final class LANMultiplayerService: ObservableObject {
             }
         }
         return true
-    }
-
-    private func validRailTrainStopReport(_ report: RailTrainStoppedReport,
-                                          topology: LANRailConnection) -> Bool {
-        guard report.isValid(members: Set(topology.villages.map(\.participantID))) else { return false }
-        guard report.kind == .held else { return true }
-        guard let first = report.route.first, let last = report.route.last,
-              let placements = topology.placements() else { return false }
-        let stations = placements.map {
-            TrainRouteStation(participantID: $0.participantID, position: $0.station,
-                              isConnected: $0.isConnected)
-        }
-        guard case .success(let plan) = TrainRoute.plan(stations: stations, from: first, to: last) else {
-            return false
-        }
-        return plan.stations.map(\.participantID) == report.route
     }
 
     private func invalidateRailTrainStop() {
@@ -3208,7 +3192,7 @@ final class LANMultiplayerService: ObservableObject {
                 invalidateRailTrainStop()
                 return
             }
-            guard validRailTrainStopReport(report, topology: context.topology),
+            guard report.matches(topology: context.topology, participantID: participantID),
                   round.confirm(epoch: message.epoch, sessionID: message.sessionID,
                                 participantID: participantID, connectionID: peer.id,
                                 report: report, receivedAt: now) else {

@@ -20,6 +20,8 @@ becomes available later in the evening can still make its daily choice if the
 return fits before closing. Two replacement attendants serve free
 portions at the stalls; each portion is counted and paid, with the queen covering
 any shortfall. A portion served by 18:00 satisfies that resident's dinner once.
+A trip with no surviving group members is cleared without stopping the simulation.
+Recovery of surviving children after their escort dies is not implemented.
 Residents with a current restaurant staff assignment or stock commitment do
 not leave as fair visitors; a household that could not yet choose can do so
 once it becomes free. A completed gatherer's home-return handler does not
@@ -59,6 +61,7 @@ In solo mode an available resident with restaurant experience can travel to a
 stall after eating at home, without interrupting restaurant commitments or
 leaving children without an adult. The resident enters free and their household
 receives the per-portion wage; a replacement serves when they are absent (D-921).
+Previous restaurant experience remains valid if that restaurant has closed.
 Employees who become available later may still leave when a complete return
 before closing is possible. Staff work does not prevent the rest of their
 household from making its separate daily visit choice, provided children remain

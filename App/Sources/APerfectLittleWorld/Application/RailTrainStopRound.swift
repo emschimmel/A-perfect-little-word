@@ -1,4 +1,5 @@
 import Foundation
+import GameCore
 
 /// A stopped-train report is not evidence that the crossing is clear.
 struct RailTrainStoppedReport: Codable, Equatable {
@@ -28,6 +29,39 @@ struct RailTrainStoppedReport: Codable, Equatable {
                   abs(x) <= 3_000_000, abs(z) <= 3_000_000 else { return false }
             return recoveryStationID.map { members.contains($0) } ?? true
         }
+    }
+
+    /// Rejects impossible reports in the reporting participant's coordinate
+    /// frame. A plausible report is still not evidence of crossing clearance.
+    func matches(topology: LANRailConnection, participantID: String) -> Bool {
+        let members = Set(topology.villages.map(\.participantID))
+        guard members.contains(participantID), isValid(members: members),
+              topology.villages.contains(where: {
+                  $0.participantID == participantID && $0.isConnected && !$0.isRecoveryOnly
+              }) else { return false }
+        guard kind == .held else { return true }
+        let frame = LANRailConnection(localParticipantID: participantID, villages: topology.villages)
+        guard let placements = frame.placements(),
+              let first = route.first, let last = route.last, let x, let z else { return false }
+        let stations = placements.map {
+            TrainRouteStation(participantID: $0.participantID, position: $0.station,
+                              isConnected: $0.isConnected)
+        }
+        guard case let .success(plan) = TrainRoute.plan(stations: stations, from: first, to: last),
+              plan.stations.map(\.participantID) == route,
+              let origin = plan.stations.first, let destination = plan.stations.last else { return false }
+        let trackZ = Double(origin.position.y) +
+            WalkTrainTravel.laneOffset(from: origin, to: destination)
+        guard abs(z - trackZ) <= 1e-6 else { return false }
+        var limits = [Double(origin.position.x), Double(destination.position.x)]
+        if let recoveryStationID {
+            guard let station = stations.first(where: { $0.participantID == recoveryStationID }) else {
+                return false
+            }
+            limits.append(Double(station.position.x))
+        }
+        guard let minimum = limits.min(), let maximum = limits.max() else { return false }
+        return x >= minimum - 1e-6 && x <= maximum + 1e-6
     }
 }
 
