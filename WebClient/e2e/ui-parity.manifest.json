@@ -917,7 +917,7 @@
     "action": "Filter events by type",
     "status": "partial",
     "test_id": "events-filter-type",
-    "notes": ""
+    "notes": "WebClient options now rendered via i18n keys (`event.kind.*`); real select has `data-testid` (build verified 2026-12-30)."
   },
   {
     "id": "events.load_more",
