@@ -533,15 +533,21 @@ function clearSelection() {
   requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
 }
 
+function selectEntity(kind, id, name = '') {
+  if (!kind || id == null) { clearSelection(); return; }
+  state.selection = { kind, id };
+  renderDetails(state.snapshot, state.selection);
+  syncSelectionHighlight();
+  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
+  if (name) pushNotice(`${t(`web.kind.${kind}`, kind)}: ${name.startsWith('building.type.') || name.startsWith('nav.') ? t(name) : name}`);
+}
+
 map3d.setOnPick((hit) => {
   if (!hit?.kind || hit.id == null) {
     clearSelection();
     return;
   }
-  state.selection = { kind: hit.kind, id: hit.id };
-  renderDetails(state.snapshot, state.selection);
-  syncSelectionHighlight();
-  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
+  selectEntity(hit.kind, hit.id, hit.label || '');
 });
 let walkMode = false;
 const walkKeys = new Set();
@@ -552,27 +558,22 @@ function walkNearbyEntity() {
   if (!walkMode || !state.snapshot) return null;
   const t = map3d.controlsTarget;
   if (!t) return null;
+  const toW = (p) => ({ x: (Number(p?.x) || 0) * 2, z: (Number(p?.y) || 0) * 2 });
   const candidates = [];
-  for (const b of (state.snapshot.buildings || [])) {
-    const p = b.position; if (!p) continue;
-    const d = Math.hypot((Number(p.x)||0) - t.x, (Number(p.y)||0) - t.z);
-    candidates.push({ kind: 'building', id: b.id, name: b.name || `building.type.${b.type||'unknown'}`, d });
-  }
-  for (const h of (state.snapshot.houses || [])) {
-    const p = h.position; if (!p) continue;
-    const d = Math.hypot((Number(p.x)||0) - t.x, (Number(p.y)||0) - t.z);
-    candidates.push({ kind: 'house', id: h.id, name: h.name || 'nav.houses', d });
-  }
-  for (const c of (state.snapshot.coops || [])) {
-    const p = c.position; if (!p) continue;
-    const d = Math.hypot((Number(p.x)||0) - t.x, (Number(p.y)||0) - t.z);
-    candidates.push({ kind: 'coop', id: c.buildingID ?? c.id, name: c.name || 'building.type.coop', d });
-  }
-  if (state.snapshot.castle?.position) {
-    const p = state.snapshot.castle.position;
-    const d = Math.hypot((Number(p.x)||0) - t.x, (Number(p.y)||0) - t.z);
-    candidates.push({ kind: 'castle', id: state.snapshot.castle.id ?? 1, name: state.snapshot.castle.name || 'building.type.castle', d });
-  }
+  const add = (kind, id, name, pos) => {
+    if (!pos) return;
+    const w = toW(pos);
+    const d = Math.hypot(w.x - t.x, w.z - t.z);
+    candidates.push({ kind, id, name, d });
+  };
+  for (const b of (state.snapshot.buildings || [])) add('building', b.id, b.name || `building.type.${b.type||'unknown'}`, b.gridPosition ?? b.position);
+  for (const h of (state.snapshot.houses || [])) add('house', h.id, h.name || 'nav.houses', h.gridPosition ?? h.position);
+  for (const c of (state.snapshot.coops || [])) add('coop', c.buildingID ?? c.id, c.name || 'building.type.coop', c.gridPosition ?? c.position);
+  for (const m of (state.snapshot.meadows || [])) add('meadow', m.id, m.name || 'web.meadow', m.gridPosition ?? m.position);
+  if (state.snapshot.castle?.position) add('castle', state.snapshot.castle.id ?? 1, state.snapshot.castle.name || 'building.type.castle', state.snapshot.castle.position);
+  if (state.snapshot.trainStation?.position) add('station', state.snapshot.trainStation.id ?? 'station', 'web.station', state.snapshot.trainStation.position);
+  if (state.snapshot.hotel?.position) add('hotel', 'hotel', 'web.hotel', state.snapshot.hotel.position);
+  if (state.snapshot.busService?.position) add('bus', 1, 'web.bus', state.snapshot.busService.position);
   candidates.sort((a,b)=>a.d-b.d);
   return candidates[0] || null;
 }
@@ -583,11 +584,11 @@ function updateWalkHud() {
   el.walkHud.classList.remove('hidden');
   const near = walkNearbyEntity();
   if (!near || near.d > 10) {
-    el.walkHud.textContent = `${tText('map.walkAround')} — WASD / ${tText('map.rotate')} Q/E — Esc`;
+    el.walkHud.textContent = `${t('map.walkAround')} — WASD/Arrows: ${t('map.pan', 'move')} · Q/E: ${t('map.rotate')} · Esc: ${t('action.close')}`;
     return;
   }
-  const name = near.name.startsWith('building.type.') || near.name.startsWith('nav.') ? tText(near.name) : near.name;
-  el.walkHud.textContent = `${name} (${near.d.toFixed(1)}m) — Enter: ${tText('action.open')}`;
+  const name = near.name.startsWith('building.type.') || near.name.startsWith('nav.') ? t(near.name) : near.name;
+  el.walkHud.textContent = `${name} (${near.d.toFixed(1)}m) — Enter: ${t('action.open')} · Esc: ${t('action.close')}`;
 }
 
 function syncWalkAvatar() {
@@ -628,7 +629,11 @@ function setWalkMode(on) {
     requestAnimationFrame(() => resize());
   }
 }
-function enterWalkMode() { setWalkMode(true); }
+function enterWalkMode() {
+  const mapTab = document.querySelector('.tab[data-tab="map"]');
+  if (mapTab && !mapTab.classList.contains('active')) mapTab.click();
+  setWalkMode(true);
+}
 function exitWalkMode() { setWalkMode(false); }
 function toggleWalkMode() { if (walkMode) exitWalkMode(); else enterWalkMode(); }
 
