@@ -1687,6 +1687,13 @@ struct CastleInteriorBuilder {
                     0, Float(height * 0.275), 0, "#7660a9")
             miniBox(resident, height * 0.25, height * 0.25, height * 0.25,
                     0, Float(height * 0.675), 0, "#e3b997")
+            if let souvenir = worker.fairSouvenir {
+                let holder = SCNNode()
+                let souvenirScale = height / 0.8
+                holder.scale = SCNVector3(souvenirScale, souvenirScale, souvenirScale)
+                FairSouvenirScenery.add(to: holder, kind: souvenir, partyHatCenterY: 0.79)
+                resident.addChildNode(holder)
+            }
         }
     }
 }

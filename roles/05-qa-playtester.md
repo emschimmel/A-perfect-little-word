@@ -28,6 +28,8 @@
 - Rename each attraction and check its plaque from the central aisle in map
   and Walk views, including after reload and while a ride is active. Unnamed
   attractions have no custom-name plaque.
+- Check the coaster boarding frame can be clicked from the entire permitted
+  boarding strip without changing the existing entry and reach checks.
 - Attempt an unavailable ride and verify its notice refers to the attraction,
   not to fair entry. Check a failed remote ride completion reports completion
   failure, and check both messages in each supported language.
@@ -49,12 +51,23 @@
   explicit no-train report only when the held participant has no local train
   or train presentation, and invalidate a report that conflicts with the
   host's last train presentation for that connection or a later train
-  presentation appears. Old idle, stale, disconnected and incomplete reports
-  remain uncertain and none is pedestrian clearance.
+  presentation appears. A later invalid presentation or a held-train
+  presentation with a travel phase inconsistent with its reported destination
+  must invalidate the round even when its position matches. An invalid local
+  presentation invalidates local stop evidence; without a registration to
+  relay that failure, the host must time out the missing stop heartbeat.
+  Old idle, stale, disconnected and incomplete reports remain uncertain and
+  none is pedestrian clearance.
+- Check that a fair plot cannot overlap a neighbouring LAN village, including
+  when the fair appears or disappears during an active train journey and when
+  a disconnected village retains its reserved station position. Fair plots
+  are not yet included in LAN layout bounds.
 - For the opt-in GameCore fair-resident boundary, verify stopping before entry,
   letting occupants exit, preserving a delayed group and its route over
   midnight, the end of fair week and reload, and resuming when reopened. Check
   snapshot interpolation, slip delays and that no food is sold after closing.
+  An invalid boundary or out-of-range journey index must not enable movement
+  or extrapolation; a completed journey must still finish normally.
   With the wider resident scope, also check ordinary work, divine work,
   restaurant guests, newspaper couriers and bus-stop approaches; the default
   fair-only scope must leave those journeys unchanged. Check the resident
@@ -101,8 +114,12 @@
   verify the error is shown and the previous setting remains in use.
 - For D-917/D-919, check solo adult and escorted-child visits before and after
   dinner, the north gate, return before closing, household affordability, and save/reload during
-  each journey phase. Check a household that becomes free after dinner can
-  still choose to visit, and cannot depart too late to return before closing.
+  each journey phase. Check the reachable stall is chosen when only one can
+  be reached in time for dinner or returned from before closing. Check a
+  household that becomes free after dinner can still choose to visit, and
+  cannot depart too late to return before closing.
+  Keep the gate approach clear when parks and other decorative scenery would
+  otherwise occupy it; this does not establish a clear route across the railway.
   Restaurant staff and stock commitments must prevent an individual from
   leaving as a visitor; check the household can choose when they are cleared.
   A finished restaurant plan without pending bookings or stock must not block
@@ -186,7 +203,9 @@
   weather changes and save/reload. Check purchases and expiry also refresh the
   village visible through building, bus, carriage and train windows. Inspect
   awake carriers in houses, schools, workplaces and markets, including a
-  farmer with a party hat; check appearance and expiry while indoors.
+  farmer with a party hat; check appearance and expiry while indoors. Check
+  outdoor carriers in the simplified castle balcony view, including updates
+  when a souvenir is purchased or expires.
 - For D-895/D-896, check that each actual free resident portion pays its
   attendant from the fair wallet, with the queen covering any shortfall.
   At and before 18:00 it satisfies dinner exactly once, including after reload;
@@ -432,7 +451,7 @@ bugs that another role can fix without guessing.
 | Jester placement | The jester appears in the main-building popup but not in the bottom tracker or on the map (D-489); his popup row still opens his room. | ⬜ Window check |
 | Jester cadence and reload | 15 minutes performing, 30 resting; sleeps 22:00–07:00. Same seed and saved cycle reproduce the performance and location. | ⬜ Window check; schedule and reload covered by `QueenCourtTests` |
 | Jester attendance | Mood starts only after the queen attends the complete performance and ends at the next performance. A queen decision has a 5% chance of one category less strict during the mood (D-371/D-446–D-448). | ⬜ Attendance and work-decision effect covered by `QueenCourtTests` and `QueenMoodWorkTests`; window check remains |
-| Bridge transitions | Both map and castle exterior animate, including pause and reversal. The 60-minute timer starts when fully open, and nobody crosses before then (D-344). Check both directions, save/reload and arrival before dinner. Check that both restored gate leaves follow the bridge, the facade windows and crocodiles remain visible, and the deeper hill and moat connect to the bridge. | 🟡 Focused bridge/portal checks and an isolated six-layout scene probe pass; actual lever use, carriage, surroundings and window check remain open. |
+| Bridge transitions | Both map and castle exterior animate, including pause and reversal. The 60-minute timer starts when fully open, and nobody crosses before then (D-344). Check both directions, save/reload and arrival before dinner. Check that both restored gate leaves follow the bridge, the facade windows remain visible, the crocodiles swim inside the moat and pause with the game, and the deeper hill and moat connect to the bridge. | 🟡 Crocodile motion added; actual lever use, carriage, surroundings and window checks remain open. |
 | Treasury | Two chests at start, one additional chest per full 10,000 earned; spending does not remove chests. Show the real count even above 15 rendered chests, a coin heap and 20 loose coins; restore the same count after reload (D-368/D-468). | ⬜ Window check; snapshot and scene structure covered by `CastleContractTests` and `WorkplaceInteriorTests` |
 
 ## Walk-around checks
@@ -670,7 +689,7 @@ bundles and do not create an isolated demo or save root.
 | Castle rooms | In Walk mode, check that each door leaf fills its wall opening, the perimeter walls are opaque, and the rear double gate has no large gaps. Click each reachable door both ways: throne room left to dining hall right; dining hall left to kitchen right; throne room right to courtyard left front; kitchen left to courtyard right front; courtyard left rear to stable and right rear to staff quarters. Check the courtyard stairs visibly meet the floor and navigate to the dungeon, and that the smaller carriage leaves a clear route around it. Enter via the open bridge and courtyard rear gate, and exit through that gate; a closed bridge blocks exit. Verify the throne room has no exterior door and Walk mode has no upper-right room-name/instruction card. | 🔴 Focused tests miss castle portal doors and find a camera-position mismatch; user previously reported the bridge remains broken. Scene geometry changes are present, but no running-window acceptance is established. |
 | Castle popup stairs | Inspect all ascending and descending stair openings in the castle popup, including the throne room and courtyard. Check the background does not show through, the cutaway remains unobstructed, and each stair still navigates to its destination. | 🟡 Back walls added; running-window verification remains. |
 | Castle balcony view | Check the miniature village in popup and Walk views shows outdoor residents, removes them when they go indoors or die, and refreshes when visible residents, roads or building appearances change. | 🟡 Snapshot-driven presentation added; running-window verification remains. |
-| Royal carriage and stable (D-550–D-552/D-556/D-560) | Check two horses, the seated guard and gold carriage while travelling and parked at the castle or visited building; check road reachability, original trip duration, bridge and save/reload. Verify diagonal road connections and ensure the route avoids blocked building/water corners. Load a pre-carriage trip and confirm its destination, position, progress and remaining time persist; confirm a new leg uses the carriage and keeps its route. Check the three equipped stalls, longer stall walls, floor hay, lamps, decorations, third horse during trips, keeper hours and bedroom. | 🟡 Focused engine and scene tests pass; integrated running-window checks remain |
+| Royal carriage and stable (D-550–D-552/D-556/D-560) | Check two horses, the seated guard and gold carriage while travelling and parked at the castle or visited building; check road reachability, original trip duration, bridge and save/reload. Check both new outbound and return legs cross the bridge straight before turning, and a missing or blocked approach prevents a new leg. Check a return with the bridge closed and a long crossing at timer expiry. Verify diagonal road connections elsewhere and ensure the route avoids blocked building/water corners. Load a pre-carriage trip and confirm its destination, position, progress and remaining time persist; confirm a new leg uses the carriage and keeps its route. Check the three equipped stalls, longer stall walls, floor hay, lamps, decorations, third horse during trips, keeper hours and bedroom. | 🔴 Return now requests the bridge before its approach; safe bridge occupancy and expiry remain unresolved. |
 | Coop management (D-554) | Confirm the first coop cannot be removed, no more than five additional coops can be added, and removing an additional coop removes its chickens and eggs without affecting other coops. | 🟡 Focused engine/UI tests pass; window check remains |
 
 ## Core test scenarios
@@ -907,7 +926,7 @@ Statuses: ⬜ not run · ✅ pass · ❌ fail · ⚠️ blocked by a design deci
 | T-178 | Immigration | With the setting off, advance beyond day 45 and confirm no arrivals; enable and save/reload, confirm a seeded 30–45-day interval, and disable/re-enable for a fresh interval. At the due day, check arrival at 00:00 after deaths/moves/adoptions and before births/work, family members, starting stocks, instantly funded missing workplaces, safe road extension, blocked-site retry, sibling movement restrictions and one next interval. Compare same-seed replay, save/reload, game switching and Dutch/English settings/events; verify queen-stock purchases, market purchases and forgiven material shortage. | 🟡 Focused schedule, family, funding, contract and blocked-site retry tests pass and the release build succeeds; successful side-road routing, full-suite, save-switch UI and running-window acceptance remain. |
 | T-179 | Map building and pond visuals | Check neon sign supports meet the roofline from all road-facing directions; confirm the coop has a continuous wall-to-roof gable; inspect the park pond for a recessed, filled-water appearance and fish that stay near its surface. | ⬜ Running-window visual acceptance pending. |
 | T-180 | Worker skill presentation | In the Workers tab, confirm each skill has a recognizable icon instead of a bullet, the skill name and level remain legible, and expanding/collapsing long skill lists still works. | ⬜ Running-window visual acceptance pending. |
-| T-182 | Horse riding | Compare the meadow with a cow farm in both map and Walk views, including pasture/stable navigation and day/night placement. Verify the farms list shows both meadows without production or removal and opens their overview; map horse clicks do not start a ride. In Walk, check the horse's appearance and forward-facing orientation in third person. Check that the horse interaction popup remains compact and its name, close button and actions remain usable. Pet and brush in both perspectives, inside and outside, including while paused: in third person the visitor's arm moves without an extra arm and the brush is visible. Mount outside the meadow; look back and verify the ridden horse is absent from the three-horse meadow. Confirm waiting and returning horses are absent from the meadow, the waiting horse can be remounted, and returning horses cannot be selected. Refresh the scene while mounted, waiting and returning; verify collisions, obstacle avoidance, jumping, winter slipping and the 15-second return through the pasture opening, including while paused. Check entrances near gardens, lamps and telephone booths remain clear, and that real obstacles are still respected. | 🟡 D-771/D-772 map, farms list and Walk interior are implemented. A scene probe covered entrances in 16 generated villages and a blocking obstacle; the compact popup, revised horse presentation and return, full flow and winter slipping await running-app acceptance. |
+| T-182 | Horse riding | Compare the meadow with a cow farm in both map and Walk views, including pasture/stable navigation and day/night placement. Verify the farms list shows both meadows without production or removal and opens their overview; map horse clicks do not start a ride. Check the meadow overview closes with the standard red X and Escape. In Walk, check the horse's appearance and forward-facing orientation in third person. Check that the horse interaction popup remains compact and its name, close button and actions remain usable. Pet and brush in both perspectives, inside and outside, including while paused: in third person the visitor's arm moves without an extra arm and the brush is visible. Mount outside the meadow; look back and verify the ridden horse is absent from the three-horse meadow. Confirm waiting and returning horses are absent from the meadow, the waiting horse can be remounted, and returning horses cannot be selected. Refresh the scene while mounted, waiting and returning; verify collisions, obstacle avoidance, jumping, winter slipping and the 15-second return through the pasture opening, including while paused. Check entrances near gardens, lamps and telephone booths remain clear, and that real obstacles are still respected. | 🟡 D-771/D-772 map, farms list and Walk interior are implemented. A scene probe covered entrances in 16 generated villages and a blocking obstacle; the compact popup, revised horse presentation and return, full flow and winter slipping await running-app acceptance. |
 | T-181 | Chicken laying visits and group leadership | Check the seeded 33% laying roll, 24-hour laying time and 30-minute nest visit, including manual additions, first-load timing, occupied nests, brooding overlap and save/reload. Verify daytime group leadership and that collection occurs only after the laying hen leaves (D-509/D-511/D-651–D-661/D-676). In both coop popup and Walk, observe the actual collector and collected eggs; check multiple collectors/eggs, scene refresh, reopening, switching games, pause and 1×/60×. The visual replay follows the already completed transfer and must not change stock again. | 🟡 Focused engine regressions, including overfull-coop save/reload, pass. Collector presentation is implemented but requires running-app acceptance and subsequent presentation tests. |
 | T-183 | Person mood indicators | With snapshot values available, verify angry/red, neutral/yellow and happy/green icons immediately follow each resident's name; the queen has a separate Workers-tab row. Check localized accessible labels in all supported languages and confirm nil/legacy values show no guessed state. | ⬜ Presentation mapping and v76 contract are implemented; resident mood rules, populated engine values and running-app acceptance remain open. |
 

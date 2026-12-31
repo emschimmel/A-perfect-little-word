@@ -1,3 +1,5 @@
+import Foundation
+
 enum FairResidentActionError: Error, Equatable {
     case gameOver, simulationFailed, fairClosed, siteUnavailable
     case invalidGroup, residentUnavailable, admissionRequired, invalidRecipient
@@ -13,11 +15,20 @@ extension GameEngine {
         }
         let house = world.houses[index]
         guard house.budget >= charge else { return .failure(.insufficientFunds) }
-        let target = world.riskScaledFoodReserveTarget(for: house)
-        guard target >= 0 else { return .failure(.invalidState) }
-        let missingFood = max(0, target - house.food)
+        if charge == 0 { return .success(index) }
+        // D-870/D-881: use the existing D-422 food-money reserve, not
+        // the D-789 food-stock target used for mood and studying.
+        let fraction = min(1, max(0, housingPriority(for: house)))
+        if fraction == 1 { return .success(index) }
+        let need = world.householdDailyFoodNeed(houseID: homeID)
+        guard need >= 0 else { return .failure(.invalidState) }
+        let missingFood = max(0, need - house.food)
         let price = max(1, world.lastFoodPrice ?? Balance.basicMarketPrice)
-        guard charge == 0 || (house.budget - charge) / price >= missingFood else {
+        let (foodCost, overflow) = missingFood.multipliedReportingOverflow(by: price)
+        guard !overflow else { return .failure(.overflow) }
+        let scaledReserve = ceil(Double(foodCost) * (1 - fraction))
+        guard let reserve = Int(exactly: scaledReserve) else { return .failure(.overflow) }
+        guard house.budget - charge >= reserve else {
             return .failure(.insufficientFunds)
         }
         return .success(index)

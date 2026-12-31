@@ -289,6 +289,7 @@ struct SceneBuilder {
                     if !ox && !oy { decorationOccupied.insert(GridPoint(x: x, y: y)) }
                 }
             }
+            decorationOccupied.formUnion(FairSiteScenery.entranceApproachCells(site))
         }
         busStation(root, occupied: &decorationOccupied)
         feastDecorations(root, occupied: &decorationOccupied)
@@ -1603,6 +1604,7 @@ struct SceneBuilder {
                 crocodile.addChildNode(ridge)
             }
         }
+        VisualMovement.updateMoatCrocodiles(in: root, minute: VisualMovement.minute(snapshot))
     }
 
     private func streetLamp(_ root: SCNNode, x: Float, z: Float, lit: Bool) {

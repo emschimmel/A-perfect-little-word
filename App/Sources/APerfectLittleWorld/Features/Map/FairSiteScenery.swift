@@ -31,6 +31,28 @@ enum FairSiteScenery {
         return Entrance(x: x, edgeZ: edgeZ)
     }
 
+    /// Grid cells just north of the gate opening. Decorations such as park
+    /// benches must not occupy them: admission requires a clear approach to
+    /// `Entrance.outside`. Presentation spacing only, not an access route.
+    static func entranceApproachCells(_ site: FairSiteView) -> [GridPoint] {
+        guard let entrance = entrance(site) else { return [] }
+        // Gate offsets from the site's west edge; small even for distant sites.
+        let west = CGFloat(site.origin.x) - 0.5
+        let first = (entrance.x - 0.45 - west).rounded(.down)
+        let last = (entrance.x + 0.45 - west).rounded(.down)
+        guard first.isFinite, last.isFinite, first >= 0, last >= first,
+              last < CGFloat(site.width) else { return [] }
+        var cells: [GridPoint] = []
+        for dx in Int(first)...Int(last) {
+            for dy in 1...2 {
+                let (x, ox) = site.origin.x.addingReportingOverflow(dx)
+                let (y, oy) = site.origin.y.subtractingReportingOverflow(dy)
+                if !ox && !oy { cells.append(GridPoint(x: x, y: y)) }
+            }
+        }
+        return cells
+    }
+
     static func site(in snapshot: WorldSnapshot) -> FairSiteView? {
         guard snapshot.schemaVersion >= 85, snapshot.fair?.isFairWeek == true,
               let availability = snapshot.fair?.siteAvailability,

@@ -12,6 +12,7 @@ enum FairRideNodeBuilder {
     static let carouselName = "fairCarousel"
     static let carouselRotatingName = "fairCarouselRotating"
     static let seatAnchorName = "fairRideSeatAnchor"
+    static let boardingGateName = "fairCoasterBoardingGate"
 
     // Conservative local X/Z extents, including the coaster's station platform.
     // These are model dimensions, not an approved fair site or access route.
@@ -124,6 +125,25 @@ enum FairRideNodeBuilder {
         platform.name = "fairCoasterPlatform"
         platform.position = SCNVector3(3.92, 0.08, 0)
         root.addChildNode(platform)
+
+        // Visible boarding frame at the aisle edge of the platform. The car and
+        // rails are more than reach distance from most of the boarding strip;
+        // these posts are within it. The posts flank the camera's boarding path
+        // and the bar stays above it; the nameplate rests on the bar.
+        let boarding = SCNNode()
+        boarding.name = boardingGateName
+        boarding.position = SCNVector3(4.15, 0.16, 0)
+        root.addChildNode(boarding)
+        for z: CGFloat in [-0.5, 0.5] {
+            let post = box(0.06, 1.23, 0.12, Palette.color("#e8b94f"))
+            post.name = "fairCoasterBoardingPost"
+            post.position = SCNVector3(0, 0.615, z)
+            boarding.addChildNode(post)
+        }
+        let bar = box(0.06, 0.08, 1.12, Palette.color("#b84d38"))
+        bar.name = "fairCoasterBoardingBar"
+        bar.position = SCNVector3(0, 1.19, 0)
+        boarding.addChildNode(bar)
 
         let car = SCNNode()
         car.name = coasterCarName

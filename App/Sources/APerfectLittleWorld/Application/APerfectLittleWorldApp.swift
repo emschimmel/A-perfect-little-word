@@ -3519,7 +3519,7 @@ struct ContentView: View {
                 HStack {
                     Text(meadow.name).font(.title2)
                     Spacer()
-                    Button(preferences.text("map.close")) { selectedMeadowID = nil }
+                    PopupCloseButton { selectedMeadowID = nil }
                 }
                 MeadowInteriorScene(snapshot: snapshot, meadow: meadow, style: visualStyle,
                                     unavailableHorseIDs: unavailableActiveMeadowHorseIDs)

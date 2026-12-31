@@ -163,6 +163,7 @@ struct WalkSceneFingerprint: Hashable {
             let id: ID
             let position: GridPoint
             let kind: String
+            let fairSouvenir: FairSouvenirKind?
         }
 
         let houses: [Building]
@@ -178,7 +179,8 @@ struct WalkSceneFingerprint: Hashable {
             station = snapshot.trainStation.map { Building(position: $0.position, appearance: $0.appearance) }
             residents = snapshot.workers.compactMap {
                 guard !$0.isDead, let position = $0.position else { return nil }
-                return Resident(id: $0.id, position: position, kind: $0.kind.rawValue)
+                return Resident(id: $0.id, position: position, kind: $0.kind.rawValue,
+                                fairSouvenir: $0.fairSouvenir)
             }
         }
     }

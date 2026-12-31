@@ -328,12 +328,9 @@ extension GameEngine {
         var time = 1.0
         while journey.next < journey.points.count && time > 0 {
             let b = journey.points[journey.next]
-            if trip.phase == .returning && b == world.main.position && journey.remainingOnEdge == 0 {
-                if !trip.bridgeRequested {
-                    triggerCastleBridge()
-                    trip.bridgeRequested = true
-                }
-                guard world.castleBridge.state == .open else { break }
+            if trip.phase == .returning && journey.remainingOnEdge == 0 {
+                guard prepareQueenReturnBridge(next: b, usesCarriage: trip.usesCarriage == true,
+                                               requested: &trip.bridgeRequested) else { break }
             }
             if journey.remainingOnEdge == 0 {
                 journey.remainingOnEdge = world.journeyStepMinutes(journey, at: journey.next - 1)

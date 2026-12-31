@@ -934,8 +934,8 @@ final class LANMultiplayerService: ObservableObject {
             railHostSamples.removeValue(forKey: participantID)
             return
         }
-        if railTrainStopRound?.reports[participantID]?.kind == .noTrain,
-           Self.isTrainPresentation(presentation) {
+        if railTrainStopRound?.contradictsReport(participantID: participantID,
+                                                 presentation: presentation) == true {
             invalidateRailTrainStop()
         }
         // A changed pose invalidates queue-era clear reports; presentation
@@ -1531,7 +1531,7 @@ final class LANMultiplayerService: ObservableObject {
 
     func updateLocalTraveller(_ traveller: LANTravellerPresentation?) {
         guard traveller?.isValid != false else {
-            if let localParticipantID { railHostSamples.removeValue(forKey: localParticipantID) }
+            invalidateRailCrossingRegistration()
             issue = .connection
             return
         }
