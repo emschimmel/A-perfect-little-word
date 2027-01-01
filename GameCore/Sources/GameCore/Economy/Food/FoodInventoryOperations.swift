@@ -170,7 +170,7 @@ extension GameEngine {
         guard world.failure?.hasPrefix("Farm food inventory overflow at building ") == true else { return }
         let consistent = world.buildings.allSatisfy { building in
             guard [.farmPlants, .farmAnimals].contains(building.type) else { return true }
-            guard let stock = building.farmStock, stock >= 0,
+            guard let stock = building.farmStock, stock >= 0, stock < Int.max / 2,
                   let food = inventory(building.farmFoodInventory, total: stock,
                                        fallback: building.farmType?.foodKind ?? .bread),
                   food.total == stock else { return false }
