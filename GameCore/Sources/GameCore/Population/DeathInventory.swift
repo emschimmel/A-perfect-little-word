@@ -7,9 +7,7 @@ extension GameEngine {
             world.simulationError = "Cannot settle inventory for an unknown resident."
             return false
         }
-        let staged = GameEngine(world: world)
-        // Do not incorporate initializer migrations into this transaction.
-        staged.world = world
+        let staged = GameEngine(projecting: world)
         staged.handleDeathInventoryInPlace(i)
         guard staged.world.failure == nil else {
             world.simulationError = staged.world.failure

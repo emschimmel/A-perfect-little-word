@@ -1,6 +1,28 @@
 import Foundation
 
 extension World {
+    struct RestaurantConstructionPlan: Codable, Sendable {
+        struct Participant: Codable, Equatable, Sendable {
+            var personID: ID
+            var houseID: ID
+            var buildingSkill: Int
+            var influence: RiskInfluenceView
+        }
+
+        struct Context: Codable, Equatable, Sendable {
+            var site: GridPoint
+            var participants: [Participant]
+            var restaurantIDs: [ID]
+            var foodEnterpriseIDs: [ID]
+            var pendingProjectIDs: [ID]
+            var focus: QueenFocus
+            var strictness: QueenStrictness
+        }
+
+        var context: Context
+        var interest: OrdinaryWorkPlan.Interest
+    }
+
     struct ConstructionProject: Codable, Sendable {
         var building: Building
         var isNew: Bool
@@ -600,6 +622,9 @@ extension GameEngine {
         if canCookRestaurant, restaurantBuildDesireScore() > 0,
            !world.allConstructionProjects.contains(where: { $0.isNew && $0.building.type == .restaurant }) {
             needed.insert(.restaurant)
+        }
+        if !needed.contains(.restaurant) {
+            world.restaurantConstructionPlan = nil
         }
         // D-788: prefer the first restaurant among otherwise eligible workplaces.
         var groups = workplaceGroupsInOrder(needed)

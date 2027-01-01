@@ -22,6 +22,11 @@ Status: `Decided` (D-52/D-337–D-341, D-398, D-685).
   existing current food-shortage assessment instead (D-785a).
 - An adult with farming skill 0 may start working on a farm even without an
   immediate food shortage (D-785b).
+- For the first farm, reserve a suitable builder when an attainable project
+  can proceed; existing food, housing, workplace, material and reachability
+  priorities still apply (D-910). A reachable eligible adult is reserved to
+  start work on an unworked farm, subject to existing urgent food and seller
+  priorities.
 - No farm field is shown until a farm is built.
 - Each farm has a name (renameable) and a type.
 - The initial type is a seeded random choice from all eight types. Only the

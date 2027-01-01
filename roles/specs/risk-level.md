@@ -26,7 +26,8 @@ Level 0 applies the 20% base pregnancy chance when eligible, with no extra
 risk effect (D-777).
 For matching settings and a friendly queen, the conditional pregnancy chance
 rises linearly from 20% at risk 0 to 60% at risk 3 and 100% at risk 6
-(D-782). This is a chance only after the existing eligibility checks.
+(D-782). This is a chance only after the existing eligibility checks. The
+later mood modifier does not reduce these matching-risk chances (D-944).
 
 ## Influence distribution (D-944)
 

@@ -34,8 +34,9 @@ and running-app verification remain open; see the build plan.
   reachability rules remain unchanged (D-788). Study choices are unchanged.
 - Village interest never favours having more restaurants than food-producing
   enterprises (D-947). Standalone coops do not count as enterprises; their
-  free available food remains subject to the normal coop rules. This
-  interest-specific behaviour is not yet implemented.
+  free available food remains subject to the normal coop rules. Initial
+  handling for new restaurant projects is implemented; broader D-945 plan
+  integration and balance validation remain open.
 - Wealthier households have greater demand to dine out; low-risk households
   are expected to have more money. Strong dining demand should stimulate a
   desire to build a restaurant (D-793). A household that can afford 50 coins

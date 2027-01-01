@@ -229,6 +229,69 @@ extension GameEngine {
         return sellers
     }
 
+    func firstFarmPriorityBuilder(
+        excluding reserved: Set<ID>, prohibitions: [FoodWageProfessionProhibition]
+    ) -> (personID: ID, projectID: ID)? {
+        let projectExists = workplaceBuildings(.farm).isEmpty && world.allConstructionProjects.contains {
+            $0.isNew && WorkplaceGroup.farm.buildingTypes.contains($0.building.type)
+        }
+        guard projectExists || firstFarmMaterialShortfall() != nil else { return nil }
+        for i in jobAssignmentOrder() {
+            let person = world.people[i]
+            guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
+                  !reserved.contains(person.id),
+                  person.divineSleeping != true, !hasOngoingSpecialWork(person),
+                  !returningMarketSeller(person), !returningVisitorOrder(person),
+                  !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
+                  skill(person, .buildingEfficiency) >= Balance.minimumWorkSkill else { continue }
+            let costs = projectMaterials(level: Balance.starterLevel, skill: skill(person, .buildingEfficiency))
+            guard projectExists || (world.queenWood >= costs.0 &&
+                  world.queenIron >= costs.1 && world.queenStone >= costs.2),
+                  let project = prepareConstruction(for: person, farmOnly: projectExists) else { continue }
+            return (person.id, project.building.id)
+        }
+        return nil
+    }
+
+    func firstUnworkedFarmWorker(
+        excluding reserved: Set<ID>, prohibitions: [FoodWageProfessionProhibition], foodShortage: Bool
+    ) -> ID? {
+        guard let farm = workplaceBuildings(.farm).first(where: { $0.farmWorkedDay == nil }) else { return nil }
+        var candidates: [(id: ID, level: Int)] = []
+        for person in world.people.sorted(by: { $0.id < $1.id }) {
+            guard !reserved.contains(person.id),
+                  !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
+                  person.divineSleeping != true, !hasOngoingSpecialWork(person),
+                  !returningMarketSeller(person), !returningVisitorOrder(person),
+                  !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .farm),
+                  let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { continue }
+            let (work, _) = autonomousWorkCandidates(
+                person: person, houseIndex: h, isSeller: false, hungry: false,
+                foodShortage: foodShortage, decisionStrictness: { .friendly },
+                earlyDepartureMinute: morningDepartureMinute(for: world.houses[h].id),
+                isBlocked: { _, building in
+                    self.world.people.filter {
+                        !$0.isDead && self.hasOngoingSpecialWork($0) &&
+                            $0.job?.buildingID == building.id && $0.job?.finished == false
+                    }.count >= Balance.workerCapacity(level: building.level)
+                })
+            guard let candidate = work.first(where: {
+                $0.kind == .farm && $0.building?.id == farm.id && !$0.blocked
+            }) else { continue }
+            candidates.append((person.id, candidate.level))
+        }
+        if candidates.count == 1 { return candidates[0].id }
+        guard !candidates.isEmpty else { return nil }
+        let total = candidates.reduce(0) { $0 + $1.level }
+        var roll = Int.random(in: 0..<total, using: &world.rng)
+        for candidate in candidates {
+            if roll < candidate.level { return candidate.id }
+            roll -= candidate.level
+        }
+        world.simulationError = "Invalid first-farm worker selection."
+        return nil
+    }
+
     func neededFarmMaterialGatherers(excluding reserved: Set<ID>) -> [ID: World.WorkKind] {
         guard world.buildings.contains(where: { $0.type == .market }),
               let missing = firstFarmMaterialShortfall() else { return [:] }
@@ -268,15 +331,7 @@ extension GameEngine {
                       person.divineSleeping != true, !hasOngoingSpecialWork(person),
                       !returningMarketSeller(person), !returningVisitorOrder(person),
                       let h = world.houses.firstIndex(where: { $0.id == person.homeID }),
-                      householdHasAdultLearningFood(world.houses[h]) else { continue }
-                let house = world.houses[h]
-                if offered == 0, (upgradeShortfall(house)?.bricks ?? 0) > 0,
-                   !world.people.contains(where: {
-                       !$0.isDead && $0.homeID == house.id &&
-                           skill($0, .stoneWorking) >= Balance.brickCraftMinimumSkill
-                   }) {
-                    continue
-                }
+                      world.houses[h].food >= householdDailyFoodNeed(world.houses[h]) else { continue }
                 let (candidates, _) = autonomousWorkCandidates(
                     person: person, houseIndex: h, isSeller: false, hungry: false,
                     decisionStrictness: { .friendly },

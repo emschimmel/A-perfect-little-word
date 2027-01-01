@@ -274,7 +274,13 @@ extension GameEngine {
         guard !world.allConstructionProjects.contains(where: {
             $0.isNew && group.buildingTypes.contains($0.building.type)
         }) else { return nil }
-        let options = workplaceCapacityOptions(group, builderLevel: builderLevel, reachable: reachable)
+        var options = workplaceCapacityOptions(group, builderLevel: builderLevel, reachable: reachable)
+        if group == .restaurant, let build = options.build, build.days.isFinite,
+           WorkplaceCapacity.faster(build: build, upgrade: options.upgrade)?.building == nil,
+           let site = world.newBuildingPosition(),
+           !restaurantConstructionPermittedByVillagePlan(at: site) {
+            options.build = nil
+        }
         guard let chosen = WorkplaceCapacity.faster(build: options.build, upgrade: options.upgrade),
               chosen.days.isFinite else { return nil }
         var project: World.ConstructionProject
@@ -301,5 +307,57 @@ extension GameEngine {
         if project.isNew { world.nextID += 1 }
         emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building) + [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
         return project
+    }
+
+    func restaurantConstructionPermittedByVillagePlan(at site: GridPoint) -> Bool {
+        let restaurants = workplaceBuildings(.restaurant).map(\.id)
+        let foodEnterprises = (workplaceBuildings(.hunting) + workplaceBuildings(.farm)).map(\.id).sorted()
+        guard restaurants.count >= foodEnterprises.count else {
+            world.restaurantConstructionPlan = nil
+            return true
+        }
+
+        let participants = world.people.sorted { $0.id < $1.id }.compactMap { person -> World.RestaurantConstructionPlan.Participant? in
+            let level = skill(person, .buildingEfficiency)
+            guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
+                  person.divineSleeping != true, !hasOngoingSpecialWork(person),
+                  !returningMarketSeller(person), !returningVisitorOrder(person),
+                  !isFoodWageProfessionProhibited(world.foodWageProhibitions ?? [],
+                                                   personID: person.id, kind: .builder),
+                  level >= Balance.minimumWorkSkill,
+                  let home = world.houses.first(where: { $0.id == person.homeID }),
+                  let outward = residentTravelMinutes(from: home.position, to: site,
+                                                       departingAt: departureMinute),
+                  outward <= Double(Balance.workStartMinute - departureMinute),
+                  residentLatestDeparture(from: site, to: home.position,
+                                          earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
+            else { return nil }
+            return .init(personID: person.id, houseID: home.id, buildingSkill: level,
+                         influence: world.riskInfluence(for: home))
+        }
+        guard !participants.isEmpty else {
+            world.restaurantConstructionPlan = nil
+            return false
+        }
+        let context = World.RestaurantConstructionPlan.Context(
+            site: site, participants: participants, restaurantIDs: restaurants,
+            foodEnterpriseIDs: foodEnterprises,
+            pendingProjectIDs: world.allConstructionProjects.map { $0.building.id }.sorted(),
+            focus: world.queenFocus ?? .none, strictness: world.strictness
+        )
+        if world.restaurantConstructionPlan?.context != context {
+            let total = participants.reduce(0.0) { $0 + Double($1.buildingSkill) }
+            let village = participants.reduce(0.0) { $0 + $1.influence.village * Double($1.buildingSkill) } / total
+            let household = participants.reduce(0.0) { $0 + $1.influence.household * Double($1.buildingSkill) } / total
+            let roll = world.rng.nextUnit()
+            let interest: World.OrdinaryWorkPlan.Interest =
+                roll < village ? .village : (roll < village + household ? .household : .queen)
+            world.restaurantConstructionPlan = .init(context: context, interest: interest)
+        }
+        guard let plan = world.restaurantConstructionPlan else {
+            world.simulationError = "Missing restaurant construction plan."
+            return false
+        }
+        return plan.interest != .village
     }
 }

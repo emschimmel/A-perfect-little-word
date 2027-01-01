@@ -41,7 +41,8 @@ Status: `Decided` (D-51, D-388), related D-04/D-33
   queen visits reachable markets sequentially under D-435–D-437.
 - A seller who works at the market with goods offered qualifies for the
   day-end trading skill roll even if nothing sells; merely buying does not
-  qualify (D-270/D-280).
+  qualify (D-270/D-280). Closing the market and returning home does not
+  erase a seller's work already performed that day.
 - The market counts as used on a day when a seller works there offering goods,
   even if nothing sells (D-287).
 - For each unit, multiply its base price by `(100 + max(0, t − 1)) / 100`

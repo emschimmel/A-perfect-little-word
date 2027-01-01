@@ -246,7 +246,10 @@ extension GameEngine {
                                                     motherID: mother.id).chance else { continue }
             // D-823: potential mother not happy (angry/neutral) for >24h lowers chance.
             world.refreshMoodTracking()
-            if world.isNotHappyForAtLeast(minutes: Balance.minutesPerDay, personID: world.people[motherIndex].id) {
+            let matchingFriendlyRisk = world.strictness == .friendly &&
+                (world.generalRiskLevel ?? 0) == (home.riskLevel ?? 0)
+            if !matchingFriendlyRisk &&
+                world.isNotHappyForAtLeast(minutes: Balance.minutesPerDay, personID: world.people[motherIndex].id) {
                 chance *= Balance.birthMoodPenaltyMultiplier
             }
             guard world.rng.nextUnit() < chance else { continue }

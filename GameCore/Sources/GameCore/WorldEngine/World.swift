@@ -605,6 +605,7 @@ public struct World: Codable, Sendable {
         }
     }
     var workplaceDemandStreaks: [WorkplaceDemandStreak]? = nil // D-449; nil in older saves means no streak.
+    var restaurantConstructionPlan: RestaurantConstructionPlan? = nil
     var blockedWorkplaceChoices: [BlockedWorkplaceChoice]? = nil
     var blockedWorkplaceChoicesDay: Int? = nil // D-449; nil in older saves means no streak.
     // Missing records in older saves are unknown, not zero sales.

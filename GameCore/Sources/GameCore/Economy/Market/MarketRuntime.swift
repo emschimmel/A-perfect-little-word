@@ -366,11 +366,13 @@ extension GameEngine {
             let staged = GameEngine(world: world)
             staged.world = world
             let marketJob = staged.world.people[i].job
+            let workedToday = staged.world.people[i].workedToday
             guard staged.stageMarketWorkInterruption(residentID: world.people[i].id) else {
                 world.simulationError = "Cannot preserve departing seller's market property."
                 return
             }
             staged.world.people[i].job = marketJob
+            staged.world.people[i].workedToday = workedToday
             staged.world.people[i].job?.finished = true
             staged.world.people[i].visitorReturningHome = true
             staged.collectingZeroFractionArrivals = collectingZeroFractionArrivals

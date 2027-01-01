@@ -195,7 +195,8 @@ per-resource reserve values where not already defined by risk rules.
   the household birth chance is lower (not a hard block). “Not happy” means
   **angry or neutral** (2026-12-26 clarification). Modifier: **x0.75**
   (multiplicative with existing D-398 birth-chance factors), applied while the
-  condition is active (2026-12-26, designer confirmed). `TODO(design)`: exact
+  condition is active (2026-12-26, designer confirmed), except for the
+  matching-risk, friendly-queen chances preserved by D-944. `TODO(design)`: exact
   24-hour consecutive tracking implementation.
 
 ## Data and presentation

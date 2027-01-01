@@ -136,11 +136,22 @@ extension GameEngine {
                 }
             }
         }
-        if !forecast { world.priorityBuilderRecord = .init(day: world.day, personID: priorityBuilderID) }
         let foodShortage = villageFoodShortage(plannedFoodSellers: neededFoodSellers)
+        if priorityBuilderID == nil, !foodShortage,
+           let builder = firstFarmPriorityBuilder(excluding: neededSellers, prohibitions: prohibitions) {
+            priorityBuilderID = builder.personID
+            priorityProjectID = builder.projectID
+        }
+        if !forecast { world.priorityBuilderRecord = .init(day: world.day, personID: priorityBuilderID) }
         var reservedForFarm = neededSellers
         if let priorityBuilderID { reservedForFarm.insert(priorityBuilderID) }
-        let farmGatherers = foodShortage ? [:] : neededFarmMaterialGatherers(excluding: reservedForFarm)
+        var farmGatherers = foodShortage ? [:] : neededFarmMaterialGatherers(excluding: reservedForFarm)
+        if let farmer = firstUnworkedFarmWorker(
+            excluding: reservedForFarm.union(farmGatherers.keys),
+            prohibitions: prohibitions, foodShortage: foodShortage
+        ) {
+            farmGatherers[farmer] = .farm
+        }
         var workReservations = neededSellers.union(farmGatherers.keys)
         let children = world.people.filter { person in
             guard !person.isDead, !hasOngoingSpecialWork(person),
@@ -785,7 +796,8 @@ extension GameEngine {
                        earliest: Balance.workStartMinute, by: Balance.dinnerMinute) { return (outward, returnMinute) }
                 return nil
             }()
-            if earlyJob == nil, !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
+            if earlyJob == nil, farmGatherers[person.id] != .farm,
+               !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
                !avoidBuilding, !canCraftBricks, !protectFoodProducer, !protectFoodSeller,
                let project = firstMarketProject,
                !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == project.building.id }),
@@ -804,7 +816,8 @@ extension GameEngine {
                 earlyJob = job
                 preferenceRNG = world.rng
             }
-            if earlyJob == nil, !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
+            if earlyJob == nil, farmGatherers[person.id] != .farm,
+               !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
                !avoidBuilding, !canCraftBricks, !protectFoodProducer, !protectFoodSeller,
                (!needsUpgradeWood || !world.allConstructionProjects.isEmpty),
                let project = prepareConstruction(for: person) {

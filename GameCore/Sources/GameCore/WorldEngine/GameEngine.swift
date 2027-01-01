@@ -392,6 +392,7 @@ public final class GameEngine {
                 if world.failure != nil || world.gameOver { break }
             }
             if !finishSimulationMinute() { break }
+            if world.minute % 60 == 0 { world.refreshMoodTracking() }
         }
         reconcileScavengerBoundary()
         return snapshot
@@ -549,6 +550,10 @@ public final class GameEngine {
     private func finishDayAndStartNext() -> Bool {
         world.minute = Balance.minutesPerDay - 1
         let unpaidWageForecast = forecastUnpaidWages(for: world.day + 1)
+        return finishDayAndStartNext(unpaidWageForecast: unpaidWageForecast)
+    }
+
+    private func finishDayAndStartNext(unpaidWageForecast: Set<ID>) -> Bool {
         endWorkDay()
         let completedProductStock = world.productSalesToday?.day == world.day
             ? World.ProductStockDay(day: world.day, amounts: productStocks()) : nil
