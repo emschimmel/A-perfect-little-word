@@ -377,7 +377,7 @@ struct VillageTables: View {
                 }
                 tablePanel {
                     Text(preferences.text("risk.formula.title")).font(.headline)
-                    if let shares = RiskFormulaPresentation.shares(formula: snapshot.riskFormula) {
+                    if snapshot.riskFormula != nil || orderedHouses.contains(where: { $0.riskInfluence != nil }) {
                         Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                             GridRow {
                                 Text(preferences.text("risk.formula.house"))
@@ -398,12 +398,20 @@ struct VillageTables: View {
                             .font(.caption.bold()).foregroundStyle(.secondary)
                             Divider()
                             ForEach(orderedHouses) { house in
-                                GridRow {
-                                    Text(house.name).lineLimit(1)
-                                    Text("\(shares.village)%").monospacedDigit()
-                                    Text("\(shares.household)%").monospacedDigit()
-                                    Text("\(shares.queen)%").monospacedDigit()
-                                    RiskStackedBar(shares: shares)
+                                if let shares = RiskFormulaPresentation.shares(influence: house.riskInfluence, fallback: snapshot.riskFormula) {
+                                    GridRow {
+                                        Text(house.name).lineLimit(1)
+                                        Text("\(shares.village)%").monospacedDigit()
+                                        Text("\(shares.household)%").monospacedDigit()
+                                        Text("\(shares.queen)%").monospacedDigit()
+                                        RiskStackedBar(shares: shares)
+                                    }
+                                } else {
+                                    GridRow {
+                                        Text(house.name).lineLimit(1)
+                                        Text(DetailPresentation.unavailable(preferences))
+                                            .gridCellColumns(4)
+                                    }
                                 }
                             }
                         }
@@ -856,7 +864,7 @@ struct VillageTables: View {
                                 _ = controller.setHouseholdRisk(houseID: house.id, $0)
                             }
                             Text(preferences.text("risk.formula.title")).font(.caption.bold()).foregroundStyle(.secondary)
-                            RiskFormulaBreakdown(formula: snapshot.riskFormula)
+                            RiskFormulaBreakdown(influence: house.riskInfluence, formula: snapshot.riskFormula)
                         }
                         // Second grid row: actions sit under their own column at one shared height.
                         Color.clear.frame(height: 0)

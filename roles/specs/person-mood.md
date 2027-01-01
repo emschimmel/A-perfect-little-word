@@ -1,8 +1,9 @@
 # Person mood indicator
 
-Status: `Proposed (partial)`. D-822/D-823 record the v1 direction; GameCore
-does not implement mood simulation yet beyond the existing queen good-mood
-projection.
+Status: `Proposed (partial)`. D-822/D-823 record the v1 direction. GameCore
+implements some mood triggers and effects. D-946 implements the outgrown-work
+reaction and bounded household influence; ordinary scored work has a retained
+interest plan, while other coherent plans remain open.
 
 ## Confirmed direction (D-822)
 
@@ -94,6 +95,11 @@ Applies to living adults and children. Deceased have no mood.
   hook into build planning.
 
 ### Adult-only triggers
+- **Work already outgrown (D-945/D-946):** when a worker performs work with
+  relevant skill level 20 or higher, their mood worsens and they prefer different
+  work. This contributes to the household's interest in an alternative and
+  can increase household influence under the bounded D-944 transfer. Selection
+  for work remains possible and existing eligibility and priorities apply.
 - **Queen-imposed command:** any queen-imposed command gives a negative mood hit
   on assignment. Recovery is automatic after **6 in-game hours** (2026-12-26,
   designer confirmed).
@@ -109,11 +115,11 @@ Applies to living adults and children. Deceased have no mood.
   buildings); no hard "maxed = excluded" rule.
 - **High skill + household overstock:** when a worker is very good at a
   resource-producing skill but the household already has too much of that
-  resource, continuing that work is less satisfying. This is the main trigger
+  resource, continuing that work is less satisfying. This is one trigger
   that may steer job choice toward switching professions, but a worker may
   accept temporary lower mood while learning another needed job that can become
-  happier as skill improves. (2026-12-26 clarification: switching motivation
-  comes from overstock/high-skill case, not from max-level buildings.)
+  happier as skill improves. A max-level building alone is not a switch
+  trigger; the separate outgrown-work case is described above (D-945).
   Overstock means the worker's household already has more than its risk-level
   reserve/target stock for that relevant produced resource (2026-12-26,
   designer confirmed). Evaluated per worker household and per relevant resource.
@@ -122,6 +128,9 @@ Applies to living adults and children. Deceased have no mood.
   non-food resources). Job choice: **soft preference** to switch when a
   reasonable alternative exists, plus mood penalty while continuing overstock
   work; **no hard block** (2026-12-26, designer confirmed).
+  GameCore currently evaluates this preference and penalty for food; non-food
+  reserve quantities are not yet defined. Survival and other existing
+  priorities take precedence, and strict queen commands ignore mood.
 
 ### User-interaction / newspaper boosts (D-824, all living mood-capable characters)
 - **Walk mode spoken to:** positive boost when the user speaks to the character.
@@ -202,6 +211,7 @@ data continues to mean only that the queen's temporary good-mood/jester bonus
 state is active (D-446–D-448); visible mood mapping must follow D-822/this spec
 once implemented.
 
-Current implementation status: GameCore projects the queen as `happy` only when
-`queenGoodMood == true`, otherwise `nil`. Resident moods are not assigned. No
-mood gameplay effects are implemented.
+Current implementation status: GameCore projects resident and queen moods.
+D-946's work reaction and household influence are implemented; the preference
+is used in scored autonomous work choices, but not yet all work paths. A leading
+interest is retained for ordinary scored work; other coherent plans remain open.

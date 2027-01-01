@@ -114,7 +114,7 @@ extension GameEngine {
             }
             awardResidentXP(i, skill: job.kind.skill,
                 amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes),
-                workplaceID: job.buildingID)
+                workplaceID: job.buildingID, actualWork: true)
             world.people[i].workedToday = true
             recordFarmSettlementWork(i, job: job, qualifies: true)
             if order.minutesRemaining > 0 {

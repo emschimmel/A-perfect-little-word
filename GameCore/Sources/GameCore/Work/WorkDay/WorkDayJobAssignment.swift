@@ -141,7 +141,7 @@ extension GameEngine {
         var reservedForFarm = neededSellers
         if let priorityBuilderID { reservedForFarm.insert(priorityBuilderID) }
         let farmGatherers = foodShortage ? [:] : neededFarmMaterialGatherers(excluding: reservedForFarm)
-        let workReservations = neededSellers.union(farmGatherers.keys)
+        var workReservations = neededSellers.union(farmGatherers.keys)
         let children = world.people.filter { person in
             guard !person.isDead, !hasOngoingSpecialWork(person),
                   person.divineSleeping != true, person.kind == .child,
@@ -201,11 +201,14 @@ extension GameEngine {
         // a village-wide subject limit or a fixed Cooking preference.
         let foodCandidateIDs = Set(foodCandidates.map(\.id))
         var studyChoices: [ID: Skill] = [:]
-        for person in world.people.sorted(by: { $0.id < $1.id }) {
+        var broadLearners: Set<ID> = []
+        for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            let person = world.people[i]
             guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
                   person.divineSleeping != true, !hasOngoingSpecialWork(person),
                   !returningMarketSeller(person), !returningVisitorOrder(person),
                   person.id != priorityBuilderID, !workReservations.contains(person.id),
+                  let h = world.houses.firstIndex(where: { $0.id == person.homeID }),
                   let house = world.houses.first(where: { $0.id == person.homeID }),
                   householdHasAdultLearningFood(house),
                   !(foodShortage && canWorkAsFoodBeginner(person)),
@@ -220,12 +223,27 @@ extension GameEngine {
                skill(person, .cooking) < Balance.maximumWorkSkill {
                 subjects.append(.cooking)
             }
-            guard let highest = subjects.map({ skill(person, $0) }).max() else { continue }
-            let tied = subjects.filter { skill(person, $0) == highest }
+            guard !subjects.isEmpty else { continue }
+            let broad = !brickLearners.contains(person.id) &&
+                educationPrefersBreadth(personIndex: i, houseIndex: h)
+            if broad {
+                for subject in Skill.allCases where !subjects.contains(subject) &&
+                    skill(person, subject) < Balance.maximumWorkSkill {
+                    if subject == .cooking && !householdCanAffordRestaurantMeal(house) { continue }
+                    if subject == .stoneWorking && (upgradeShortfall(house)?.bricks ?? 0) > 0 &&
+                        !brickLearners.contains(person.id) { continue }
+                    subjects.append(subject)
+                }
+            }
+            let levels = subjects.map { skill(person, $0) }
+            guard let target = broad ? levels.min() : levels.max() else { continue }
+            let tied = subjects.filter { skill(person, $0) == target }
                 .sorted { $0.rawValue < $1.rawValue }
             let chosen = tied.count == 1 ? tied[0] : tied[Int.random(in: tied.indices, using: &world.rng)]
             studyChoices[person.id] = chosen
+            if broad { broadLearners.insert(person.id) }
         }
+        var householdWork = reserveHouseholdWorkers()
         var learners = studyChoices.keys.sorted()
         // School orders waiting through breakfast retain their school places.
         // The ordinary scheduler currently assigns the first school only.
@@ -242,10 +260,10 @@ extension GameEngine {
                 person.job?.finished == false && person.job?.buildingID == school?.id &&
                 person.job?.divineSchool.map { $0.firstSchoolDay <= world.day } == true
         }.sorted { $0.id < $1.id }.first?.id
-        func chooseTeacher(_ learners: [ID]) -> ID? {
-            children.isEmpty && learners.isEmpty && orderedStudents.isEmpty ? nil : world.people.filter { person in
+        func chooseTeacher(_ excludedLearners: [ID]) -> ID? {
+            children.isEmpty && studyChoices.isEmpty && orderedStudents.isEmpty ? nil : world.people.filter { person in
             guard !hasOngoingSpecialWork(person),
-                  person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !workReservations.contains(person.id), !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !learners.contains(person.id), !orderedStudents.contains(person.id),
+                  person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !workReservations.contains(person.id), !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !excludedLearners.contains(person.id), !orderedStudents.contains(person.id),
                   !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .teacher), let school,
                   let house = world.houses.first(where: { $0.id == person.homeID }) else { return false }
             guard let outMinutes = residentTravelMinutes(from: house.position, to: school.position,
@@ -268,6 +286,162 @@ extension GameEngine {
             learners.removeAll { $0 == teacher }
             studyChoices[teacher] = nil
             teacherID = teacher
+        }
+        func reserveHouseholdWorkers() -> [ID: World.WorkKind] {
+            var householdWork: [ID: World.WorkKind] = [:]
+            for h in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
+                let house = world.houses[h]
+                guard world.people.contains(where: {
+                    $0.homeID == house.id && (studyChoices[$0.id] == .cooking ||
+                        (studyChoices[$0.id] != nil && broadLearners.contains($0.id)))
+                }) else { continue }
+                let shortage = upgradeShortfall(house)
+                let stoneNeeded = craftStoneShortfall(house) > 0
+                let exchange = housingExchangeNeeds(h)
+                let upgradeReserve = upgradeRequirements(house)
+                let departure = morningDepartureMinute(for: house.id)
+                let canSell: Bool = {
+                    guard (householdNeedsFoodMoney(house) || householdNeedsUpgradeMoney(house) ||
+                           exchange.values.contains(where: { $0 > 0 })),
+                          let market = closestMarket(to: house.position),
+                          let outward = residentTravelMinutes(from: house.position, to: market.position,
+                                                              departingAt: departure),
+                          outward <= Double(Balance.workStartMinute - departure) else { return false }
+                    return marketCommonReturnDeparture(from: market.position, homes: [house.position],
+                                                       earliest: Balance.workStartMinute) != nil
+                }()
+                let hasOffer = canSell && marketOfferResource(h) != nil
+                var workers: [(id: ID, kind: World.WorkKind, level: Int, material: Bool)] = []
+                for person in world.people.sorted(by: { $0.id < $1.id }) {
+                    guard !person.isDead, person.kind == .adult, person.homeID == house.id,
+                          person.pregnancyDueDay == nil, person.divineSleeping != true,
+                          !hasOngoingSpecialWork(person), !returningMarketSeller(person),
+                          !returningVisitorOrder(person), !workReservations.contains(person.id),
+                          person.id != priorityBuilderID,
+                          studyChoices[person.id] == nil || studyChoices[person.id] == .cooking ||
+                            broadLearners.contains(person.id) else { continue }
+                    let (work, _) = autonomousWorkCandidates(
+                        person: person, houseIndex: h, isSeller: hasOffer, hungry: false,
+                        decisionStrictness: { .friendly }, earlyDepartureMinute: departure,
+                        isBlocked: { _, building in
+                            self.world.people.filter {
+                                !$0.isDead && self.hasOngoingSpecialWork($0) &&
+                                    $0.job?.buildingID == building.id && $0.job?.finished == false
+                            }.count >= Balance.workerCapacity(level: building.level)
+                        }
+                    )
+                    let options = work.filter { candidate in
+                        guard !candidate.blocked else { return false }
+                        return [.wood, .iron, .stone, .hunting, .plant, .farm,
+                                .craftWood, .craftIron, .craftStone, .market].contains(candidate.kind)
+                    }
+                    let material = options.filter {
+                        ($0.kind == .wood && ((shortage?.wood ?? 0) > 0 ||
+                            (exchange[.wood] ?? 0) > max(0, house.wood - (upgradeReserve?.wood ?? 0)))) ||
+                        ($0.kind == .iron && ((shortage?.iron ?? 0) > 0 ||
+                            (exchange[.iron] ?? 0) > max(0, house.iron - (upgradeReserve?.iron ?? 0)))) ||
+                        ($0.kind == .stone && (stoneNeeded ||
+                            (exchange[.stone] ?? 0) > max(0, house.stone - craftStoneReserve(house)))) ||
+                        ($0.kind == .craftStone && ((shortage?.bricks ?? 0) > 0 ||
+                            (exchange[.luxury] ?? 0) > max(0, house.bricks - (upgradeReserve?.bricks ?? 0))))
+                    }
+                    let choices = material.isEmpty && canSell
+                        ? options.filter { hasOffer ? $0.kind == .market : $0.kind != .market }
+                        : material
+                    guard let best = choices.sorted(by: {
+                        $0.level == $1.level ? $0.kind.rawValue < $1.kind.rawValue : $0.level > $1.level
+                    }).first else { continue }
+                    workers.append((person.id, best.kind, best.level, !material.isEmpty))
+                }
+                guard !workers.isEmpty else { continue }
+                let needsMaterials = workers.contains(where: \.material)
+                let priority = workers.filter { !needsMaterials || $0.material }
+                let hasNonLearner = priority.contains { studyChoices[$0.id] == nil }
+                let eligible = priority.filter { !hasNonLearner || studyChoices[$0.id] == nil }
+                let selected: (id: ID, kind: World.WorkKind, level: Int, material: Bool)
+                if eligible.count == 1 {
+                    selected = eligible[0]
+                } else {
+                    let total = eligible.reduce(0) { $0 + $1.level }
+                    var roll = Int.random(in: 0..<total, using: &world.rng)
+                    var chosen = eligible[eligible.count - 1]
+                    for worker in eligible {
+                        if roll < worker.level { chosen = worker; break }
+                        roll -= worker.level
+                    }
+                    selected = chosen
+                }
+                householdWork[selected.id] = selected.kind
+                workReservations.insert(selected.id)
+                studyChoices[selected.id] = nil
+            }
+            return householdWork
+        }
+        var reserveFoodWorkers: Set<ID> = []
+        if !children.isEmpty || !studyChoices.isEmpty {
+            for h in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
+                let house = world.houses[h]
+                let foodAfterMeals = max(0, house.food - householdDailyFoodNeed(house))
+                var shortfall = max(0, adultLearningFoodTarget(house) - foodAfterMeals)
+                guard shortfall > 0 else { continue }
+                var producers: [(id: ID, output: Int, level: Int)] = []
+                for person in world.people.sorted(by: { $0.id < $1.id }) {
+                    guard !person.isDead, person.kind == .adult, person.homeID == house.id,
+                          person.pregnancyDueDay == nil, person.divineSleeping != true,
+                          !hasOngoingSpecialWork(person), !returningMarketSeller(person),
+                          !returningVisitorOrder(person), person.id != priorityBuilderID,
+                          person.id != teacherID,
+                          (!workReservations.contains(person.id) || householdWork[person.id] != nil) else { continue }
+                    if studyChoices[person.id] == .farming,
+                       skill(person, .farming) < Balance.minimumWorkSkill,
+                       skill(person, .hunting) < Balance.minimumWorkSkill { continue }
+                    let (candidates, _) = autonomousWorkCandidates(
+                        person: person, houseIndex: h, isSeller: false, hungry: true,
+                        decisionStrictness: { .friendly },
+                        earlyDepartureMinute: morningDepartureMinute(for: house.id),
+                        isBlocked: { _, building in
+                            self.world.people.filter {
+                                !$0.isDead && self.hasOngoingSpecialWork($0) &&
+                                    $0.job?.buildingID == building.id && $0.job?.finished == false
+                            }.count >= Balance.workerCapacity(level: building.level)
+                        }
+                    )
+                    guard let best = candidates.filter({
+                        [.hunting, .plant, .farm].contains($0.kind) &&
+                            !$0.blocked && $0.expectedFood > 0
+                    }).sorted(by: {
+                        $0.expectedFood == $1.expectedFood ? $0.level > $1.level :
+                            $0.expectedFood > $1.expectedFood
+                    }).first else { continue }
+                    producers.append((person.id, best.expectedFood, best.level))
+                }
+                while shortfall > 0, !producers.isEmpty {
+                    let hasNonLearner = producers.contains { studyChoices[$0.id] == nil }
+                    let pool = producers.filter { !hasNonLearner || studyChoices[$0.id] == nil }
+                    let bestOutput = pool.map(\.output).max()!
+                    let eligible = pool.filter { $0.output == bestOutput }.sorted { $0.id < $1.id }
+                    let producer: (id: ID, output: Int, level: Int)
+                    if eligible.count == 1 {
+                        producer = eligible[0]
+                    } else {
+                        let total = eligible.reduce(0) { $0 + $1.level }
+                        var roll = Int.random(in: 0..<total, using: &world.rng)
+                        var selected = eligible[eligible.count - 1]
+                        for candidate in eligible {
+                            if roll < candidate.level { selected = candidate; break }
+                            roll -= candidate.level
+                        }
+                        producer = selected
+                    }
+                    reserveFoodWorkers.insert(producer.id)
+                    workReservations.insert(producer.id)
+                    householdWork[producer.id] = nil
+                    studyChoices[producer.id] = nil
+                    shortfall = max(0, shortfall - producer.output)
+                    producers.removeAll { $0.id == producer.id }
+                }
+            }
+            learners = studyChoices.keys.sorted()
         }
         // D-387: don't close the only market by assigning every potential
         // seller to D-412 schooling. Other study choices are unchanged.
@@ -407,6 +581,9 @@ extension GameEngine {
                     return canCommuteToMarket(home: world.houses[h].position,
                         homeID: world.houses[h].id, market: market.position)
                 }.sorted {
+                    let aReserved = householdWork[$0.id] == .market
+                    let bReserved = householdWork[$1.id] == .market
+                    if aReserved != bReserved { return aReserved }
                     let a = max(skill($0, .hunting), skill($0, .farming))
                     let b = max(skill($1, .hunting), skill($1, .farming))
                     if a != b { return a < b }
@@ -429,7 +606,7 @@ extension GameEngine {
                     let canProduceFood = plantsAvailable ||
                         (animalsAvailable && skill(seller, .hunting) >= Balance.minimumWorkSkill &&
                          world.buildings.contains { $0.type == .huntingOffice })
-                    if !neededSellers.contains(seller.id),
+                    if !neededSellers.contains(seller.id), householdWork[seller.id] != .market,
                        house.food < foodNeed || foodShortage, !foodForSale, canProduceFood { continue }
                     // D-415: gather wood for this household's upgrade first.
                     let otherSeller = world.people.contains { other in
@@ -442,7 +619,8 @@ extension GameEngine {
                         return canCommuteToMarket(home: world.houses[h].position,
                             homeID: world.houses[h].id, market: market.position)
                     }
-                    if !neededSellers.contains(seller.id), house.food >= foodNeed, otherSeller,
+                    if !neededSellers.contains(seller.id), householdWork[seller.id] != .market,
+                       house.food >= foodNeed, otherSeller,
                        !(world.houses.contains { !householdHasLearningFood($0) } && marketOfferResource(h)?.0 == .food),
                        skill(seller, .woodGathering) >= Balance.minimumWorkSkill,
                        (upgradeShortfall(house)?.wood ?? 0) > 0,
@@ -503,10 +681,13 @@ extension GameEngine {
                    let school = schools.first(where: { $0.id == group.school }) {
                     var student = World.Job(kind: .student, buildingID: school.id, skill: 0)
                     let accelerated = (world.acceleratedChildIDs ?? []).contains(person.id)
-                    // D-735: unknown cooking is a level-zero study candidate,
-                    // without creating a skill or changing saved progress.
+                    let broad = educationPrefersBreadth(personIndex: i, houseIndex: houseIndex)
                     var studyCandidates = person.skills
-                    if !studyCandidates.contains(where: { $0.skill == .cooking }) {
+                    if broad || !person.skills.contains(where: { $0.skill != .cooking }) {
+                        studyCandidates = Skill.allCases.map {
+                            SkillLevel(skill: $0, level: skill(person, $0))
+                        }
+                    } else if !studyCandidates.contains(where: { $0.skill == .cooking }) {
                         studyCandidates.append(.init(skill: .cooking, level: 0))
                     }
                     let orderedSkills = studyCandidates.sorted {
@@ -514,7 +695,7 @@ extension GameEngine {
                     }
                     let hasStudyChoice = orderedSkills.first?.skill != orderedSkills.last?.skill
                     let accelerating = accelerated ||
-                        (world.strictness == .extremelyStrict && hasStudyChoice && decisionStrictness() == .extremelyStrict)
+                        (!broad && world.strictness == .extremelyStrict && hasStudyChoice && decisionStrictness() == .extremelyStrict)
                     // D-427 Q21: friendly children spread their studies;
                     // directed children focus on their highest skill.
                     let chosenSkills = studyCandidates.sorted {
@@ -579,18 +760,21 @@ extension GameEngine {
                 else { return false }
                 return outMinutes <= Double(Balance.workStartMinute - departureMinute)
             }
-            let protectFoodProducer = !neededSellers.contains(person.id) && ((foodShortage && canWorkAsFoodBeginner(person)) ||
+            let protectFoodProducer = reserveFoodWorkers.contains(person.id) ||
+                (!neededSellers.contains(person.id) && ((foodShortage && canWorkAsFoodBeginner(person)) ||
                 (world.houses.contains { !householdHasLearningFood($0) } &&
                  (skill(person, .hunting) >= Balance.minimumWorkSkill ||
-                  skill(person, .farming) >= Balance.minimumWorkSkill) && anotherMarketBuilder))
+                  skill(person, .farming) >= Balance.minimumWorkSkill) && anotherMarketBuilder)))
             let foodWorkerForShortage = foodShortage &&
                 ((skill(person, .hunting) >= Balance.minimumWorkSkill &&
                   world.gatherables.filter { $0.kind == .wildAnimal }.count >= Balance.objectsPerWorkday) ||
                  (skill(person, .farming) >= Balance.minimumWorkSkill &&
                   world.gatherables.filter { $0.kind == .plant }.count >= Balance.objectsPerWorkday) ||
                  canWorkAsFoodBeginner(person))
-            let prioritizeFoodSale = sellerIDs.contains(person.id) && neededSellers.contains(person.id)
-            let prioritizeFoodProduction = hungry || foodWorkerForShortage || prioritizeFoodSale
+            let prioritizeFoodSale = sellerIDs.contains(person.id) &&
+                (neededSellers.contains(person.id) || householdWork[person.id] == .market)
+            let prioritizeFoodProduction = hungry || foodWorkerForShortage || prioritizeFoodSale ||
+                reserveFoodWorkers.contains(person.id)
             let protectFoodSeller = prioritizeFoodSale
             let firstMarketProject = world.firstMarketProject
             let firstMarketCommute: (out: Double, returnMinute: Int)? = {
@@ -638,26 +822,35 @@ extension GameEngine {
                     preferenceRNG = world.rng
                 }
             }
-            let (candidates, workDecision) = autonomousWorkCandidates(
+            let (rawCandidates, preliminaryDecision) = autonomousWorkCandidates(
                 person: person, houseIndex: houseIndex, isSeller: sellerIDs.contains(person.id),
-                hungry: hungry || prioritizeFoodSale, foodShortage: foodShortage,
-                decisionStrictness: decisionStrictness,
+                hungry: hungry || prioritizeFoodSale || reserveFoodWorkers.contains(person.id),
+                foodShortage: foodShortage,
+                decisionStrictness: { earlyJob == nil ? .friendly : decisionStrictness() },
                 earlyDepartureMinute: morningDepartureMinute(for: house.id)
             )
             let priorityMaterials = maximumHousingPriority() ? newHouseMaterialShortfall() : nil
-            let priorities = AutonomousWorkSelection.Priorities(
+            var priorities = AutonomousWorkSelection.Priorities(
                 materials: priorityMaterials, protectFoodProducer: protectFoodProducer,
                 hungry: prioritizeFoodProduction || foodShortage,
                 needsUpgradeWood: needsUpgradeWood, canCraftBricks: canCraftBricks,
                 prioritizeFoodSale: prioritizeFoodSale
             )
+            let (candidates, workDecision) = earlyJob == nil
+                ? applyOrdinaryWorkPlan(personIndex: i, houseIndex: houseIndex,
+                                        candidates: rawCandidates, priorities: &priorities,
+                                        reservedKind: farmGatherers[person.id])
+                : (rawCandidates, preliminaryDecision)
             let available = candidates.filter { !$0.blocked }
             // A free place in the same field is a closer-workplace fallback, not
             // unmet demand for an additional place.
             let preferredPool = AutonomousWorkSelection.preferredPool(candidates, available: available)
             let farmPool = preferredPool.filter { $0.kind == farmGatherers[person.id] && !$0.blocked }
+            let householdPool = preferredPool.filter { $0.kind == householdWork[person.id] && !$0.blocked }
+            let workPool = !hungry && !foodShortage && !farmPool.isEmpty ? farmPool :
+                (!prioritizeFoodProduction && !householdPool.isEmpty ? householdPool : preferredPool)
             let preferred = AutonomousWorkSelection.choose(
-                !hungry && !foodShortage && !farmPool.isEmpty ? farmPool : preferredPool,
+                workPool,
                 priorities: priorities, rng: &world.rng)
             if !forecast, let preferred, preferred.blocked,
                let group = WorkplaceGroup.allCases.first(where: { $0.workKinds.contains(preferred.kind) }) {
@@ -666,6 +859,7 @@ extension GameEngine {
             if let earlyJob {
                 world.rng = preferenceRNG
                 world.people[i].job = earlyJob
+                world.people[i].ordinaryWorkPlan = nil
                 continue
             }
             guard let preferred else { continue }
@@ -681,7 +875,8 @@ extension GameEngine {
             guard let job = commitAutonomousCandidate(chosen, houseIndex: houseIndex,
                                                        needsBricks: needsBricks) else { continue }
             world.people[i].job = job
-            if workDecision != .friendly && (chosen.ordinaryScore != ordinaryBest || chosen.level != ordinarySkill) {
+            if let workDecision, workDecision != .friendly &&
+                (chosen.ordinaryScore != ordinaryBest || chosen.level != ordinarySkill) {
                 emit(.queenIntervention, severity: .high, person: person,
                      details: [EventFact(key: "activity", text: chosen.kind.rawValue, number: nil, entityID: chosen.building?.id)])
             }
@@ -694,6 +889,22 @@ extension GameEngine {
             }
         }
         assignRestaurantJobs()
+        for i in world.people.indices where world.people[i].educationPlan != nil {
+            if world.people[i].job?.kind != .student || world.people[i].job?.divineSchool != nil {
+                world.people[i].educationPlan = nil
+            }
+        }
+        for i in world.people.indices where world.people[i].ordinaryWorkPlan != nil {
+            guard let job = world.people[i].job,
+                  [.wood, .iron, .stone, .hunting, .plant, .farm, .craftWood, .craftIron,
+                   .craftStone, .market].contains(job.kind),
+                  job.divineGathering == nil, job.divineCraft == nil,
+                  job.divineFarm == nil, job.divineMarket == nil,
+                  job.visitorGatheringOrder != true, job.visitorCraftOrder != true else {
+                world.people[i].ordinaryWorkPlan = nil
+                continue
+            }
+        }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             guard !world.people[i].isDead else { continue }
             selectIronCraftTool(i)

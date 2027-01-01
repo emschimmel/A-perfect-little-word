@@ -114,7 +114,7 @@ extension GameEngine {
             world.people[i].job?.divineConstruction = order
             awardResidentXP(i, skill: .buildingEfficiency,
                 amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes),
-                workplaceID: building.id)
+                workplaceID: building.id, actualWork: true)
             // D-601 ends every order as soon as the project has enough
             // credited work. The normal end-of-day settlement still opens
             // the building on the next day (D-284).

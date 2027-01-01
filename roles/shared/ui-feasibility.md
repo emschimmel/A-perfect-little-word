@@ -9,6 +9,14 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v98 (household influence distribution)
+
+The engine projects D-944 fractions per house. App and web display the same
+rounded percentages and a bar, including D-946's temporary mood transfer;
+plan decisions do not yet use this distribution. Older snapshots retain their
+existing distributions or the global formula. LAN protocol 50 requires v98.
+Interactive validation remains open.
+
 ## Contract v96 (fair admission and park visitors)
 
 GameCore projects the saved admission price, edit bounds, optional per-edition and all-time park visitor counts, and the optional custom souvenir-stall name (D-940). Nil means unknown. App/web controls, LAN protocol adoption, and interactive validation remain open.

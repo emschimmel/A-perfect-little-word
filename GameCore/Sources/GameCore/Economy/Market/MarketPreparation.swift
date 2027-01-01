@@ -219,6 +219,71 @@ extension GameEngine {
         emit(.marketTrade, severity: .low, details: facts)
     }
 
+    func housingExchangeNeeds(_ sellerIndex: Int) -> [ResourceKind: Int] {
+        let seller = world.houses[sellerIndex]
+        guard let sellerNeed = upgradeShortfall(seller) else { return [:] }
+        let sellerNeeds: [ResourceKind: Int] = [
+            .wood: sellerNeed.wood, .iron: sellerNeed.iron,
+            .stone: craftStoneShortfall(seller), .luxury: sellerNeed.bricks
+        ]
+        let resources: [ResourceKind] = [.wood, .iron, .stone, .luxury]
+        guard resources.contains(where: { (sellerNeeds[$0] ?? 0) > 0 }),
+              !world.houses.contains(where: { $0.food < householdDailyFoodNeed($0) }),
+              let market = closestMarket(to: seller.position) else { return [:] }
+
+        func needs(_ house: World.House) -> [ResourceKind: Int] {
+            guard let missing = upgradeShortfall(house) else { return [:] }
+            return [.wood: missing.wood, .iron: missing.iron,
+                    .stone: craftStoneShortfall(house), .luxury: missing.bricks]
+        }
+        func surplus(_ house: World.House, _ resource: ResourceKind) -> Int {
+            let reserve = upgradeRequirements(house)
+            let stock: Int
+            switch resource {
+            case .wood: stock = max(0, house.wood - (reserve?.wood ?? 0))
+            case .iron: stock = max(0, house.iron - (reserve?.iron ?? 0))
+            case .stone: stock = max(0, house.stone - craftStoneReserve(house))
+            case .luxury: stock = max(0, house.bricks - (reserve?.bricks ?? 0))
+            default: return 0
+            }
+            var available = stock
+            for offer in world.allMarketOffers where offer.houseID == house.id && offer.resource == resource {
+                if resource == .luxury && (offer.tool != nil || offer.farmItem != nil || offer.product != nil) {
+                    continue
+                }
+                let (total, overflow) = available.addingReportingOverflow(offer.remaining)
+                guard offer.remaining >= 0, !overflow else {
+                    world.simulationError = "Invalid market stock when planning a housing exchange."
+                    return 0
+                }
+                available = total
+            }
+            return available
+        }
+        var demand: [ResourceKind: Int] = [:]
+        for buyer in world.houses.sorted(by: { $0.id < $1.id }) where buyer.id != seller.id {
+            guard world.people.contains(where: {
+                !$0.isDead && $0.kind == .adult && $0.homeID == buyer.id &&
+                    $0.pregnancyDueDay == nil && $0.divineSleeping != true
+            }), route(buyer.position, market.position) != nil,
+               route(market.position, buyer.position) != nil,
+               resources.contains(where: { (sellerNeeds[$0] ?? 0) > 0 && surplus(buyer, $0) > 0 })
+            else { continue }
+            let buyerNeeds = needs(buyer)
+            for resource in resources {
+                let price = resource == .luxury ? Balance.brickBasePrice : Balance.basicMarketPrice
+                guard price > 0 else {
+                    world.simulationError = "Invalid market price when planning a housing exchange."
+                    return [:]
+                }
+                guard buyer.budget >= price else { continue }
+                demand[resource] = max(demand[resource] ?? 0,
+                                       min(buyerNeeds[resource] ?? 0, buyer.budget / price))
+            }
+        }
+        return demand
+    }
+
     // TODO(design): Which non-food materials must be reserved for household needs?
     func marketOfferResource(_ house: Int) -> (ResourceKind, Int)? {
         let h = world.houses[house]
@@ -246,6 +311,12 @@ extension GameEngine {
             if missing.iron > 0, iron > 0 { return (.iron, iron) }
             if missing.stone > 0, stone > 0 { return (.stone, stone) }
         }
+        let exchange = housingExchangeNeeds(house)
+        if (exchange[.wood] ?? 0) > 0, wood > 0 { return (.wood, wood) }
+        if (exchange[.iron] ?? 0) > 0, iron > 0 { return (.iron, iron) }
+        if (exchange[.stone] ?? 0) > 0, stone > 0 { return (.stone, stone) }
+        let bricks = max(0, h.bricks - (target?.bricks ?? 0))
+        if (exchange[.luxury] ?? 0) > 0, bricks > 0 { return (.luxury, bricks) }
         if h.food > reserve {
             guard let stock = houseFoodInventory(at: house),
                   let amount = stock.maximumWholeTransfer(upTo: h.food - reserve) else {
@@ -263,7 +334,6 @@ extension GameEngine {
         }
         if let item = h.farmItems?.first { return (.luxury, h.farmItems!.filter { $0 == item }.count) }
         // D-387: survival takes priority over reserving raw upgrade stock.
-        let bricks = max(0, h.bricks - (target?.bricks ?? 0))
         if bricks > 0 { return (.luxury, bricks) }
         if wood > 0 { return (.wood, wood) }
         if iron > 0 { return (.iron, iron) }
@@ -497,14 +567,17 @@ extension GameEngine {
         guard allowFeast || !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
               let (resource, amount) = marketOfferResource(h) else { return nil }
-        let tool = resource == .luxury ? World.ToolKind.allCases.first { tool in
+        let reservedBricks = world.houses[h].food >= world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0, { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) })
+            ? (upgradeRequirements(world.houses[h])?.bricks ?? 0) : 0
+        let exchangeBricks = resource == .luxury &&
+            (housingExchangeNeeds(h)[.luxury] ?? 0) > 0 &&
+            world.houses[h].bricks > reservedBricks
+        let tool = resource == .luxury && !exchangeBricks ? World.ToolKind.allCases.first { tool in
             let count = world.houses[h].tools.filter { $0 == tool }.count
             let reserve = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id && needsTool(tool, person: $0) }.count
             return count > reserve
         } : nil
-        let farmItem = resource == .luxury && tool == nil ? world.houses[h].farmItems?.first : nil
-        let reservedBricks = world.houses[h].food >= world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0, { $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay) })
-            ? (upgradeRequirements(world.houses[h])?.bricks ?? 0) : 0
+        let farmItem = resource == .luxury && tool == nil && !exchangeBricks ? world.houses[h].farmItems?.first : nil
         let selectedProduct = world.houses[h].identifiedGoods?.first(where: { $0.quantity > 0 })
         let named: World.SoldProduct? = resource == .luxury && tool == nil && farmItem == nil && world.houses[h].bricks <= reservedBricks
             ? (world.houses[h].nails > 0 ? .nails : world.houses[h].identifiedGoods?.first(where: { $0.quantity > 0 })?.product) : nil

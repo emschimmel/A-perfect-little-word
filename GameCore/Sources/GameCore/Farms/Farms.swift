@@ -10,9 +10,12 @@ extension GameEngine {
                 building.farmType = choices[Int(random.next() % UInt64(choices.count))]
                 building.unusedDays = max(building.unusedDays, building.consecutiveIdleDays ?? 0)
             }
-            // Saves from before farmStock existed can already carry a migrated
-            // farmType; every farm still needs stock before work can be credited.
-            building.farmStock = building.farmStock ?? 0
+            if building.farmStock == nil,
+               building.farmFoodInventory?.isValid != false,
+               (building.farmFoodInventory?.total ?? 0) == 0,
+               (building.farmFoodClaims ?? []).isEmpty {
+                building.farmStock = 0
+            }
         }
         for i in world.buildings.indices { migrate(&world.buildings[i]) }
         for var project in world.allConstructionProjects {
@@ -116,6 +119,11 @@ extension GameEngine {
                 world.simulationError = "Farm food inventory overflow at building \(world.buildings[b].id)."
                 return
             }
+            let relevantSkill = person.skills.first(where: { $0.skill == .farming })?.level ?? job.skill
+            world.refreshWorkConditionMood(personID: person.id, relevantSkillLevel: relevantSkill,
+                                           buildingLevel: world.buildings[b].level)
+            world.refreshOverstockMood(personID: person.id, homeID: person.homeID,
+                                       resource: .food, relevantSkillLevel: relevantSkill)
             if world.buildings[b].farmProductionDay != world.day {
                 world.buildings[b].farmProductionDay = world.day
                 world.buildings[b].farmProductionAmount = 0
@@ -123,7 +131,8 @@ extension GameEngine {
             world.buildings[b].farmProductionAmount = (world.buildings[b].farmProductionAmount ?? 0) + delta
             recordDailyProduction(for: i, resource: .food, amount: delta)
             awardResidentXP(i, skill: .farming,
-                amount: Balance.residentWorkdayXP * (end - intervalStart) / Double(Balance.residentWorkdayMinutes))
+                amount: Balance.residentWorkdayXP * (end - intervalStart) / Double(Balance.residentWorkdayMinutes),
+                actualWork: true)
         }
     }
 

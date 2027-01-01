@@ -595,9 +595,9 @@ extension GameEngine {
                 preferenceRNG = world.rng
             }
         }
-        let (candidates, workDecision) = autonomousWorkCandidates(
+        let (rawCandidates, preliminaryDecision) = autonomousWorkCandidates(
             person: person, houseIndex: h, isSeller: isSeller, hungry: conditions.hungry || prioritizeFoodSale,
-            decisionStrictness: { self.queenDecisionStrictness() },
+            decisionStrictness: { earlyJob == nil ? .friendly : self.queenDecisionStrictness() },
             fullTaskFeasible: { _, building in
                 self.replanFullTaskFeasible(building?.position, home: house.position, from: origin, start: start)
             },
@@ -606,12 +606,16 @@ extension GameEngine {
                     (kind == .market ? Balance.marketOfferSlots : Balance.workerCapacity(level: building.level))
             }
         )
-        let priorities = AutonomousWorkSelection.Priorities(
+        var priorities = AutonomousWorkSelection.Priorities(
             materials: maximumHousingPriority() ? newHouseMaterialShortfall() : nil,
             protectFoodProducer: protectFoodProducer, hungry: conditions.hungry,
             needsUpgradeWood: conditions.needsUpgradeWood, canCraftBricks: conditions.canCraftBricks,
             prioritizeFoodSale: prioritizeFoodSale
         )
+        let (candidates, workDecision) = earlyJob == nil
+            ? applyOrdinaryWorkPlan(personIndex: i, houseIndex: h, candidates: rawCandidates,
+                                    priorities: &priorities)
+            : (rawCandidates, preliminaryDecision)
         let available = candidates.filter { !$0.blocked }
         let pool = AutonomousWorkSelection.preferredPool(candidates, available: available)
         let preferred = AutonomousWorkSelection.choose(pool, priorities: priorities, rng: &world.rng)
@@ -621,6 +625,7 @@ extension GameEngine {
         }
         if let earlyJob {
             world.rng = preferenceRNG
+            world.people[i].ordinaryWorkPlan = nil
             if world.strictness == .extremelyStrict && !wageDeclined &&
                 !isFoodWageProfessionProhibited(world.foodWageProhibitions ?? [], personID: person.id, kind: .builder) {
                 // As in the morning proposal: reservations are not wage
@@ -656,7 +661,8 @@ extension GameEngine {
         let ordinarySkill = available.filter { $0.ordinaryScore == ordinaryBest }.map(\.level).max()!
         guard let job = commitAutonomousCandidate(chosen, houseIndex: h, needsBricks: conditions.needsBricks) else { return .done }
         world.people[i].job = job
-        if workDecision != .friendly && (chosen.ordinaryScore != ordinaryBest || chosen.level != ordinarySkill) {
+        if let workDecision, workDecision != .friendly &&
+            (chosen.ordinaryScore != ordinaryBest || chosen.level != ordinarySkill) {
             emit(.queenIntervention, severity: .high, person: world.people[i],
                  details: [EventFact(key: "activity", text: chosen.kind.rawValue, number: nil, entityID: chosen.building?.id)])
         }

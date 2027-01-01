@@ -22,7 +22,12 @@ import Testing
     }
 
     @Test func starterMarketCreatesAdultLearningAndTeacher() {
-        let world = fixture()
+        var world = fixture()
+        for h in world.houses.indices {
+            world.houses[h].level = Balance.maximumHouseLevel
+            let members = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.count
+            world.houses[h].budget = members * Balance.restaurantMealPricePerPerson - 1
+        }
         let engine = GameEngine(world: world)
         engine.assignJobs()
         #expect(world.buildings.filter { $0.type == .market }.count == 1)
@@ -57,6 +62,10 @@ import Testing
         var world = fixture()
         world.buildings.removeAll { $0.type == .market }
         world.firstMarketBuilt = false
+        for h in world.houses.indices {
+            let members = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.count
+            world.houses[h].budget = members * Balance.restaurantMealPricePerPerson - 1
+        }
         let friendly = GameEngine(world: world)
         friendly.assignJobs()
         world.strictness = .lessEasy

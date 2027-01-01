@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 96; illustrative village data.
+// Mock snapshot for contract schemaVersion 98; illustrative village data.
 //
 
 import Foundation
@@ -36,12 +36,12 @@ public enum MockWorldSnapshot {
                    skills: [SkillLevel(skill: .ironGathering, level: 10), SkillLevel(skill: .trading, level: 3)],
                    atSchool: true, mood: .neutral),
             worker(3, "Mo", .male, .adult, .gatheringPlants, "gatheringPlants", home: 2, homeName: "Huis Berk",
-                   skills: [SkillLevel(skill: .farming, level: 10)], mood: .angry),
+                   skills: [SkillLevel(skill: .farming, level: 20)], mood: .angry),
             worker(4, "Lina", .female, .child, .studying, "Studying wood gathering", home: 2, homeName: "Huis Berk",
                    skills: [SkillLevel(skill: .woodGathering, level: 2), SkillLevel(skill: .cooking, level: 1)], atSchool: true, study: .cooking, parents: [3], familyHome: 2),
         ]
 
-        let houses = [
+        var houses = [
             HouseView(id: 1, name: "Huis Eik", level: 1, capacity: 2, residentIDs: [1, 2],
                       residentNames: ["Tom", "Sara"], householdBudget: 120,
                       inventory: [ResourceAmount(resource: .wood, amount: 20), ResourceAmount(resource: .food, amount: 30)],
@@ -71,6 +71,10 @@ public enum MockWorldSnapshot {
                               .init(kind: .meat, quantity: 20), .init(kind: .vegetables, quantity: 10),
                           ]), craftedAmounts: [])),
         ]
+        for index in houses.indices {
+            houses[index].riskInfluence = RiskInfluenceView(village: 0.33, household: 0.50, queen: 0.17)
+        }
+        houses[1].riskInfluence = RiskInfluenceView(village: 0.31, household: 0.52, queen: 0.17)
 
         let buildings = [
             BuildingView(id: 101, name: nil, type: .woodGathererOffice, level: 1, status: .active,
@@ -116,7 +120,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 96, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 98, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,

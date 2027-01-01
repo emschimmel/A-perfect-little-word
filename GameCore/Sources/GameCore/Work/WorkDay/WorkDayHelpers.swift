@@ -100,6 +100,38 @@ extension GameEngine {
         return missingFood > 0 && house.budget / price < missingFood
     }
 
+    func householdNeedsUpgradeMoney(_ house: World.House) -> Bool {
+        guard let missing = upgradeShortfall(house) else { return false }
+        let adults = world.people.filter {
+            !$0.isDead && $0.kind == .adult && $0.homeID == house.id &&
+                $0.pregnancyDueDay == nil && $0.divineSleeping != true
+        }
+        func canProduce(_ skillName: Skill, building: BuildingType, minimum: Int) -> Bool {
+            world.buildings.contains { $0.type == building } &&
+                adults.contains { skill($0, skillName) >= minimum }
+        }
+        let purchases: [(Int, Int)] = [
+            (canProduce(.woodGathering, building: .woodGathererOffice, minimum: Balance.minimumWorkSkill) ? 0 : missing.wood,
+             Balance.basicMarketPrice),
+            (canProduce(.ironGathering, building: .ironGathererOffice, minimum: Balance.minimumWorkSkill) ? 0 : missing.iron,
+             Balance.basicMarketPrice),
+            (canProduce(.stoneWorking, building: .stoneMasonry, minimum: Balance.brickCraftMinimumSkill) ? 0 : missing.bricks,
+             Balance.brickBasePrice)
+        ]
+        let constructionCost = (house.level + 1) * Balance.constructionCoinsPerLevel
+        guard house.budget >= constructionCost else { return true }
+        var remaining = house.budget - constructionCost
+        for (quantity, price) in purchases where quantity > 0 {
+            guard price > 0 else {
+                world.simulationError = "Invalid market price when planning a household upgrade."
+                return false
+            }
+            guard quantity <= remaining / price else { return true }
+            remaining -= quantity * price
+        }
+        return false
+    }
+
     private func eligibleMarketSellers(for houseID: ID) -> [World.Person] {
         world.people.filter { person in
             !person.isDead && person.kind == .adult && person.homeID == houseID &&
@@ -229,6 +261,7 @@ extension GameEngine {
                 availableToQueen -= min(availableToQueen, demand)
             }
             guard availableToQueen < amount else { continue }
+            var eligible: [(id: ID, level: Int)] = []
             for person in world.people.sorted(by: { $0.id < $1.id }) {
                 guard !reserved.contains(person.id), result[person.id] == nil,
                       !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
@@ -254,9 +287,23 @@ extension GameEngine {
                                 $0.job?.buildingID == building.id && $0.job?.finished == false
                         }.count >= Balance.workerCapacity(level: building.level)
                     })
-                guard candidates.contains(where: { $0.kind == kind && !$0.blocked }) else { continue }
+                guard let candidate = candidates.first(where: { $0.kind == kind && !$0.blocked }) else { continue }
+                eligible.append((person.id, candidate.level))
+            }
+            if eligible.count == 1, let person = eligible.first {
                 result[person.id] = kind
                 return result
+            }
+            if !eligible.isEmpty {
+                let total = eligible.reduce(0) { $0 + $1.level }
+                var roll = Int.random(in: 0..<total, using: &world.rng)
+                for person in eligible {
+                    if roll < person.level {
+                        result[person.id] = kind
+                        return result
+                    }
+                    roll -= person.level
+                }
             }
         }
         return result

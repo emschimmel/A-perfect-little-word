@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 96 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 98 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -289,6 +289,8 @@ public struct HouseView: Codable, Identifiable, Hashable, Sendable {
     public var missingVisitorItemKinds: [VisitorItemKind]? = nil
     /// Nil for older snapshots or invalid stock that cannot be represented safely.
     public var visitorHouseStock: VisitorHouseStock? = nil
+    /// D-944 planned influence distribution; not yet used by gameplay decisions.
+    public var riskInfluence: RiskInfluenceView? = nil
 }
 
 public struct BuildingView: Codable, Identifiable, Hashable, Sendable {
@@ -885,6 +887,18 @@ public struct RiskFormulaView: Codable, Equatable, Sendable {
     public let scale: Int
 }
 
+public struct RiskInfluenceView: Codable, Hashable, Sendable {
+    public let village: Double
+    public let household: Double
+    public let queen: Double
+
+    var isValid: Bool {
+        let values = [village, household, queen]
+        return values.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 }
+            && abs(values.reduce(0, +) - 1) < 0.000000001
+    }
+}
+
 public struct FairFoodStallView: Codable, Equatable, Sendable {
     public let side: FairFoodStallSide
     public let stallID: ID
@@ -959,7 +973,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper, riskFormula
     }
 
-    public var schemaVersion: Int       // == 96
+    public var schemaVersion: Int       // == 98
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -1235,6 +1249,10 @@ extension WorldSnapshot {
                     fair.parkVisitorsThisEdition! <= fair.parkVisitorsTotal! else {
                 throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                     debugDescription: "v96 fair requires valid admission price and visitor counts.")
+            }
+            if schemaVersion >= 97 && houses.contains(where: { $0.riskInfluence?.isValid != true }) {
+                throw DecodingError.dataCorruptedError(forKey: .houses, in: container,
+                    debugDescription: "v97 houses require a valid risk influence distribution.")
             }
         }
         if schemaVersion >= 94, let fair,

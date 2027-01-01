@@ -94,6 +94,7 @@ extension GameEngine {
                }) {
                 world.people[i].restaurantWorkedDay = world.day
                 world.people[i].workedToday = true
+                world.refreshOutgrownWorkMood(personID: world.people[i].id, skill: .cooking)
             }
             // D-724: restaurant opens 16:00; start worker travel in time.
             if !job.finished, job.kind == .restaurant, world.people[i].journey == nil,

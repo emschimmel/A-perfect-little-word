@@ -1,8 +1,19 @@
 # Engine ↔ UI Data Contract
 
-**Version 96 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 98 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v98 change (D-944/D-946):** `HouseView.riskInfluence` includes the bounded
+transfer from village to household while a resident has an active outgrown-work
+mood reaction. Queen influence is unchanged. LAN protocol 50 requires v98.
+Plan-interest selection remains unimplemented.
+
+**v97 change (D-944):** Every `HouseView.riskInfluence` contains the exact
+village, household and queen influence fractions, which sum to one. The
+distribution reflects the house and village settings and queen strictness; it
+does not yet drive gameplay decisions. Older snapshots may omit the field and
+retain the v95 global `riskFormula`. LAN protocol 49 requires v97.
 
 **v96 change (D-938–D-940):** `fair.admissionPrice`, `admissionPriceMinimum` and `admissionPriceMaximum` project the saved admission price and editable range. `parkVisitorsThisEdition` and `parkVisitorsTotal` count first admissions per person and fair day, including free admission but excluding staff on duty; nil means unknown history. A new complete edition starts at zero; legacy totals remain unknown. `fair.souvenirStallName` is the separately saved custom name, or nil for the localized default; naming does not change souvenir behavior. Earlier snapshots may omit these fields. LAN protocol and App/web adoption remain pending; protocol 47 has not been bumped.
 

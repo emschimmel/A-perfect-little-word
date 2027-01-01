@@ -134,7 +134,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | house.rename | field/action | editable house name | `VillageTables.swift` | Rename house when allowed | partial | `house-rename` | |
 | house.resident.rename | field/action | editable resident name | `VillageTables.swift` | Rename a living resident from their house | partial | `—` | Uses the same worker rename action; unknown and deceased residents are not editable. |
 | house.risk | slider | `house.card.riskSetting` | `VillageTables.swift` | Adjust house risk when allowed | partial | `house-risk` | |
-| house.formula | state | `risk.formula.line` | `VillageTables.swift` | Show household risk formula | partial | `risk-formula-line` | Displays snapshot weights as three percentages and a fully divided bar; household-specific D-941 calculation remains open. |
+| house.formula | state | `risk.formula.line` | `VillageTables.swift` | Show household risk formula | partial | `risk-formula-line` | Per-house D-944 distribution includes D-946 mood transfer; plan integration remains open. |
 | house.storage | button | `walk.storage.chest`, `walk.storage.fridge` | `VillageTables.swift`, `WalkHouseStorageView.swift` | Transfer house stock and backpack | partial | `house-storage` | Single popup (App embedded sheet). Chest/fridge buttons sit in the footer row next to add-cat, with clear chest/fridge icons. |
 | house.add_cat | button/action | add cat | `VillageTables.swift` (`AddCatButton`) | Add cat to house when allowed | partial | `house-add-cat` | Black-cat icon; same row as chest/fridge. |
 | building.rename | field/action | editable building name | `VillageTables.swift` | Rename building/farm when allowed | partial | `building-rename` | |
@@ -155,7 +155,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | animal.rename | field/action | editable animal name | `VillageTables.swift` | Rename animal when allowed | partial | `animal-rename` | |
 | castle.strictness | slider | `settings.strictness.label` | `VillageTables.swift` | Change the same strictness as settings | partial | `castle-strictness` | Compact row (label · small slider · level: info) inside the queen-focus block. |
 | castle.focus | action | `queen.focus.title` | `VillageTables.swift` | Choose queen focus | partial | `castle-focus` | Saved choice has no gameplay effect (D-936); visual check pending. |
-| castle.risk_formula | state | `risk.formula.title` | `VillageTables.swift` | Show formula per household | partial | `risk-formula-table` | House, village %, household %, queen % and segmented bar. Current snapshot weights depend only on strictness; household-specific D-941 calculation remains open. |
+| castle.risk_formula | state | `risk.formula.title` | `VillageTables.swift` | Show formula per household | partial | `risk-formula-table` | Per-house D-944 percentages and bars include D-946 mood transfer; plan integration remains open. |
 | workers.workplace_label | state | `resident.workplace.label` / `resident.school.label` | `VillageTables.swift`, `DetailPresentation.swift` | Pupils show "Studeert in"; teachers "Werkt in" | done | `—` | Pupil = in `school.pupilIDs`, or child with school workplace and not a teacher. |
 | castle.rename | field/action | castle name | `VillageTables.swift` | Rename castle/main building | partial | `castle-rename` | |
 | castle.go_to_queen | button | go to queen | `VillageTables.swift` | Focus/open queen details | partial | `castle-go-queen` | |

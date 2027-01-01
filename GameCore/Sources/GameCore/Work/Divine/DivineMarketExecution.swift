@@ -193,7 +193,8 @@ extension GameEngine {
                 // attribution across midnight and later interruptions.
                 if offer.remaining > 0 {
                     awardResidentXP(i, skill: .trading,
-                        amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes))
+                        amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes),
+                        actualWork: true)
                     var settlement = world.people[i].residentFarmSettlement ??
                         ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
                     settlement.recordWork(day: world.day, skill: .trading, qualifies: true,

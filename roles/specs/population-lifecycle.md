@@ -66,6 +66,9 @@ Define birth, aging, adulthood, death, and adoption.
   survive a save and reload; old saves can still lack them.
 - Eligible households have a 20% base chance per daily check to start a
   pregnancy. Risk and queen modifiers still apply, capped at 100% (D-777).
+- When the queen's interest leads a plan for more residents, creating space
+  can precede the attempt; the plan-influence draw is separate from the
+  pregnancy chance (D-945). See [risk-level.md](risk-level.md).
 - Determine the baby's sex with saved seeded randomness at the start of
   pregnancy, not at birth (D-646). D-522 implementation remains incomplete.
 - No valid existing save contains an active pregnancy; apply these rules to

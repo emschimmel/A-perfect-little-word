@@ -54,6 +54,15 @@ other rules: D-87, D-394).
   under extremely strict rule the queen favors reaching level 10 in one skill
   quickly so the child can leave home and produce (D-93). Skill XP advances
   levels using the shared threshold and overflow rules in D-632.
+- D-947 adds plan-dependent interests: higher household risk strengthens the
+  household's preference to focus a child's learning to free a slot sooner,
+  while the village and a queen with
+  the `learnMore` focus prefer breadth for children and adults when their
+  respective interest leads. Breadth is partially implemented for children and
+  for adults who already have a suitable study option. The risk-dependent
+  household preference and a personal preference for children remain open.
+- A child with no non-Cooking skill can consider the other school subjects at
+  level zero too; Cooking is not the only initial study option (D-735).
 - The teacher is free after 14:15 and may walk around the village or go to the market.
 - Playground is near the school on the map.
 

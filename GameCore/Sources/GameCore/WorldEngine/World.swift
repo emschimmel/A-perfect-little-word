@@ -785,6 +785,7 @@ public struct World: Codable, Sendable {
                 var farm = Building(id: allocateID(), name: buildingName(isAnimal ? .farmAnimals : .farmPlants), type: isAnimal ? .farmAnimals : .farmPlants, position: farmPositions[i])
                 farm.level = start.startBuildingLevel
                 farm.farmType = start.startFarmType
+                farm.farmStock = 0
                 self.buildings.append(farm)
             }
         }
@@ -1073,6 +1074,32 @@ public struct World: Codable, Sendable {
         return side == .west || fairState?.secondStallOpenedDay == day
     }
 
+    func riskInfluence(for house: House) -> RiskInfluenceView {
+        let step = QueenStrictness.allCases.firstIndex(of: strictness) ?? 0
+        let scale = Double(Balance.riskWeightScale)
+        let general = Double(Balance.riskGeneralWeights[step]) / scale
+        let household = Double(Balance.riskHouseholdWeights[step]) / scale
+        let queen = 1 - general - household
+        let maximum = Double(Balance.riskMaximum)
+        let villageLevel = Double(min(max(generalRiskLevel ?? 0, 0), Balance.riskMaximum))
+        let householdLevel = Double(min(max(house.riskLevel ?? 0, 0), Balance.riskMaximum))
+        let x = villageLevel / maximum
+        let y = householdLevel / maximum
+        let increase = Balance.queenInfluencePerRiskStep * maximum
+        let villageAtVillageMaximum = (1 - queen - increase) * Balance.villageShareAtVillageMaximum
+        let villageAtHouseholdMaximum = (1 - queen - increase) * Balance.villageShareAtHouseholdMaximum
+        let villageAtBothMaximum = (1 - queen - 2 * increase) * general / (general + household)
+        let baseVillageShare = (1 - x) * (1 - y) * general
+            + x * (1 - y) * villageAtVillageMaximum
+            + (1 - x) * y * villageAtHouseholdMaximum
+            + x * y * villageAtBothMaximum
+        let queenShare = queen + Balance.queenInfluencePerRiskStep * (villageLevel + householdLevel)
+        let shift = hasOutgrownWorkMood(houseID: house.id)
+            ? min(baseVillageShare, Balance.moodHouseholdInfluenceShift) : 0
+        let villageShare = baseVillageShare - shift
+        return RiskInfluenceView(village: villageShare, household: 1 - queenShare - villageShare, queen: queenShare)
+    }
+
     func effectiveRisk(for house: House) -> Double {
         let step = QueenStrictness.allCases.firstIndex(of: strictness) ?? 0
         let weighted = (generalRiskLevel ?? 0) * Balance.riskGeneralWeights[step] +
@@ -1266,6 +1293,7 @@ public struct World: Codable, Sendable {
                                                               arrivalDay: house.immigrationDay)
             view.missingVisitorItemKinds = house.missingVisitorItemKinds
             view.visitorHouseStock = house.visitorStock
+            view.riskInfluence = riskInfluence(for: house)
             return view
         }.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
         var deathTimes: [ID: ResidentDeathTime] = [:]
@@ -1487,7 +1515,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 96, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 98, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,

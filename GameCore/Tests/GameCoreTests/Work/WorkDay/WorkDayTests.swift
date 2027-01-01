@@ -7,6 +7,10 @@ import Testing
         var world = World(seed: 12)
         world.firstMarketEligibleDay = nil
         world.buildings.removeAll { $0.type == .market }
+        for h in world.houses.indices {
+            let members = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.count
+            world.houses[h].budget = members * Balance.restaurantMealPricePerPerson - 1
+        }
         for (type, position) in [
             (BuildingType.ironGathererOffice, GridPoint(x: 11, y: 11)),
             (.stoneGathererOffice, GridPoint(x: 14, y: 11)),

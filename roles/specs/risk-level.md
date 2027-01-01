@@ -1,10 +1,15 @@
 # Risk level (D-417)
 
-**Correction pending implementation (D-941):** Village, household and queen
-percentages must form a 100% distribution per house and change together with the
-settings. The calculation and gameplay effect still need a design decision.
-The existing calculation and its presentation below do not yet implement this
-correction and must not be treated as the intended final behaviour.
+**Partially implemented (D-941/D-944):** Village, household and queen influence
+form a 100% distribution per house. The engine projects this distribution to
+the snapshot and clients display it. Ordinary scored work choices draw and
+retain a leading interest until their options or priorities change; a village
+lead favours needed village work and farms, while a queen lead respects her
+existing powers. Other decisions still use the old D-417 calculation, and
+village-wide plans and housing integration remain incomplete. The first-farm
+material-gatherer selection weights eligible workers by relevant skill.
+D-946's outgrown-work reaction adjusts household influence and contributes a
+soft preference for other work. D-782 and the behaviours below remain in force.
 
 Status: `Recalibration requested` (D-773). The prior acceptance targets
 (D-424/D-462/D-488) are superseded; existing simulation formulas remain in
@@ -23,10 +28,18 @@ For matching settings and a friendly queen, the conditional pregnancy chance
 rises linearly from 20% at risk 0 to 60% at risk 3 and 100% at risk 6
 (D-782). This is a chance only after the existing eligibility checks.
 
-## Effective risk
-`effective = general × g + household × h + queen × q`, the queen's value is 0:
-she cannot die or have children, so she has no risk value. Her share only dilutes
-the result.
+## Influence distribution (D-944)
+
+The slider positions are settings, not a risk value to display as 0–6. The
+three percentages are shares of influence, not three separate risk probabilities
+or reserved maxima. They sum to 100% for every house.
+Risk is not the same as pregnancy probability: it also affects food reserves,
+construction and other decisions. The queen's influence is not inherently a
+reduction in risk or births. In particular, an extremely strict queen seeks
+the greatest economic value and can favour more residents (D-419). Her chosen
+focus may express a direction, but its gameplay effects remain open (D-936).
+
+The strictness table gives the baseline shares when both risk sliders are at 0:
 
 | Strictness step | Queen q | Household h | General g |
 |-----------------|--------:|------------:|----------:|
@@ -38,9 +51,101 @@ the result.
 | 5 very strict | 69.5 % | 20.83 % | 9.67 % |
 | 6 extremely strict | 80 % | 15 % | 5 % |
 
-Linear interpolation between the two given endpoints; each row sums to 100 %.
+For each house, let `d` be the village slider and `h` its household slider, each
+from 0 to 6. Let `Q0`, `H0` and `G0` be that strictness row's queen, household
+and general baseline percentages. The queen's share is
+`Q = Q0 + (d + h) / 2` percentage points; the two other shares together are
+`100 − Q`. This does not change the queen's strictness setting.
 
-## Effect (the higher the effective risk)
+### Slider extremes
+
+| Village slider | Household slider | Village share | Household share | Queen share |
+|---|---|---|---|---|
+| 0 | 0 | `G0` | `H0` | `Q0` |
+| 6 | 0 | `(100 − Q0 − 3) × 70/80` | `(100 − Q0 − 3) × 10/80` | `Q0 + 3` |
+| 0 | 6 | `(100 − Q0 − 3) × 5/80` | `(100 − Q0 − 3) × 75/80` | `Q0 + 3` |
+| 6 | 6 | `(100 − Q0 − 6) × G0/(G0 + H0)` | `(100 − Q0 − 6) × H0/(G0 + H0)` | `Q0 + 6` |
+
+The one-sided extremes scale the friendly examples relative to the share
+remaining after the queen; the both-maximum case retains that strictness
+baseline's village-to-household ratio. For a friendly queen the extremes are:
+
+| Village slider | Household slider | Village | Household | Queen |
+|---|---|---:|---:|---:|
+| 0 | 0 | 33% | 50% | 17% |
+| 6 | 0 | 70% | 10% | 20% |
+| 0 | 6 | 5% | 75% | 20% |
+| 6 | 6 | approximately 31% | approximately 46% | 23% |
+
+Interpolate the village and household shares linearly between these four
+extremes in both slider dimensions. Equivalently, for village corner values
+`G00`, `G60`, `G06`, `G66`, with `x = d/6` and `y = h/6`:
+
+`G = (1−x)(1−y)G00 + x(1−y)G60 + (1−x)yG06 + xyG66`
+
+`H = 100 − Q − G`. Preserve the exact distribution for calculations; displayed
+percentages and the bar must represent the same distribution.
+
+### Conditional household influence
+
+When an applicable circumstance such as mood calls for 2 percentage points
+more household influence, transfer `min(2, G)` percentage points from the
+village to the household. Queen influence does not change; the village share
+cannot become negative. A worker's unhappiness at being required to do work
+they have outgrown contributes to the household's preference for different
+work (D-945/D-946); work is outgrown at relevant skill level 20. Existing
+mood and work rules remain applicable.
+
+### Interests and coherent plans (D-945)
+
+- At the start of a coherent plan, draw the leading interest using its village,
+  household and queen shares. The percentages describe this draw, not pregnancy
+  probabilities. Reconsider the plan and draw again with the current shares if
+  a relevant decision or circumstance changes. Existing rules for work in
+  progress and construction cancellation still apply.
+- For a village-wide plan involving several households, use a combined
+  distribution in which relevant professional skills weigh proportionally:
+  a worker at level 20 weighs twice one at level 10. Relevant skill also
+  proportionally increases the chance that an eligible person is selected to
+  perform the work, without removing existing eligibility or priorities.
+- The village interest favours broadly educated and versatile workers,
+  higher-level workplaces and farms, and efficient production. Its primary
+  aim is not simply to maximize births.
+- If household interest leads at low household risk, a child may have a
+  random personal study preference. Higher household risk gradually strengthens
+  the preference to focus education on one skill, accelerating adulthood and
+  moving out to free a household slot. Village-led education favours multiple
+  skills for children and adults; queen-led education also favours breadth
+  when her focus is `learnMore` (D-947).
+- More restaurants than food-producing enterprises is never in the village
+  interest (D-947). This is an interest-specific preference, not a global
+  cap imposed on household or queen decisions. A standalone coop is not an
+  enterprise for this comparison, although its free available food remains
+  relevant under the existing coop rules.
+- When the queen wants more residents and a household has no space, consider
+  how soon a move, advancing a nearly adult child, or expanding the house can
+  free a slot. If a move requires another house, that house may need to be
+  provided first. Once a slot is free, the existing pregnancy probability and
+  applicable conditions still apply; forcing the wish does not guarantee
+  pregnancy. Queen powers and child safety remain unchanged.
+- A worker who must do work they have outgrown becomes unhappier and prefers
+  different work. Household interest and mood can increase household influence
+  via the bounded D-944 transfer; the preference is not a guarantee of
+  switching jobs.
+
+### Historical engine calculation
+
+The current engine still uses D-417's old `general × g + household × h` with a
+zero queen risk value. Its global weights depend only on strictness. This is
+implementation status, not the D-944 distribution or a new gameplay rule.
+Do not treat that zero as the queen's preference on individual decisions: her
+economic objective can favour population growth.
+
+## Decided behaviour (D-418)
+
+The following describes higher risk behaviour. D-945 specifies how influence
+shares select the interest leading a coherent plan:
+
 - Residents want and have more children.
 - Residents tolerate too little food (starvation becomes possible).
 - Buildings are built with lower skill to reach quotas.
@@ -97,8 +202,11 @@ benchmark in D-773.
 - **Birth and food effects:** the existing risk-effect formula and values
   have not yet been recalibrated for D-773.
 
-## Snapshot formula (D-937)
-The current strictness selects the D-417 integer weights for general, household, and queen risk; `riskFormula` exposes those values and the integer scale so clients do not reconstruct the formula. Queen risk remains zero.
+## Current snapshot (D-937/D-944/D-946)
+Contract v98 exposes the D-944 distribution per house in `riskInfluence`, including
+the temporary D-946 mood transfer, and retains the old global D-417 weights in
+`riskFormula` for compatibility. The per-house distribution drives ordinary
+scored work-plan selection; other decision paths remain incomplete.
 
 ## Contract
 Risk levels (general and per house) must be in the snapshot and the save: contract

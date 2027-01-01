@@ -308,9 +308,15 @@ extension GameEngine {
                 order.creditedOutput = earned
                 recordDailyProduction(for: i, resource: .food, amount: delta)
             }
+            let person = world.people[i]
+            let relevantSkill = person.skills.first(where: { $0.skill == .farming })?.level ?? job.skill
+            world.refreshWorkConditionMood(personID: person.id, relevantSkillLevel: relevantSkill,
+                                           buildingLevel: world.buildings[buildingIndex].level)
+            world.refreshOverstockMood(personID: person.id, homeID: person.homeID,
+                                       resource: .food, relevantSkillLevel: relevantSkill)
             order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
             awardResidentXP(i, skill: .farming,
-                amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes))
+                amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes), actualWork: true)
             world.people[i].workedToday = true
             order.lastWorkDay = world.day
             recordFarmSettlementWork(i, job: job, qualifies: true)

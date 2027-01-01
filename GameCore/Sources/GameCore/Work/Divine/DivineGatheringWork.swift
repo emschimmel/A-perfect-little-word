@@ -197,7 +197,7 @@ extension GameEngine {
         }
         order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
         awardResidentXP(i, skill: kind.skill,
-            amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes))
+            amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes), actualWork: true)
         guard delta > 0 else {
             world.people[i].workedToday = true
             return

@@ -21,6 +21,7 @@ extension World {
     mutating func clearMoodPenalty(personID: ID) {
         guard let index = people.firstIndex(where: { $0.id == personID }) else { return }
         people[index].moodPenaltyUntilMinute = nil
+        people[index].outgrownWorkMoods = nil
     }
 
     // D-828: restaurant meal gives a whole-day household mood boost.
@@ -85,6 +86,26 @@ extension World {
         case .wood, .iron, .stone, .luxury:
             // D-789 principle applies; no explicit per-resource reserve quantity in specs/code.
             return false
+        }
+    }
+
+    mutating func refreshOutgrownWorkMood(personID: ID, skill: Skill) {
+        guard let index = people.firstIndex(where: { $0.id == personID && !$0.isDead && $0.kind == .adult }),
+              (people[index].skills.first(where: { $0.skill == skill })?.level ?? 0) >= Balance.outgrownWorkSkillLevel else { return }
+        let until = absoluteMinute + max(1, Balance.moodPenaltyDurationMinutes)
+        var moods = (people[index].outgrownWorkMoods ?? []).filter {
+            $0.untilMinute > absoluteMinute && $0.skill != skill
+        }
+        moods.append(.init(skill: skill, untilMinute: until))
+        moods.sort { $0.skill.rawValue < $1.skill.rawValue }
+        people[index].outgrownWorkMoods = moods
+        registerMoodPenalty(personID: personID)
+    }
+
+    func hasOutgrownWorkMood(houseID: ID) -> Bool {
+        people.contains {
+            !$0.isDead && $0.kind == .adult && $0.homeID == houseID &&
+                ($0.outgrownWorkMoods ?? []).contains { $0.untilMinute > absoluteMinute }
         }
     }
 

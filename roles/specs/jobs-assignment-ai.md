@@ -58,6 +58,14 @@ Define how workers choose or are assigned jobs.
   and running-app verification.
 - Less strict queen settings encourage worker communication; in stricter
   settings the queen increasingly directs assignments (D-81).
+- When selecting eligible workers for a plan, relevant skill increases their
+  chance of selection proportionally: skill 20 weighs twice skill 10 (D-945).
+  This concerns selection between workers, not the D-387 tie-break between
+  tasks for an individual worker. Existing eligibility, survival and other
+  priority rules still apply. A
+  worker required to do work they have outgrown becomes less happy and prefers
+  other work; household interest and mood can affect the influence distribution
+  as specified in `risk-level.md`.
 - When the community needs a first teacher, a suitable volunteer is preferred;
   otherwise the queen appoints someone (D-333).
 - An additional workplace of an existing type is needed when demand persists

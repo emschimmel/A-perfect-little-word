@@ -94,6 +94,7 @@ public enum Balance {
     static var restaurantRecentMoodDiningMultiplier = 1.1 // D-828 recent restaurant mood boost (tentative start, 2026-12-26).
     static var moodBoostDurationMinutes = 360 // D-824: 6 in-game hours (proposed).
     static var moodPenaltyDurationMinutes = 360 // D-823/D-825: 6 in-game hours (TODO(design)).
+    static var outgrownWorkSkillLevel = 20 // D-946.
     static var birthMoodPenaltyMultiplier = 0.75 // D-823: not-happy (angry/neutral) mother lowers chance (confirmed 2026-12-26).
     static var moodHappyProductionMultiplier = 1.1 // D-823: +10% (confirmed 2026-12-26).
     static var moodAngryProductionMultiplier = 0.9 // D-823: -10% (confirmed 2026-12-26).
@@ -340,6 +341,10 @@ public enum Balance {
     // D-417: weights in ten-thousandths; queen risk is always zero.
     static var riskMaximum = 6
     static var riskWeightScale = 10_000
+    static var queenInfluencePerRiskStep = 0.005
+    static var villageShareAtVillageMaximum = 0.875
+    static var villageShareAtHouseholdMaximum = 0.0625
+    static var moodHouseholdInfluenceShift = 0.02 // D-944/D-946.
     static var riskGeneralWeights = [3300, 2833, 2367, 1900, 1433, 967, 500]
     static var riskHouseholdWeights = [5000, 4417, 3833, 3250, 2667, 2083, 1500]
     static var riskQueenWeights: [Int] { zip(riskGeneralWeights, riskHouseholdWeights).map { pair in riskWeightScale - pair.0 - pair.1 } }

@@ -17,6 +17,70 @@ extension World {
         var workplaceID: ID
     }
 
+    struct OutgrownWorkMood: Codable, Sendable {
+        var skill: Skill
+        var untilMinute: Int
+    }
+
+    struct OrdinaryWorkPlan: Codable, Sendable {
+        enum Interest: String, Codable, Sendable { case village, household, queen }
+
+        struct Option: Codable, Equatable, Sendable {
+            var kind: WorkKind
+            var buildingID: ID?
+            var level: Int
+            var blocked: Bool
+            var survival: Bool
+            var villageNeed: Bool
+            var unhappy: Bool
+            var expectedFood: Int
+        }
+
+        struct Context: Codable, Equatable, Sendable {
+            var houseID: ID
+            var influence: RiskInfluenceView
+            var strictness: QueenStrictness
+            var queenMood: MoodView?
+            var queenGoodMood: Bool
+            var options: [Option]
+            var hungry: Bool
+            var protectFoodProducer: Bool
+            var needsUpgradeWood: Bool
+            var canCraftBricks: Bool
+            var prioritizeFoodSale: Bool
+            var materialsNeeded: [WorkKind]
+            var reservedKind: WorkKind?
+        }
+
+        var context: Context
+        var interest: Interest
+        var queenDecision: QueenStrictness?
+    }
+
+    struct EducationPlan: Codable, Sendable {
+        struct Context: Codable, Equatable, Sendable {
+            var houseID: ID
+            var houseLevel: Int
+            var residents: [ID]
+            var occupiedSlots: Int
+            var kind: WorkerKind
+            var influence: RiskInfluenceView
+            var strictness: QueenStrictness
+            var focus: QueenFocus
+            var queenMood: MoodView?
+            var queenGoodMood: Bool
+            var schools: [ID]
+            var canAffordRestaurant: Bool
+            var availableSubjects: [Skill]?
+            var needsBricks: Bool?
+            var foodOverstocked: Bool?
+        }
+
+        var context: Context
+        var interest: OrdinaryWorkPlan.Interest
+        var queenDecision: QueenStrictness?
+    }
+
     struct Person: Codable, Sendable {
         var id: ID
         var name: String
@@ -122,6 +186,9 @@ extension World {
         var moodBoostUntilMinute: Int? = nil
         // D-825: temporary negative mood expiry (absolute minute). Nil in older saves.
         var moodPenaltyUntilMinute: Int? = nil
+        var outgrownWorkMoods: [OutgrownWorkMood]? = nil
+        var ordinaryWorkPlan: OrdinaryWorkPlan? = nil
+        var educationPlan: EducationPlan? = nil
         // D-823: first absolute minute mood became not-happy (angry/neutral) continuously.
         var notHappySinceMinute: Int? = nil
         // D-828: restaurant-eaten positive boost expiry (absolute minute). Nil in older saves.

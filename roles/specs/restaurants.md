@@ -17,13 +17,25 @@ and running-app verification remain open; see the build plan.
   risk (D-791). When a household can afford a restaurant meal and can spare
   an adult, Cooking competes equally with other suitable studies using existing
   skill level, then a seeded draw; food, school and survival rules still apply
-  (D-795).
+  (D-795). Before assigning adult learners, the morning planner considers
+  household food remaining after the day's meals against the existing
+  risk-dependent study buffer and reserves available food producers when
+  needed. A household without food skills may still study farming. For a
+  household considering Cooking, available workers may also be reserved for
+  missing upgrade materials or to prepare goods for sale when money is needed
+  for food or a wanted upgrade. Households can also prepare and offer surplus
+  upgrade materials when another household can supply materials they need;
+  immediate food needs take priority (D-81/D-387).
 - At Cooking level 10, a restaurant can be built and a resident with Cooking
   level 10 can work there. Building/workplace costs, footprint, upgrades and
   worker slots follow existing workplace rules.
 - With a qualified adult and no restaurant, the first restaurant takes priority
   over other eligible workplace types; survival, housing, materials and
   reachability rules remain unchanged (D-788). Study choices are unchanged.
+- Village interest never favours having more restaurants than food-producing
+  enterprises (D-947). Standalone coops do not count as enterprises; their
+  free available food remains subject to the normal coop rules. This
+  interest-specific behaviour is not yet implemented.
 - Wealthier households have greater demand to dine out; low-risk households
   are expected to have more money. Strong dining demand should stimulate a
   desire to build a restaurant (D-793). A household that can afford 50 coins

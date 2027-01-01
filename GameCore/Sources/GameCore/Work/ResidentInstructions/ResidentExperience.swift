@@ -97,7 +97,8 @@ extension GameEngine {
             guard minutes > 0 else { continue }
             awardResidentXP(i, skill: job.kind.skill,
                 amount: Balance.residentWorkdayXP * minutes / Double(Balance.residentWorkdayMinutes),
-                workplaceID: [.craftWood, .craftIron, .craftStone].contains(job.kind) ? job.buildingID : nil)
+                workplaceID: [.craftWood, .craftIron, .craftStone].contains(job.kind) ? job.buildingID : nil,
+                actualWork: true)
             if world.failure != nil { return }
         }
     }
@@ -142,7 +143,7 @@ extension GameEngine {
             let minutes = 1 - arrival
             awardResidentXP(i, skill: .buildingEfficiency,
                 amount: Balance.residentWorkdayXP * minutes / Double(Balance.residentWorkdayMinutes),
-                workplaceID: id)
+                workplaceID: id, actualWork: true)
             if world.failure != nil { return }
         }
     }
@@ -150,7 +151,7 @@ extension GameEngine {
     /// D-632: actual activity grants XP; legacy D-259 school remainder is
     /// converted once, preserving its fraction of the current threshold.
     func awardResidentXP(_ index: Int, skill: Skill, amount: Double, workplaceID: ID? = nil,
-                         schoolLearning: Bool = false) {
+                         schoolLearning: Bool = false, actualWork: Bool = false) {
         guard amount.isFinite, amount >= 0 else {
             world.simulationError = "Invalid resident skill XP."
             return
@@ -214,6 +215,9 @@ extension GameEngine {
         if world.people[index].skills[levelIndex].level >= Balance.maximumWorkSkill { xp = 0 }
         experiences[xpIndex].xp = xp
         world.people[index].skillExperience = experiences
+        if actualWork {
+            world.refreshOutgrownWorkMood(personID: world.people[index].id, skill: skill)
+        }
         if world.people[index].kind == .child &&
             world.people[index].skills[levelIndex].level >= Balance.adulthoodSkillLevel {
             world.people[index].kind = .adult

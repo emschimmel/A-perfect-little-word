@@ -87,6 +87,23 @@ struct RiskFormulaPresentation {
         }
         return Shares(village: rounded[0], household: rounded[1], queen: rounded[2])
     }
+
+    static func shares(influence: RiskInfluenceView?, fallback: RiskFormulaView?) -> Shares? {
+        guard let influence else { return shares(formula: fallback) }
+        let exact = [influence.village, influence.household, influence.queen].map { $0 * 100 }
+        guard exact.allSatisfy({ $0.isFinite && $0 >= 0 }),
+              abs(exact.reduce(0, +) - 100) < 0.000001 else { return nil }
+        var rounded = exact.map { Int($0.rounded(.down)) }
+        let remaining = 100 - rounded.reduce(0, +)
+        guard (0...exact.count).contains(remaining) else { return nil }
+        let order = exact.indices.sorted {
+            let left = exact[$0] - Double(rounded[$0])
+            let right = exact[$1] - Double(rounded[$1])
+            return left == right ? $0 < $1 : left > right
+        }
+        for index in order.prefix(remaining) { rounded[index] += 1 }
+        return Shares(village: rounded[0], household: rounded[1], queen: rounded[2])
+    }
 }
 
 struct RiskStackedBar: View {
@@ -130,11 +147,12 @@ enum QueenFocusPresentation {
 
 /// Per-household breakdown for house cards, matching the Castle tab table.
 struct RiskFormulaBreakdown: View {
+    let influence: RiskInfluenceView?
     let formula: RiskFormulaView?
     @EnvironmentObject private var preferences: Preferences
 
     var body: some View {
-        if let shares = RiskFormulaPresentation.shares(formula: formula) {
+        if let shares = RiskFormulaPresentation.shares(influence: influence, fallback: formula) {
             VStack(alignment: .leading, spacing: 3) {
                 row(.blue, "risk.formula.village", "\(shares.village)%")
                 row(.orange, "risk.formula.household", "\(shares.household)%")
@@ -142,7 +160,8 @@ struct RiskFormulaBreakdown: View {
                 RiskStackedBar(shares: shares, width: 110)
             }
             .font(.caption)
-            .fixedSize(horizontal: true, vertical: false)
+        } else {
+            Text(DetailPresentation.unavailable(preferences)).font(.caption).foregroundStyle(.secondary)
         }
     }
 

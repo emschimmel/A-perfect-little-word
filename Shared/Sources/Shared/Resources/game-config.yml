@@ -460,6 +460,7 @@ cat:
 mood:
   moodBoostDurationMinutes: 360
   moodPenaltyDurationMinutes: 360
+  outgrownWorkSkillLevel: 20
   birthMoodPenaltyMultiplier: 0.75
   moodHappyProductionMultiplier: 1.1
   moodAngryProductionMultiplier: 0.9
@@ -518,3 +519,7 @@ risk:
   riskGeneralWeights: [3300, 2833, 2367, 1900, 1433, 967, 500]
   riskBirthChanceRange: 0.8
   riskEffectReference: 4.98
+  queenInfluencePerRiskStep: 0.005
+  villageShareAtVillageMaximum: 0.875
+  villageShareAtHouseholdMaximum: 0.0625
+  moodHouseholdInfluenceShift: 0.02

@@ -127,10 +127,17 @@ extension GameEngine {
                 case .plant: expectedFood = WorkRules.ObjectKind.plant.fullDayYield
                 default: expectedFood = 0
                 }
+                let ignoresMood = workDecision == .strict || workDecision == .veryStrict ||
+                    workDecision == .extremelyStrict
+                let overstockMood = level >= Balance.adulthoodSkillLevel &&
+                    (kind == .farm || kind.objectKind?.resource == .food) &&
+                    world.isHouseholdOverstocked(houseID: house.id, resource: .food)
                 candidates.append(.init(kind: kind, building: building,
                                         score: WorkRules.score(need, queenIntervenes: intervenes),
                                         ordinaryScore: WorkRules.score(ordinaryNeed, queenIntervenes: false),
-                                        level: level, blocked: blocked, expectedFood: expectedFood))
+                                        level: level, blocked: blocked, expectedFood: expectedFood,
+                                        unhappyWork: !ignoresMood && (overstockMood || level >= Balance.outgrownWorkSkillLevel),
+                                        survival: survivalWork, villageNeed: villageNeed))
             }
         }
         return (candidates, workDecision)

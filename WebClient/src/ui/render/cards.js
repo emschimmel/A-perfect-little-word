@@ -269,12 +269,15 @@ function houseCats(h, s) {
   }).join('');
 }
 
-function riskShares(formula) {
-  if (!formula || formula.scale <= 0) return null;
-  const weights = [formula.generalWeight, formula.householdWeight, formula.queenWeight];
+function riskShares(formula, influence = null) {
+  if (!influence && (!formula || formula.scale <= 0)) return null;
+  const weights = influence
+    ? [influence.village, influence.household, influence.queen]
+    : [formula.generalWeight, formula.householdWeight, formula.queenWeight];
+  const scale = influence ? 1 : formula.scale;
   if (weights.some((weight) => !Number.isFinite(weight) || weight < 0) ||
-      weights.reduce((sum, weight) => sum + weight, 0) !== formula.scale) return null;
-  const exact = weights.map((weight) => weight * 100 / formula.scale);
+      Math.abs(weights.reduce((sum, weight) => sum + weight, 0) - scale) > 1e-9) return null;
+  const exact = weights.map((weight) => weight * 100 / scale);
   const rounded = exact.map(Math.floor);
   const order = [0, 1, 2].sort((a, b) => (exact[b] - rounded[b]) - (exact[a] - rounded[a]) || a - b);
   const remaining = 100 - rounded.reduce((sum, value) => sum + value, 0);
@@ -289,8 +292,8 @@ function riskBar(shares) {
 
 const riskDot = (kind) => `<span class="risk-dot ${kind}"></span>`;
 
-function riskFormula(formula) {
-  const shares = riskShares(formula);
+function riskFormula(formula, influence) {
+  const shares = riskShares(formula, influence);
   if (!shares) return '';
   const row = (kind, key) => `<div class="row-head small">${riskDot(kind)}${esc(t(key))}<span class="spacer"></span><span class="mono">${shares[kind]}%</span></div>`;
   return `<div class="risk-breakdown" data-testid="risk-formula-line">
@@ -302,11 +305,14 @@ function riskFormula(formula) {
 }
 
 function riskTable(s) {
-  const shares = riskShares(s.riskFormula);
-  if (!shares) return `<div class="subtle">${esc(unavailable())}</div>`;
-  const rows = (s.houses || []).map((house) => `<tr><td>${esc(house.name)}</td>
+  if (!s.riskFormula && !(s.houses || []).some((house) => house.riskInfluence)) return `<div class="subtle">${esc(unavailable())}</div>`;
+  const rows = (s.houses || []).map((house) => {
+    const shares = riskShares(s.riskFormula, house.riskInfluence);
+    if (!shares) return `<tr><td>${esc(house.name)}</td><td colspan="4">${esc(unavailable())}</td></tr>`;
+    return `<tr><td>${esc(house.name)}</td>
     <td class="mono">${shares.village}%</td><td class="mono">${shares.household}%</td>
-    <td class="mono">${shares.queen}%</td><td>${riskBar(shares)}</td></tr>`).join('');
+    <td class="mono">${shares.queen}%</td><td>${riskBar(shares)}</td></tr>`;
+  }).join('');
   return `<table class="risk-table" data-testid="risk-formula-table"><thead><tr>
     <th>${esc(t('risk.formula.house'))}</th><th>${riskDot('village')}${esc(t('risk.formula.village'))}</th>
     <th>${riskDot('household')}${esc(t('risk.formula.household'))}</th><th>${riskDot('queen')}${esc(t('risk.formula.queen'))}</th>
@@ -348,7 +354,7 @@ function houseCard(h, s) {
         ${caption(t('house.card.riskSetting'))}
         ${riskSlider('house-risk', h.riskLevel, `data-house-id="${h.id}"`, 'house-risk')}
         ${caption(t('risk.formula.title'))}
-        ${riskFormula(s.riskFormula)}
+        ${riskFormula(s.riskFormula, h.riskInfluence)}
       </div>
       <div></div>
       <div class="row-head wrap"><button class="btn" data-testid="house-storage" data-action="house-storage" data-house-id="${h.id}" data-storage="chest" ${!h.visitorHouseStock ? 'disabled' : ''}><span class="btn-icon">🧰</span> ${esc(t('walk.storage.chest'))}</button>

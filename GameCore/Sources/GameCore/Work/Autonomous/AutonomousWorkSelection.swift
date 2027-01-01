@@ -6,11 +6,14 @@ enum AutonomousWorkSelection {
     struct Candidate {
         let kind: World.WorkKind
         let building: World.Building?
-        let score: Int
+        var score: Int
         let ordinaryScore: Int
         let level: Int
         let blocked: Bool
         var expectedFood: Int = 0
+        var unhappyWork: Bool = false
+        var survival: Bool = false
+        var villageNeed: Bool = false
     }
 
     struct Priorities {
@@ -20,6 +23,7 @@ enum AutonomousWorkSelection {
         let needsUpgradeWood: Bool
         let canCraftBricks: Bool
         var prioritizeFoodSale: Bool = false
+        var preferVillage: Bool = false
     }
 
     /// Keep a blocked preference only when no place in that field is free.
@@ -63,10 +67,31 @@ enum AutonomousWorkSelection {
         } else if !priorities.hungry, priorities.canCraftBricks,
                   scoreMatches.contains(where: { $0.kind == .craftStone }) {
             scoreMatches = scoreMatches.filter { $0.kind == .craftStone }
+        } else if priorities.preferVillage, scoreMatches.contains(where: \.villageNeed) {
+            scoreMatches = scoreMatches.filter(\.villageNeed)
         }
         if scoreMatches.allSatisfy({ [.hunting, .plant, .farm].contains($0.kind) }),
            let bestFood = scoreMatches.map(\.expectedFood).max() {
             scoreMatches = scoreMatches.filter { $0.expectedFood == bestFood }
+        }
+        if scoreMatches.contains(where: \.unhappyWork),
+           scoreMatches.contains(where: { !$0.unhappyWork }) {
+            let candidates = scoreMatches.sorted {
+                if $0.kind != $1.kind { return $0.kind.rawValue < $1.kind.rawValue }
+                return ($0.building?.id ?? 0) < ($1.building?.id ?? 0)
+            }
+            let weights = candidates.map {
+                Double($0.level) * ($0.unhappyWork ? Balance.moodAngryProductionMultiplier : 1)
+            }
+            let total = weights.reduce(0, +)
+            if total > 0 {
+                var roll = rng.nextUnit() * total
+                for (candidate, weight) in zip(candidates, weights) {
+                    if roll < weight { return candidate }
+                    roll -= weight
+                }
+                return candidates.last
+            }
         }
         let bestSkill = scoreMatches.map(\.level).max()!
         let tied = scoreMatches.filter { $0.level == bestSkill }.sorted {

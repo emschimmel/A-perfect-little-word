@@ -38,6 +38,8 @@ public struct GameConfig: Codable, Sendable, Equatable {
         try config.time_and_calendar.fair.validate(
             minutesPerDay: config.time_and_calendar.day.minutesPerDay,
             daysPerSeason: config.time_and_calendar.season_and_weather.daysPerSeason)
+        try config.risk.validate(householdWeights: config.housing_and_construction.housing.risk.riskHouseholdWeights)
+        try config.mood.validate(maximumWorkSkill: config.skills_and_school.skills.maximumWorkSkill)
         return config
     }
 
