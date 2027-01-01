@@ -63,9 +63,12 @@ struct VillageTables: View {
     var hasMoreEvents = false
     var loadMoreEvents: () -> Void = {}
     var followWorker: ((ID) -> Void)? = nil
+    var callWorker: ((ID) -> Void)? = nil
+    var localVisitorAvailable = true
     var goToQueen: (() -> Void)? = nil
     var goToJester: (() -> Void)? = nil
     let open: (String) -> Void
+    @State private var houseStorage: TableHouseStorage?
     @State private var severityFilter = ""
     @State private var kindFilter = ""
     @State private var expandedSkills: Set<ID> = []
@@ -146,10 +149,21 @@ struct VillageTables: View {
                 Button(preferences.text("Load more"), action: loadMoreEvents)
             }
         }
+        .sheet(item: $houseStorage) { storage in
+            WalkHouseStorageView(controller: controller, snapshot: controller.snapshot, houseID: storage.houseID,
+                                 generation: storage.generation,
+                                 session: WalkHouseStorageSession(isFood: storage.isFood, release: {}),
+                                 remoteParticipantID: nil, remoteTake: { _ in .failure(.contextChanged) },
+                                 contextIsValid: {
+                                     controller.gameGeneration == storage.generation && localVisitorAvailable && controller.visitorCommerceAvailable &&
+                                     controller.snapshot.houses.contains { $0.id == storage.houseID }
+                                 }, onReaction: { _, _ in }, dismiss: { houseStorage = nil }, embedded: true)
+        }
     }
     @ViewBuilder private func otherRows(width: CGFloat) -> some View {
         switch section {
         case .workers:
+            let callableAdultIDs = Set(TelephoneBoothLayout.callableAdults(in: snapshot).map(\.id))
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(sortedWorkers) { worker in
                     tablePanel {
@@ -164,6 +178,13 @@ struct VillageTables: View {
                                     }.font(.headline)
                                     if let mood = worker.mood {
                                         PersonMoodIndicator(mood: mood, preferences: preferences)
+                                    }
+                                    if let callWorker, callableAdultIDs.contains(worker.id) {
+                                        Button { callWorker(worker.id) } label: { Image(systemName: "phone.fill").foregroundStyle(.green) }
+                                            .buttonStyle(.plain)
+                                            .disabled(snapshot.isGameOver || !localVisitorAvailable)
+                                            .help(preferences.text("worker.action.phone"))
+                                            .accessibilityLabel(preferences.text("worker.action.phone"))
                                     }
                                     if let followWorker, !worker.isDead {
                                         Button { followWorker(worker.id) } label: { Image(systemName: "arrow.up.right.square") }
@@ -204,7 +225,7 @@ struct VillageTables: View {
                             }
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(preferences.text("Woont in")): \(DetailPresentation.home(worker, in: snapshot) ?? detailText("resident.home.none", preferences))")
-                                Text("\(preferences.text("Werkt in")): \(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("resident.work.none", preferences))")
+                                Text("\(preferences.text(DetailPresentation.workplaceLabelKey(worker, in: snapshot))): \(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("resident.work.none", preferences))")
                             }
                         }
                     }
@@ -245,8 +266,12 @@ struct VillageTables: View {
                         HStack {
                             HStack {
                                 Text("🐎").accessibilityHidden(true)
-                                Text(meadow.name).font(.headline)
+                                EditableTableName(name: meadow.name, enabled: controller.canRenameVillage) {
+                                    controller.rename(id: meadow.id, name: $0, isWorker: false).message
+                                }
+                                .fixedSize()
                             }
+                            .font(.headline)
                             Spacer()
                             Button { open("meadow:\(meadow.id)") } label: {
                                 Image(systemName: "arrow.up.right.square")
@@ -254,7 +279,19 @@ struct VillageTables: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(preferences.text("Open gebouw"))
                         }
-                        Text("\(preferences.text("meadow.list.horses")): \(meadow.horseNames.count)")
+                        HStack(alignment: .top, spacing: 18) {
+                            ForEach(Array(zip(meadow.horseIDs, meadow.horseNames)), id: \.0) { id, name in
+                                HStack(alignment: .top, spacing: 4) {
+                                    Text("🐎").accessibilityHidden(true)
+                                    EditableTableName(name: name, enabled: controller.canRenameVillage,
+                                                      minimumEditingWidth: 200) {
+                                        controller.renameMeadowHorse(id: id, name: $0).message
+                                    }
+                                    .frame(maxWidth: 250, alignment: .leading)
+                                }
+                                .fixedSize(horizontal: true, vertical: false)
+                            }
+                        }
                     }
                 }
             }
@@ -317,6 +354,63 @@ struct VillageTables: View {
                         Text("\(preferences.text("queen.card.food")): \(snapshot.queen.food)")
                     }
                 }
+                tablePanel {
+                    Text(preferences.text("queen.focus.title")).font(.headline)
+                    QueenStrictnessSlider(controller: controller, compact: true)
+                    LazyVGrid(columns: responsiveColumns, alignment: .leading, spacing: 8) {
+                        ForEach(QueenFocusPresentation.options) { option in
+                            let selected = snapshot.queen.focus == option.focus
+                            Button { controller.setQueenFocus(option.focus) } label: {
+                                Label(preferences.text(option.key), systemImage: option.icon)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(9)
+                                    .background(Color.accentColor.opacity(selected ? 0.25 : 0.06),
+                                                in: RoundedRectangle(cornerRadius: 8))
+                                    .overlay(RoundedRectangle(cornerRadius: 8)
+                                        .stroke(Color.accentColor.opacity(selected ? 0.9 : 0.2)))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!controller.canEditRisk)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                }
+                tablePanel {
+                    Text(preferences.text("risk.formula.title")).font(.headline)
+                    if let shares = RiskFormulaPresentation.shares(formula: snapshot.riskFormula) {
+                        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                            GridRow {
+                                Text(preferences.text("risk.formula.house"))
+                                HStack(spacing: 4) {
+                                    RiskLegendDot(color: .blue)
+                                    Text(preferences.text("risk.formula.village"))
+                                }
+                                HStack(spacing: 4) {
+                                    RiskLegendDot(color: .orange)
+                                    Text(preferences.text("risk.formula.household"))
+                                }
+                                HStack(spacing: 4) {
+                                    RiskLegendDot(color: .purple)
+                                    Text(preferences.text("risk.formula.queen"))
+                                }
+                                Text(preferences.text("risk.formula.bar"))
+                            }
+                            .font(.caption.bold()).foregroundStyle(.secondary)
+                            Divider()
+                            ForEach(orderedHouses) { house in
+                                GridRow {
+                                    Text(house.name).lineLimit(1)
+                                    Text("\(shares.village)%").monospacedDigit()
+                                    Text("\(shares.household)%").monospacedDigit()
+                                    Text("\(shares.queen)%").monospacedDigit()
+                                    RiskStackedBar(shares: shares)
+                                }
+                            }
+                        }
+                    } else {
+                        Text(DetailPresentation.unavailable(preferences)).foregroundStyle(.secondary)
+                    }
+                }
             }
         case .fair:
             FairTab(fair: snapshot.fair, day: snapshot.day, workers: snapshot.workers, controller: controller)
@@ -373,7 +467,7 @@ struct VillageTables: View {
             RiskSlider(value: snapshot.generalRiskLevel, label: preferences.text("village.risk.general"), enabled: controller.canEditRisk) {
                 _ = controller.setGeneralRisk($0)
             }.frame(width: 240)
-        }.help(preferences.text("Risk weights depend on queen strictness."))
+        }
     }
 
     private var workerSortControls: some View {
@@ -680,9 +774,13 @@ struct VillageTables: View {
         [GridItem(.adaptive(minimum: 210, maximum: .infinity), spacing: 14, alignment: .topLeading)]
     }
 
+    private var orderedHouses: [HouseView] {
+        snapshot.houses.sorted { $0.level == $1.level ? $0.name < $1.name : $0.level > $1.level }
+    }
+
     private var houseRows: some View {
         LazyVStack(alignment: .leading, spacing: 14) {
-            ForEach(snapshot.houses.sorted { $0.level == $1.level ? $0.name < $1.name : $0.level > $1.level }) { house in
+            ForEach(orderedHouses) { house in
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         EditableTableName(name: house.name, enabled: controller.canRenameVillage) {
@@ -706,8 +804,15 @@ struct VillageTables: View {
                                 HStack(alignment: .top, spacing: 5) {
                                     if let person { residentIcon(person) }
                                     else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
-                                    Text(person?.name ?? (index < house.residentNames.count ? house.residentNames[index] : "—"))
-                                        .fixedSize(horizontal: false, vertical: true)
+                                    if let person {
+                                        EditableTableName(name: person.name,
+                                                          enabled: controller.canRenameVillage && !person.isDead) {
+                                            controller.rename(id: person.id, name: $0, isWorker: true).message
+                                        }
+                                    } else {
+                                        Text(index < house.residentNames.count ? house.residentNames[index] : "—")
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                     if person?.isPregnant == true {
                                         Text(preferences.text("Pregnant"))
                                             .font(.caption)
@@ -750,18 +855,24 @@ struct VillageTables: View {
                             RiskSlider(value: house.riskLevel, label: "\(preferences.text("house.card.riskSetting")): \(house.name)", enabled: controller.canEditRisk) {
                                 _ = controller.setHouseholdRisk(houseID: house.id, $0)
                             }
-                            Text("\(preferences.text("house.card.risk")): \(house.effectiveRisk.formatted(.number.precision(.fractionLength(2))))")
-                                .help(preferences.text("Risk weights depend on queen strictness."))
+                            Text(preferences.text("risk.formula.title")).font(.caption.bold()).foregroundStyle(.secondary)
+                            RiskFormulaBreakdown(formula: snapshot.riskFormula)
                         }
+                        // Second grid row: actions sit under their own column at one shared height.
+                        Color.clear.frame(height: 0)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { houseStorageButtons(house) }
+                            VStack(alignment: .leading, spacing: 6) { houseStorageButtons(house) }
+                        }
+                        AddCatButton(controller: controller, houseID: house.id,
+                                     count: DetailPresentation.catCount(in: house, snapshot: snapshot))
+                        Color.clear.frame(height: 0)
                     }
                     HStack(alignment: .top, spacing: 14) {
                         Label("\(preferences.text("Vandaag door bewoners verzameld of geproduceerd")): \(DetailPresentation.productionText(house.collectedToday, preferences: preferences))", systemImage: "shippingbox")
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .help(preferences.text("Wat de bewoners vandaag hebben verzameld of geproduceerd; dit is niet de huidige voorraad."))
-                        AddCatButton(controller: controller, houseID: house.id,
-                                     count: DetailPresentation.catCount(in: house, snapshot: snapshot))
-                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     birthConsideration(house)
                         .padding(.top, 6)
@@ -771,6 +882,22 @@ struct VillageTables: View {
                 .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
             }
         }
+    }
+
+    @ViewBuilder private func houseStorageButtons(_ house: HouseView) -> some View {
+            ForEach([false, true], id: \.self) { isFood in
+                Button {
+                    houseStorage = TableHouseStorage(houseID: house.id, isFood: isFood, generation: controller.gameGeneration)
+                } label: {
+                    Label {
+                        Text(preferences.text(isFood ? "walk.storage.fridge" : "walk.storage.chest"))
+                    } icon: {
+                        Image(systemName: isFood ? "refrigerator.fill" : "shippingbox.fill")
+                            .foregroundStyle(isFood ? Color.cyan : Color.brown)
+                    }
+                }
+                .disabled(!localVisitorAvailable || !controller.visitorCommerceAvailable || house.visitorHouseStock == nil)
+            }
     }
 
     private func birthConsideration(_ house: HouseView) -> some View {
@@ -1200,6 +1327,7 @@ struct EditableTableName: View {
     var singleLine = false
     var saveOnOutsideClick = false
     var cancelButtonOnly = false
+    var minimumEditingWidth: CGFloat = 0
     let save: (String) -> String?
     @State private var editing = false
     @State private var draft = ""
@@ -1211,7 +1339,7 @@ struct EditableTableName: View {
             if editing {
                 HStack(spacing: 3) {
                     TextField(preferences.text("rename.input.name"), text: $draft)
-                        .frame(minWidth: singleLine ? 160 : 0)
+                        .frame(minWidth: max(minimumEditingWidth, singleLine ? 160 : 0))
                         .focused($focused)
                         .onSubmit(commit)
                     if cancelButtonOnly {
@@ -1385,8 +1513,10 @@ struct AddCatButton: View {
                 if let count {
                     Text("\(count) / 5").font(.caption).foregroundStyle(.secondary)
                 }
-                Button(preferences.text("Kat toevoegen")) {
+                Button {
                     result = controller.addCat(houseID: houseID)
+                } label: {
+                    Label { Text(preferences.text("Kat toevoegen")) } icon: { Text("🐈‍⬛").font(.caption) }
                 }
                 .disabled(!controller.canAddCat(houseID: houseID))
                 .help(preferences.text("Voeg gratis een kat toe aan dit huis."))
@@ -1440,13 +1570,20 @@ private struct CoopAddControls: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button(preferences.text("Haan toevoegen")) {
+            Button {
                 report(controller.addCoopAnimal(coopID: coop.buildingID, animal: .rooster))
+            } label: {
+                Label { Text(preferences.text("Haan toevoegen")) } icon: { RoosterIcon() }
             }.disabled(!controller.canAddCoopAnimal(coopID: coop.buildingID, animal: .rooster))
-            Button(preferences.text("Hen toevoegen")) {
+            Button {
                 report(controller.addCoopAnimal(coopID: coop.buildingID, animal: .hen))
+            } label: {
+                Label { Text(preferences.text("Hen toevoegen")) } icon: { HenIcon() }
             }.disabled(!controller.canAddCoopAnimal(coopID: coop.buildingID, animal: .hen))
-            Menu(preferences.text("Kuiken toevoegen")) {
+            Label { Text("\(detailText("action.addChick", preferences)):") } icon: { Text("🐤") }
+                .foregroundStyle(mothers.isEmpty ? .secondary : .primary)
+                .padding(.leading, 8)
+            Menu {
                 ForEach(Array(mothers.enumerated()), id: \.offset) { _, mother in
                     if let id = mother.id {
                         let name = mothers.filter { $0.name == mother.name }.count > 1 ? "\(mother.name) (#\(id))" : mother.name
@@ -1455,7 +1592,12 @@ private struct CoopAddControls: View {
                         }
                     }
                 }
-            }.disabled(mothers.isEmpty)
+            } label: {
+                Text(detailText("coop.chick.pickMother", preferences))
+            }
+            .fixedSize()
+            .accessibilityLabel(detailText("action.addChick", preferences))
+            .disabled(mothers.isEmpty)
              .help(preferences.text("Kies een aanwezige hen als moeder."))
         }
     }
@@ -1590,4 +1732,11 @@ private struct HenIcon: View {
 
 @MainActor func eventSummary(_ event: GameEventView, preferences: Preferences) -> String {
     EventPresentation.summary(event, preferences: preferences)
+}
+
+private struct TableHouseStorage: Identifiable {
+    let id = UUID()
+    let houseID: ID
+    let isFood: Bool
+    let generation: Int
 }

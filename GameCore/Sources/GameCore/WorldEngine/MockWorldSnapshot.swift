@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 94; illustrative village data.
+// Mock snapshot for contract schemaVersion 96; illustrative village data.
 //
 
 import Foundation
@@ -13,7 +13,7 @@ public enum MockWorldSnapshot {
 
         func worker(_ id: ID, _ name: String, _ sex: Sex, _ kind: WorkerKind, _ activity: WorkerActivity,
                     _ text: String, home: ID, homeName: String, skills: [SkillLevel],
-                    atSchool: Bool = false, study: Skill? = nil, mood: MoodView? = nil,
+                    atSchool: Bool = false, study: Skill? = nil, mood: MoodView? = .neutral,
                     parents: [ID]? = nil, familyHome: ID? = nil, adoptiveHome: ID? = nil) -> WorkerView {
             WorkerView(id: id, name: name, sex: sex, kind: kind, age: kind == .child ? skills.map(\.level).max() : nil,
                        isDead: false, activity: activity, activityText: text, skills: skills,
@@ -116,7 +116,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 94, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 96, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,
@@ -186,6 +186,7 @@ public enum MockWorldSnapshot {
                                       EventFact(key: "buildingType", text: BuildingType.farmPlants.rawValue, number: nil, entityID: nil)]),
             ],
             latestEventID: 2, isGameOver: false, savedAt: nil)
+        snapshot.riskFormula = RiskFormulaView(generalWeight: 3300, householdWeight: 5000, queenWeight: 1700, scale: 10000)
         snapshot.squareFootpaths = StarterLayout.sorted(StarterLayout.starterFootpaths)
         snapshot.hotel = VisitorHotelState(position: GridPoint(x: 6, y: 12),
             entranceRoad: GridPoint(x: 7, y: 12), nextRoom: 1, booking: nil,
@@ -194,6 +195,14 @@ public enum MockWorldSnapshot {
         // is nil until the engine's active saved feast state exists.
         snapshot.feast = nil
         snapshot.fair = FairView(wallet: 0, editionStartDays: [], isFairWeek: false, isOpen: false,
+            residentCount: 4, minimumResidents: Balance.fairMinimumResidents, daysUntilNextEdition: 60,
+            admissionPrice: Balance.fairAdmissionPrice,
+            admissionPriceMinimum: Balance.fairAdmissionPriceMinimum,
+            admissionPriceMaximum: Balance.fairAdmissionPriceMaximum,
+            parkVisitorsThisEdition: nil, parkVisitorsTotal: 0,
+            parkVisitorsNow: 0, secondStallVisitorThreshold: Balance.fairSecondStallVisitorThreshold,
+            stallProducts: [FairFoodStallProductView(side: .west, product: .popcorn),
+                            FairFoodStallProductView(side: .east, product: .fries)],
             souvenirPrices: FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice),
             siteAvailability: FairSiteAvailabilityView(status: .outsideFairWeek, site: nil),
             statistics: FairStatisticsView(editions: [],
@@ -202,7 +211,8 @@ public enum MockWorldSnapshot {
                 }, foodStalls: [], foodSalesAvailable: false),
             attractionNames: FairAttractionNames(), foodStalls: [],
             residentRides: FairResidentRidesView(active: nil),
-            stallNames: FairStallNames(), souvenirSales: FairSouvenirSales(allTimeKnown: true))
+            stallNames: FairStallNames(), souvenirStallName: nil,
+            souvenirSales: FairSouvenirSales(allTimeKnown: true))
         snapshot.castleClearance = StarterLayout.sorted(
             StarterLayout.castleBuffer(around: StarterLayout.main).subtracting(StarterLayout.starterRoads))
         return snapshot

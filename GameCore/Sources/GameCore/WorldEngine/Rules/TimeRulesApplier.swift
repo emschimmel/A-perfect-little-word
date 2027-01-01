@@ -40,5 +40,7 @@ enum TimeRulesApplier {
         Balance.fairSouvenirPurchaseChance = config.souvenirPurchaseChance
         Balance.fairFoodStaffPayment = config.foodStaffPayment
         Balance.fairResidentRideMinutes = config.residentRideMinutes
+        Balance.fairMinimumResidents = config.minimumResidents
+        Balance.fairSecondStallVisitorThreshold = config.secondStallVisitorThreshold
     }
 }

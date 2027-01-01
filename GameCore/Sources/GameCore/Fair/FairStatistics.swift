@@ -189,8 +189,8 @@ extension GameEngine {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard count > 0 else { return .failure(.invalidAttractionState) }
-        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute),
-              let edition = WorldCalendar.fairEditionStartDay(day: world.day) else {
+        guard world.isFairOpen,
+              let edition = world.fairEditionStartDay else {
             return .failure(.fairClosed)
         }
         guard var fair = world.fairState,
@@ -270,7 +270,8 @@ extension FairState {
     private mutating func recordCount(id: ID, day: Int, minute: Int, isFood: Bool)
         -> Result<Void, FairStatisticsError> {
         guard WorldCalendar.isFairOpen(day: day, minute: minute),
-              let start = WorldCalendar.fairEditionStartDay(day: day) else {
+              let start = WorldCalendar.fairEditionStartDay(day: day),
+              editionDecisions.first(where: { $0.startDay == start })?.held != false else {
             return .failure(.fairClosed)
         }
         guard id > 0 else { return .failure(.invalidID) }

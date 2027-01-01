@@ -96,6 +96,17 @@ enum DetailPresentation {
         return "\(name) (\(type))"
     }
 
+    /// Pupils learning at school read "Studeert in"; teachers keep "Werkt in".
+    static func isStudying(_ worker: WorkerView, in snapshot: WorldSnapshot) -> Bool {
+        guard let school = snapshot.school, !school.teacherIDs.contains(worker.id) else { return false }
+        if school.pupilIDs.contains(worker.id) { return true }
+        return worker.workplaceID == school.buildingID && worker.age != nil
+    }
+
+    static func workplaceLabelKey(_ worker: WorkerView, in snapshot: WorldSnapshot) -> String {
+        isStudying(worker, in: snapshot) ? "resident.school.label" : "resident.workplace.label"
+    }
+
     static func catCount(in house: HouseView, snapshot: WorldSnapshot) -> Int? {
         if let count = house.catCount { return count }
         return cats(in: house, snapshot: snapshot)?.count

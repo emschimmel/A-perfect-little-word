@@ -169,7 +169,7 @@ extension World {
         let now = absoluteMinute
         if let until = person.moodBoostUntilMinute, until > now { return .happy }
         if let until = person.moodPenaltyUntilMinute, until > now { return .angry }
-        return nil
+        return .neutral
     }
 
     func resolvedQueenMood() -> MoodView? {
@@ -183,8 +183,7 @@ extension World {
             return queenGoodMood ? .neutral : .angry
         }
         // D-822: jester gives boost but not automatically fully happy on its own.
-        if queenGoodMood { return .neutral }
-        return nil
+        return .neutral
     }
 
     // D-825/D-827: chest/fridge transfer mood reaction (post-mutation state).

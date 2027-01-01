@@ -6,6 +6,7 @@ struct FairFoodAndSouvenirTests {
     @Test func eachFairEditionHasAtLeastOneFoodStall() throws {
         var world = World(seed: 2)
         world.day = 61
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         for day in [61, 62, 63, 64, 65, 66, 67, 141] {
             engine.world.day = day
@@ -24,6 +25,7 @@ struct FairFoodAndSouvenirTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.dinnerMinute - 10
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         let adult = engine.world.people[0].id
         let homeID = try #require(engine.world.people[0].homeID)
@@ -124,6 +126,7 @@ struct FairFoodAndSouvenirTests {
         var world = World(seed: 2)
         world.day = 62
         world.fairState = nil
+        addFairEligibleResidents(&world)
         let restored = GameEngine(world: world)
         #expect(restored.snapshot.fair?.souvenirSales?.allTimeKnown == false)
         #expect(restored.snapshot.fair?.souvenirSales?.edition == nil)

@@ -64,6 +64,7 @@
 "fair.visit.total" = "Total";
 "fair.visitors.title" = "Statistiques des visiteurs";
 "fair.visitors.count" = "Visiteurs du parc";
+"fair.souvenir.stall" = "Stand de souvenirs";
 "fair.stalls.title" = "Stands de nourriture";
 "fair.stall.portions" = "Portions servies";
 "fair.stall.replacement" = "Remplaçant (nom inconnu)";
@@ -631,6 +632,7 @@
 "table.title.workers" = "Travailleurs";
 "resident.detail.workplace" = "Lieu de travail";
 "resident.workplace.label" = "Travaille à";
+"resident.school.label" = "Étudie à";
 "action.clear" = "Effacer";
 "chat.settings.clear" = "Effacer la sélection";
 "house.room.living" = "Salon";
@@ -1338,6 +1340,7 @@
 "action.addHen" = "Ajouter une poule";
 "action.addChick" = "Ajouter un poussin";
 "coop.chick.motherHint" = "Choisissez une poule présente comme mère.";
+"coop.chick.pickMother" = "Choisir la mère…";
 "chicken.error.edit" = "La modification des poules n'est pas disponible pour le moment.";
 "animal.error.editSave" = "L'animal a été modifié, mais l'enregistrement a échoué.";
 "animal.error.missing" = "L'animal n'existe plus.";
@@ -1557,3 +1560,30 @@
 "web.loading" = "Chargement…";
 "web.detail.empty" = "Sélectionnez un élément sur la carte ou dans un onglet.";
 "web.game.none" = "Ouvrez une partie depuis les Réglages.";
+
+"worker.action.phone" = "Appeler le résident";
+"fair.residents.tooFew" = "Trop peu d'habitants pour la fête foraine : %lld sur %lld";
+"fair.stall.product" = "Vend";
+"fair.stall.opensAbove" = "Fermé – ouvre au-delà de %lld visiteurs";
+"fair.stall.open" = "Ouvert";
+"fair.visitors.now" = "Dans le parc";
+"fair.food.popcorn" = "Pop-corn";
+"fair.food.skewers" = "Brochettes de poulet";
+"fair.food.iceCream" = "Glaces";
+"fair.food.fries" = "Frites";
+"queen.focus.title" = "Orientation de la reine";
+"queen.focus.none" = "Aucune";
+"queen.focus.residents" = "Plus d'habitants";
+"queen.focus.farms" = "Construire des fermes";
+"queen.focus.learning" = "Apprendre davantage";
+"risk.formula.title" = "Impact par foyer";
+"risk.formula.bar" = "Formule";
+"risk.formula.line" = "Village %lld × %lld%% + foyer %lld × %lld%% + reine 0 × %lld%% = %@";
+"risk.formula.caption" = "0% = prudent, 100% = risque maximal : plus d'enfants, moins d'attention à la nourriture et à l'argent. La répartition change avec la sévérité de la reine.";
+"risk.formula.weights" = "Risque de la maison = village %lld%% + foyer %lld%% + reine %lld%%. Chaque part compte selon la position de son curseur ; la part de la reine reste toujours vide et atténue le risque.";
+"risk.formula.house" = "Maison";
+"risk.formula.village" = "Village";
+"risk.formula.household" = "Foyer";
+"risk.formula.queen" = "Reine";
+"risk.formula.effective" = "Risque";
+"risk.formula.share" = "%lld%% sur %lld%%";

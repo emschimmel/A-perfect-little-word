@@ -64,6 +64,7 @@
 "fair.visit.total" = "Totaal";
 "fair.visitors.title" = "Bezoekersstatistieken";
 "fair.visitors.count" = "Parkbezoekers";
+"fair.souvenir.stall" = "Souvenirkraam";
 "fair.stalls.title" = "Eetkramen";
 "fair.stall.portions" = "Uitgedeelde porties";
 "fair.stall.replacement" = "Vervanger (naam onbekend)";
@@ -638,6 +639,7 @@
 "table.title.workers" = "Werkers";
 "resident.detail.workplace" = "Werkplek";
 "resident.workplace.label" = "Werkt in";
+"resident.school.label" = "Studeert in";
 "action.clear" = "Wis";
 "chat.settings.clear" = "Wis selectie";
 "house.room.living" = "Woonkamer";
@@ -1338,6 +1340,7 @@
 "action.addHen" = "Hen toevoegen";
 "action.addChick" = "Kuiken toevoegen";
 "coop.chick.motherHint" = "Kies een aanwezige hen als moeder.";
+"coop.chick.pickMother" = "Kies moeder…";
 "chicken.error.edit" = "Kippen aanpassen is nu niet beschikbaar.";
 "animal.error.editSave" = "Het dier is aangepast, maar opslaan is mislukt.";
 "animal.error.missing" = "Het dier bestaat niet meer.";
@@ -1557,3 +1560,30 @@
 "web.loading" = "Laden…";
 "web.detail.empty" = "Selecteer iets op de kaart of in een tabblad.";
 "web.game.none" = "Open een spel via Instellingen.";
+
+"worker.action.phone" = "Bel bewoner";
+"fair.residents.tooFew" = "Te weinig inwoners voor de kermis: %lld van %lld";
+"fair.stall.product" = "Verkoopt";
+"fair.stall.opensAbove" = "Gesloten – opent bij meer dan %lld parkbezoekers";
+"fair.stall.open" = "Open";
+"fair.visitors.now" = "Nu in het park";
+"fair.food.popcorn" = "Popcorn";
+"fair.food.skewers" = "Kipspiesjes";
+"fair.food.iceCream" = "IJsjes";
+"fair.food.fries" = "Patat";
+"queen.focus.title" = "Sturing van de koningin";
+"queen.focus.none" = "Geen";
+"queen.focus.residents" = "Meer inwoners";
+"queen.focus.farms" = "Bouw boerderijen";
+"queen.focus.learning" = "Meer leren";
+"risk.formula.title" = "Impact per huishouden";
+"risk.formula.bar" = "Formule";
+"risk.formula.line" = "Dorp %lld × %lld%% + huishouden %lld × %lld%% + koningin 0 × %lld%% = %@";
+"risk.formula.caption" = "0% = voorzichtig, 100% = maximaal risico: meer kinderen, minder letten op eten en geld. De verdeling verandert met de strengheid van de koningin.";
+"risk.formula.weights" = "Risico van een huis = dorp %lld%% + huishouden %lld%% + koningin %lld%%. Elk deel telt mee naar hoe ver de schuif staat; het deel van de koningin blijft altijd leeg en dempt zo het risico.";
+"risk.formula.house" = "Huis";
+"risk.formula.village" = "Dorp";
+"risk.formula.household" = "Huishouden";
+"risk.formula.queen" = "Koningin";
+"risk.formula.effective" = "Risico";
+"risk.formula.share" = "%lld%% van %lld%%";

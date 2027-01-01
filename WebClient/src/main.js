@@ -4,7 +4,7 @@ import { i18n } from './i18n.js';
 import { createMap3D } from './map3d.js';
 import { state, gameConfig } from './state.js';
 import { el } from './ui/dom.js';
-import { t, fmtTime, seasonName, esc, buildingTypeName, strictnessLevels, strictnessName, strictnessInfo } from './ui/format.js';
+import { t, fmtTime, seasonName, esc, buildingTypeName, skillName, strictnessLevels, strictnessName, strictnessInfo } from './ui/format.js';
 import { renderAll } from './ui/render/tables.js';
 import { renderEvents, isEventSubscribed, EVENT_KINDS, typeLabel, eventSummary, effectiveSeverity } from './ui/render/events.js';
 import { renderDetails } from './ui/render/details.js';
@@ -425,10 +425,21 @@ function renderSpeed() {
 
 function applySnapshot(responseOrSnapshot) {
   const snapshot = responseOrSnapshot.snapshot ?? responseOrSnapshot;
-  if (responseOrSnapshot.snapshot) state.fairPresentation = responseOrSnapshot.fairPresentation ?? state.fairPresentation;
+  if (responseOrSnapshot.snapshot) {
+    state.fairPresentation = responseOrSnapshot.fairPresentation ?? state.fairPresentation;
+    state.visitorInventory = responseOrSnapshot.visitorInventory ?? null;
+    state.foodItemPoints = responseOrSnapshot.foodItemPoints ?? {};
+    state.craftedItemKinds = responseOrSnapshot.craftedItemKinds ?? {};
+  }
+  const newspaperButton = document.getElementById('map-newspaper');
+  const huntButton = document.getElementById('map-hunt');
+  if (newspaperButton) newspaperButton.hidden = !snapshot.newspaper;
+  if (huntButton) huntButton.hidden = !snapshot.scavengerHuntEnabled;
   state.snapshot = snapshot;
-  if (typeof snapshot.isPaused === 'boolean') state.isPaused = snapshot.isPaused;
-  if (typeof snapshot.speed === 'number' && Number.isFinite(snapshot.speed)) state.speed = snapshot.speed;
+  // The web session owns pause/speed; the engine snapshot values do not reflect it.
+  const clock = responseOrSnapshot?.snapshot ? responseOrSnapshot : null;
+  if (typeof clock?.isPaused === 'boolean') state.isPaused = clock.isPaused;
+  if (typeof clock?.speed === 'number' && Number.isFinite(clock.speed)) state.speed = clock.speed;
   renderTopBar(snapshot);
   renderGameSettings();
   map3d.renderSnapshot(snapshot, state.selection);
@@ -466,8 +477,12 @@ function clearActiveState() {
   stopTickLoop();
   closeSocket();
   state.activeGameID = '';
+  document.getElementById('web-feature-modal')?.close();
   state.snapshot = null;
   state.fairPresentation = null;
+  state.visitorInventory = null;
+  state.foodItemPoints = {};
+  state.craftedItemKinds = {};
   state.selection = null;
   state.events = [];
   state.eventsCursor = null;
@@ -1013,6 +1028,12 @@ async function handleAction(btn) {
       if (form) closeFairEditor(form);
       return;
     }
+    case 'house-storage':
+      showStorage(Number(btn.dataset.houseId), btn.dataset.storage);
+      return;
+    case 'queen-focus':
+      await runCommand({ type: 'setQueenFocus', focus: btn.dataset.focus });
+      return;
     case 'open-entity': {
       const kind = btn.dataset.kind;
       const id = kind === 'castle' ? (s.castle?.id ?? 1) : btn.dataset.id;
@@ -1080,6 +1101,142 @@ async function handleAction(btn) {
   }
 }
 
+async function runConfirmedCommand(command) {
+  const gameID = state.activeGameID, sessionID = state.sessionID;
+  try {
+    const response = await api.command(gameID, sessionID, command);
+    if (gameID !== state.activeGameID || sessionID !== state.sessionID) return false;
+    if (response?.snapshot) applySnapshot(response);
+    return true;
+  } catch (error) { reportError(error); return false; }
+}
+
+function openWebModal(title, body) {
+  document.getElementById('web-feature-modal')?.remove();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'web-feature-modal';
+  dialog.className = 'web-modal';
+  dialog.innerHTML = `<div class="row-head"><strong>${esc(title)}</strong><span class="spacer"></span><button class="icon-btn" data-modal-close aria-label="${esc(t('action.close'))}">×</button></div><div>${body}</div>`;
+  document.body.append(dialog);
+  dialog.querySelector('[data-modal-close]').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+  return dialog;
+}
+
+function itemName(item) {
+  return item.foodKind ? t(`food.kind.${item.foodKind}`) : item.craftedSubtype ? t(`news.item.${item.craftedSubtype}`) : t(`walk.item.${item.kind}`);
+}
+
+function showStorage(houseID, storage) {
+  const house = state.snapshot?.houses?.find((h) => h.id === houseID);
+  const stock = house?.visitorHouseStock;
+  if (!stock) return;
+  const bag = state.visitorInventory ?? [];
+  const food = storage === 'fridge';
+  const entries = new Map();
+  const add = (kind, foodKind, craftedSubtype, amount, carried = false) => {
+    const key = `${kind}|${foodKind ?? ''}|${craftedSubtype ?? ''}`;
+    if (!entries.has(key)) entries.set(key, { kind, foodKind, craftedSubtype, home: 0, bag: 0 });
+    const row = entries.get(key);
+    if (carried) row.bag += amount; else row.home += amount;
+  };
+  if (food) {
+    for (const item of stock.foodInventory?.amounts ?? []) {
+      const points = state.foodItemPoints[item.kind];
+      if (points) add('food', item.kind, null, Math.floor(item.quantity / points));
+    }
+  } else {
+    for (const item of stock.amounts ?? []) {
+      if (item.kind !== 'food' && !(stock.craftedAmounts && Object.values(state.craftedItemKinds).includes(item.kind))) add(item.kind, null, null, item.quantity);
+    }
+    for (const item of stock.craftedAmounts ?? []) {
+      const kind = state.craftedItemKinds[item.subtype];
+      if (kind) add(kind, null, item.subtype, item.quantity);
+    }
+  }
+  for (const item of bag) if ((item.kind === 'food') === food) add(item.kind, item.kind === 'food' ? (item.foodKind ?? 'bread') : null, item.craftedSubtype, 1, true);
+  const rows = [...entries.values()].filter((row) => row.home || row.bag);
+  const content = `<p>${esc(house.name)}</p><p>${esc(t('walk.storage.house'))} / ${esc(t('visitor.storage.bagTitle'))}</p>
+    ${state.visitorInventory == null ? `<p>${esc(t('visitor.bag.legacyBuyInfo'))}</p><button class="btn" data-create-bag>${esc(t('visitor.bag.create'))}</button>` : ''}
+    ${food && !stock.foodInventory ? `<p>${esc(t('detail.value.unavailable'))}</p>` : ''}
+    ${!rows.length ? `<p>${esc(t('walk.storage.empty'))}</p>` : rows.map((row, i) => `<div class="storage-row"><span>${esc(itemName(row))}: ${row.home} / ${row.bag}</span><input type="number" min="1" step="1" value="1" aria-label="${esc(t('walk.quantity.label'))}"><button class="btn" data-transfer="take" data-index="${i}" ${!row.home || state.visitorInventory == null ? 'disabled' : ''}>${esc(t('walk.storage.take'))}</button><button class="btn" data-transfer="deposit" data-index="${i}" ${!row.bag ? 'disabled' : ''}>${esc(t('walk.storage.deposit'))}</button></div>`).join('')}
+    ${!food && stock.unidentifiedGoods ? `<p>${esc(t('walk.storage.unidentified'))}: ${stock.unidentifiedGoods}</p>` : ''}`;
+  const dialog = openWebModal(food ? t('walk.storage.fridge') : t('walk.storage.chest'), content);
+  dialog.querySelector('[data-create-bag]')?.addEventListener('click', async () => {
+    if (await runConfirmedCommand({ type: 'initializeVisitorInventory' })) showStorage(houseID, storage);
+  });
+  dialog.querySelectorAll('[data-transfer]').forEach((button) => button.addEventListener('click', async () => {
+    const row = rows[Number(button.dataset.index)];
+    const quantity = Number(button.parentElement.querySelector('input').value);
+    const take = button.dataset.transfer === 'take';
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > (take ? row.home : row.bag)) { reportError(new Error(t('walk.quantity.invalid'))); return; }
+    dialog.querySelectorAll('button, input').forEach((control) => { control.disabled = true; });
+    const ok = await runConfirmedCommand({ type: take ? 'visitorTakeHouseStock' : 'visitorDepositHouseStock', houseID, kind: row.kind, quantity, foodKind: row.foodKind, craftedSubtype: row.craftedSubtype });
+    if (ok) showStorage(houseID, storage); else if (dialog.isConnected) showStorage(houseID, storage);
+  }));
+}
+
+function showBackpack() {
+  const bag = state.visitorInventory;
+  const items = new Map();
+  for (const item of bag ?? []) { const name = itemName(item); items.set(name, (items.get(name) ?? 0) + 1); }
+  const dialog = openWebModal(t('visitor.storage.bagTitle'), bag == null
+    ? `<p>${esc(t('visitor.bag.legacyBuyInfo'))}</p><button class="btn" data-create-bag>${esc(t('visitor.bag.create'))}</button>`
+    : items.size ? [...items].map(([name, count]) => `<p>${esc(name)}: ${count}</p>`).join('') : `<p>${esc(t('inventory.empty'))}</p>`);
+  dialog.querySelector('[data-create-bag]')?.addEventListener('click', async () => { if (await runConfirmedCommand({ type: 'initializeVisitorInventory' })) showBackpack(); });
+}
+
+function showNewspaper() {
+  const s = state.snapshot, issue = s?.newspaper;
+  if (!issue) return;
+  const stories = issue.storyEvents ?? (issue.storyEvent ? [issue.storyEvent] : []);
+  let body = stories.length ? stories.map((event) => `<p><strong>${esc(typeLabel(event.kind))}</strong><br>${esc(eventSummary(event, s))}</p>`).join('') : `<p>${esc(t('news.empty'))}</p>`;
+  body += `<h3>${esc(t('news.adverts'))}</h3>`;
+  if (issue.hasFairAdvertisement) body += `<p>${esc(t('news.fairAd'))}</p>`;
+  if (issue.upcomingFeastDay != null) body += `<p>${esc(t('news.feastAd', issue.upcomingFeastDay))}</p>`;
+  for (const r of issue.restaurantAdvertisements ?? []) body += `<p>${esc(t('news.restaurantAd', r.restaurantName))}</p>`;
+  if (issue.advertisements) {
+    if (!issue.advertisements.length) body += `<p>${esc(t('news.adsEmpty'))}</p>`;
+    for (const ad of issue.advertisements) {
+      const product = ad.subtype ? t(`news.item.${ad.subtype}`) : t(`walk.item.${ad.product}`);
+      body += `<p>${esc(t(ad.isQueen ? 'news.queenOffer' : ad.kind === 'offer' ? 'news.productOffer' : 'news.productRequest', [ad.isQueen ? s.queen.name : ad.houseName, ad.amount, product]))}</p>`;
+    }
+  } else if (issue.foodAdvertisements) {
+    if (!issue.foodAdvertisements.length) body += `<p>${esc(t('news.adsEmpty'))}</p>`;
+    for (const ad of issue.foodAdvertisements) body += `<p>${esc(t(ad.kind === 'offer' ? 'news.foodOffer' : 'news.foodRequest', [ad.houseName, ad.amount]))}</p>`;
+  } else body += `<p>${esc(t('news.adsUnknown'))}</p>`;
+  openWebModal(t('news.title', s.villageName ?? ''), body);
+}
+
+function showHunt() {
+  const s = state.snapshot, hunt = s?.scavengerHunt;
+  if (!s?.scavengerHuntEnabled) return;
+  let body = `<p>${esc(t('hunt.openCount', hunt?.quests?.filter((q) => !q.isCompleted).length ?? 0))}</p>`;
+  if (hunt?.quests?.length) body += hunt.quests.map((q) => {
+    let label = t(q.displayKey);
+    if (q.kind === 'collect' && q.itemKind) label = t('hunt.quest.collect', t(`walk.item.${q.itemKind}`));
+    else if (q.kind === 'doAction') {
+      const person = s.workers?.find((w) => w.id === q.targetID)?.name ?? `#${q.targetID}`;
+      if (['call', 'goHome'].includes(q.targetKey)) label = t(q.targetKey === 'call' ? 'hunt.quest.call' : 'hunt.quest.goHome', person);
+      else if (q.targetKey === 'gift' && q.itemKind) label = t(q.displayKey, [t(`walk.item.${q.itemKind}`), person]);
+      else if (q.targetKey === 'animal') label = t('hunt.quest.namedAnimal', s.animals?.find((a) => a.id === q.targetID)?.name ?? s.coops?.flatMap((c) => c.animals ?? []).find((a) => a.id === q.targetID)?.name ?? `#${q.targetID}`);
+      else if (q.targetKey?.startsWith('work:')) {
+        const [, task, workplace, skill] = q.targetKey.split(':');
+        const building = s.buildings?.find((b) => String(b.id) === workplace);
+        label = `${t('hunt.quest.order', person)}: ${t(`walk.workTask.${task}`)}${building ? ` · ${building.name ?? buildingTypeName(building.type)}` : ''}${skill ? ` · ${skillName(skill)}` : ''}`;
+      } else if (q.targetKey?.startsWith('farmAnimal:')) {
+        const index = Number(q.targetKey.split(':')[2]);
+        const building = s.buildings?.find((b) => b.id === q.targetID);
+        label = t('hunt.quest.farmAnimalAt', [index + 1, building?.name ?? `#${q.targetID}`]);
+      }
+    }
+    return `<p>${q.isCompleted ? '✅' : '⬜'} ${esc(label)}</p>`;
+  }).join('');
+  else body += `<p>${esc(t(hunt?.generationBlockers?.length ? 'hunt.generation.error' : 'hunt.nextSunrise'))}</p>`;
+  openWebModal(t('hunt.panel.title'), body);
+}
+
 function wireDocument() {
   document.addEventListener('submit', (e) => {
     const form = e.target?.closest?.('form[data-fair-editor]');
@@ -1113,10 +1270,15 @@ function wireDocument() {
     const btn = e.target?.closest?.('[data-action]');
     if (btn && (btn.tagName === 'BUTTON' || btn.tagName === 'A')) void handleAction(btn);
   });
+  document.addEventListener('focusout', (e) => {
+    if (e.target?.matches?.('[data-action="castle-strictness"]')) rerenderCards();
+  });
   document.addEventListener('change', (e) => {
     const node = e.target;
     const action = node?.dataset?.action;
-    if (action === 'house-risk') void runCommand({ type: 'setHouseRisk', houseID: Number(node.dataset.houseId), level: Number(node.value) });
+    if (action === 'fair-product') void runCommand({ type: 'setFairFoodStallProduct', side: node.dataset.side, product: node.value });
+    else if (action === 'castle-strictness') void setStrictness(strictnessLevels[Number(node.value)] ?? 'friendly');
+    else if (action === 'house-risk') void runCommand({ type: 'setHouseRisk', houseID: Number(node.dataset.houseId), level: Number(node.value) });
     else if (action === 'farm-type' && node.value) void runCommand({ type: 'setFarmType', id: Number(node.dataset.id), farmType: node.value });
     else if (action === 'add-coop-chick' && node.value) {
       const motherID = Number(node.value);
@@ -1133,6 +1295,9 @@ function wireDocument() {
 }
 
 function wireControls() {
+  document.getElementById('map-backpack')?.addEventListener('click', showBackpack);
+  document.getElementById('map-newspaper')?.addEventListener('click', showNewspaper);
+  document.getElementById('map-hunt')?.addEventListener('click', showHunt);
   if (el.mapReset) el.mapReset.onclick = () => { ui.follow = null; updateFollow(); map3d.resetCamera(); map3d.setStreetView(false); syncStreetViewControl(); if (el.mapZoom) el.mapZoom.value = String(Math.round(map3d.getZoomDistance())); };
   if (el.mapStreetView) el.mapStreetView.onchange = () => { map3d.setStreetView(!!el.mapStreetView.checked); syncStreetViewControl(); };
   if (el.mapFocus) el.mapFocus.onclick = () => { focusSelection(); };

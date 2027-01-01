@@ -70,13 +70,16 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
     public var souvenirPurchaseChance: Double
     public var foodStaffPayment: Int
     public var residentRideMinutes: Int
+    public var minimumResidents: Int
+    public var secondStallVisitorThreshold: Int
 
     public init(days: Int = 7, openMinute: Int = 960, closeMinute: Int = 1320,
                 souvenirInitialPrice: Int = 10, admissionPrice: Int = 100,
                 moodEndMinute: Int = 1320, childLearningBonus: Double = 0.25,
                 adultWorkBonus: Double = 0.10, souvenirCarryDays: Int = 7,
                 childInitiativeWeight: Int = 2, souvenirPurchaseChance: Double = 0.5,
-                foodStaffPayment: Int = 10, residentRideMinutes: Int = 20) {
+                foodStaffPayment: Int = 10, residentRideMinutes: Int = 20,
+                minimumResidents: Int = 20, secondStallVisitorThreshold: Int = 15) {
         self.days = days
         self.openMinute = openMinute
         self.closeMinute = closeMinute
@@ -90,6 +93,8 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         self.souvenirPurchaseChance = souvenirPurchaseChance
         self.foodStaffPayment = foodStaffPayment
         self.residentRideMinutes = residentRideMinutes
+        self.minimumResidents = minimumResidents
+        self.secondStallVisitorThreshold = secondStallVisitorThreshold
     }
 
     public static let defaults = FairCalendarConfig()
@@ -107,7 +112,7 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         let keys = Set(container.allKeys.map(\.stringValue))
         let optional = Set(["moodEndMinute", "childLearningBonus", "adultWorkBonus", "souvenirCarryDays",
                             "childInitiativeWeight", "souvenirPurchaseChance", "foodStaffPayment",
-                            "residentRideMinutes"])
+                            "residentRideMinutes", "minimumResidents", "secondStallVisitorThreshold"])
         guard required.isSubset(of: keys), keys.isSubset(of: required.union(optional)) else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
                 debugDescription: "Fair requires days, openMinute, closeMinute, souvenirInitialPrice and admissionPrice."))
@@ -125,6 +130,8 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         let purchaseKey = Key(stringValue: "souvenirPurchaseChance")!
         let foodStaffKey = Key(stringValue: "foodStaffPayment")!
         let rideKey = Key(stringValue: "residentRideMinutes")!
+        let minimumResidentsKey = Key(stringValue: "minimumResidents")!
+        let secondStallThresholdKey = Key(stringValue: "secondStallVisitorThreshold")!
         moodEndMinute = container.contains(moodKey) ? try container.decode(Int.self, forKey: moodKey) : 1320
         childLearningBonus = container.contains(learningKey) ? try container.decode(Double.self, forKey: learningKey) : 0.25
         adultWorkBonus = container.contains(workKey) ? try container.decode(Double.self, forKey: workKey) : 0.10
@@ -133,12 +140,14 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         souvenirPurchaseChance = container.contains(purchaseKey) ? try container.decode(Double.self, forKey: purchaseKey) : 0.5
         foodStaffPayment = container.contains(foodStaffKey) ? try container.decode(Int.self, forKey: foodStaffKey) : 10
         residentRideMinutes = container.contains(rideKey) ? try container.decode(Int.self, forKey: rideKey) : 20
+        minimumResidents = container.contains(minimumResidentsKey) ? try container.decode(Int.self, forKey: minimumResidentsKey) : 20
+        secondStallVisitorThreshold = container.contains(secondStallThresholdKey) ? try container.decode(Int.self, forKey: secondStallThresholdKey) : 15
     }
 
     private enum CodingKeys: String, CodingKey {
         case days, openMinute, closeMinute, souvenirInitialPrice, admissionPrice, moodEndMinute
         case childLearningBonus, adultWorkBonus, souvenirCarryDays, childInitiativeWeight, souvenirPurchaseChance
-        case foodStaffPayment, residentRideMinutes
+        case foodStaffPayment, residentRideMinutes, minimumResidents, secondStallVisitorThreshold
     }
 
     public func validate(minutesPerDay: Int, daysPerSeason: Int) throws {
@@ -164,7 +173,8 @@ public struct FairCalendarConfig: Codable, Sendable, Equatable {
         guard souvenirCarryDays > 0, !souvenirCarryDays.multipliedReportingOverflow(by: minutesPerDay).overflow else {
             throw FairCalendarError.invalidSouvenirCarryDays
         }
-        guard childInitiativeWeight > 1, foodStaffPayment >= 0,
+        guard minimumResidents >= 0, secondStallVisitorThreshold >= 0,
+              childInitiativeWeight > 1, foodStaffPayment >= 0,
               residentRideMinutes > 0, residentRideMinutes < closeMinute - openMinute,
               souvenirPurchaseChance.isFinite,
               (0...1).contains(souvenirPurchaseChance) else {

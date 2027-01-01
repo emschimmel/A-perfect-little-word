@@ -15,6 +15,18 @@ import Testing
         var saved = try store.load()
         var raw = try #require(JSONSerialization.jsonObject(with: saved.worldJSON) as? [String: Any])
         raw["day"] = 61
+        // D-931: a fair edition needs at least the configured number of living residents.
+        var people = try #require(raw["people"] as? [[String: Any]])
+        var nextID = try #require(raw["nextID"] as? Int)
+        while people.count < 20 {
+            var resident = people[0]
+            resident["id"] = nextID
+            nextID += 1
+            for key in ["homeID", "position", "journey", "job"] { resident.removeValue(forKey: key) }
+            people.append(resident)
+        }
+        raw["people"] = people
+        raw["nextID"] = nextID
         raw["minute"] = 16 * 60
         let prepared = GameEngine(world: try JSONDecoder().decode(
             World.self, from: JSONSerialization.data(withJSONObject: raw)))
@@ -83,7 +95,7 @@ import Testing
         #expect(try savedFinish.replayRemoteFairAction(finish).get()?.outcome == .rideFinished)
 
         let failedFood = RemoteFairActionRequest(requestID: UUID(), sourceID: "guest", destinationID: gameID,
-                                                  day: 61, action: .food(.east))
+                                                  day: 61, action: .food(.west))
         let database = try SQLiteDatabase(path: root.appendingPathComponent(gameID)
             .appendingPathComponent("game.sqlite").path)
         try database.execute("""

@@ -37,7 +37,7 @@ extension GameEngine {
     /// Children have a higher configured initiative weight than adults;
     /// staying home remains an available choice.
     func startFairResidentTrips() {
-        guard fairResidentSoloEnabled, WorldCalendar.isFairOpen(day: world.day, minute: world.minute),
+        guard fairResidentSoloEnabled, world.isFairOpen,
               world.houses.contains(where: { $0.fairConsideredDay != world.day }),
               case let .reserved(site) = fairSiteAvailability() else { return }
         let staged = GameEngine(projecting: world)
@@ -82,7 +82,7 @@ extension GameEngine {
                   route.minutes.isFinite, route.minutes < Double(Int.max) else { continue }
             var stallPlans: [(side: FairFoodStallSide, points: [GridPoint], travelMinutes: Int)] = []
             for side in [FairFoodStallSide.west, .east] {
-                guard let points = site.residentStallPath(for: side),
+                guard world.isFairStallOpen(side), let points = site.residentStallPath(for: side),
                       points.first == route.points.last else { continue }
                 let journey = World.Journey(purpose: .fair, points: points)
                 let stallMinutes = (0..<(points.count - 1)).reduce(0.0) {
@@ -127,7 +127,7 @@ extension GameEngine {
             let childIDs = (selectedChild || (!children.isEmpty && adults.count == 1))
                 ? children.map(\.id) : []
             let (count, countOverflow) = childIDs.count.addingReportingOverflow(1)
-            let (charge, chargeOverflow) = count.multipliedReportingOverflow(by: Balance.fairAdmissionPrice)
+            let (charge, chargeOverflow) = count.multipliedReportingOverflow(by: fairAdmissionPrice)
             guard !countOverflow, !chargeOverflow, charge >= 0 else {
                 world.simulationError = "Invalid fair admission total."
                 return
@@ -244,7 +244,7 @@ extension GameEngine {
             // after its planned departure, nor start service or a ride after closing.
             if ![.fromStall, .returning, .visiting].contains(trip.phase),
                (trip.day != world.day || world.minute >= trip.returnMinute ||
-                !WorldCalendar.isFairOpen(day: world.day, minute: world.minute)) {
+                !world.isFairOpen) {
                 if indices.contains(where: { delayedBySlip(world.people[$0]) }) {
                     remaining.append(trip)
                     continue
@@ -292,7 +292,7 @@ extension GameEngine {
                         return
                     }
                     if trip.movementBoundarySite != nil &&
-                        (trip.day != world.day || !WorldCalendar.isFairOpen(day: world.day, minute: world.minute)),
+                        (trip.day != world.day || !world.isFairOpen),
                        let points = trip.stallPoints {
                         for i in indices {
                             world.people[i].journey = .init(purpose: .fair, points: Array(points.reversed()))
@@ -317,7 +317,7 @@ extension GameEngine {
                     continue
                 }
                 if trip.movementBoundarySite != nil &&
-                    (trip.day != world.day || !WorldCalendar.isFairOpen(day: world.day, minute: world.minute)) {
+                    (trip.day != world.day || !world.isFairOpen) {
                     guard beginFairReturn(&trip, indices: indices) else { return }
                     remaining.append(trip)
                     continue
@@ -365,7 +365,7 @@ extension GameEngine {
                 let (stallArrival, arrivalOverflow) = rideEnd.addingReportingOverflow(backMinutes + 1)
                 if arrivalOverflow || stallArrival >= trip.returnMinute ||
                     (trip.movementBoundarySite != nil &&
-                     (world.day != trip.day || !WorldCalendar.isFairOpen(day: world.day, minute: world.minute))) {
+                     (world.day != trip.day || !world.isFairOpen)) {
                     for i in indices {
                         world.people[i].journey = .init(purpose: .fair, points: Array(points.reversed()))
                     }
@@ -427,7 +427,7 @@ extension GameEngine {
 
     func startFairRestaurantEmployees() {
         guard fairResidentSoloEnabled, world.minute >= Balance.dinnerEndMinute,
-              WorldCalendar.isFairOpen(day: world.day, minute: world.minute),
+              world.isFairOpen,
               world.people.contains(where: { !$0.isDead && $0.restaurantWorkedDay != nil }),
               Set((world.fairResidentTrips ?? []).compactMap(\.staffSide)).count < FairFoodStallSide.allCases.count,
               case let .reserved(site) = fairSiteAvailability() else { return }
@@ -447,7 +447,7 @@ extension GameEngine {
 
     private func startFairRestaurantEmployees(on site: FairSite) {
         for side in FairFoodStallSide.allCases {
-            guard !(world.fairResidentTrips ?? []).contains(where: { $0.staffSide == side }),
+            guard world.isFairStallOpen(side), !(world.fairResidentTrips ?? []).contains(where: { $0.staffSide == side }),
                   let stallPoints = site.residentStallPath(for: side),
                   let stallMinutes = fairJourneyMinutes(stallPoints) else { continue }
             let candidates = world.people.filter { person in

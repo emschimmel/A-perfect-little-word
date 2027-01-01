@@ -64,6 +64,7 @@
 "fair.visit.total" = "Insgesamt";
 "fair.visitors.title" = "Besucherstatistik";
 "fair.visitors.count" = "Parkbesucher";
+"fair.souvenir.stall" = "Souvenirstand";
 "fair.stalls.title" = "Essensstände";
 "fair.stall.portions" = "Ausgegebene Portionen";
 "fair.stall.replacement" = "Vertretung (Name unbekannt)";
@@ -631,6 +632,7 @@
 "table.title.workers" = "Arbeiter";
 "resident.detail.workplace" = "Arbeitsplatz";
 "resident.workplace.label" = "Arbeitet in";
+"resident.school.label" = "Lernt in";
 "action.clear" = "Leeren";
 "chat.settings.clear" = "Auswahl aufheben";
 "house.room.living" = "Wohnzimmer";
@@ -1338,6 +1340,7 @@
 "action.addHen" = "Henne hinzufügen";
 "action.addChick" = "Küken hinzufügen";
 "coop.chick.motherHint" = "Wähle eine anwesende Henne als Mutter.";
+"coop.chick.pickMother" = "Mutter wählen…";
 "chicken.error.edit" = "Hühner bearbeiten ist derzeit nicht verfügbar.";
 "animal.error.editSave" = "Das Tier wurde geändert, aber das Speichern ist fehlgeschlagen.";
 "animal.error.missing" = "Das Tier existiert nicht mehr.";
@@ -1557,3 +1560,30 @@
 "web.loading" = "Wird geladen…";
 "web.detail.empty" = "Wähle etwas auf der Karte oder in einem Tab.";
 "web.game.none" = "Öffne ein Spiel über die Einstellungen.";
+
+"worker.action.phone" = "Bewohner anrufen";
+"fair.residents.tooFew" = "Zu wenige Einwohner für die Kirmes: %lld von %lld";
+"fair.stall.product" = "Verkauft";
+"fair.stall.opensAbove" = "Geschlossen – öffnet ab mehr als %lld Parkbesuchern";
+"fair.stall.open" = "Geöffnet";
+"fair.visitors.now" = "Jetzt im Park";
+"fair.food.popcorn" = "Popcorn";
+"fair.food.skewers" = "Hähnchenspieße";
+"fair.food.iceCream" = "Eis";
+"fair.food.fries" = "Pommes";
+"queen.focus.title" = "Ausrichtung der Königin";
+"queen.focus.none" = "Keine";
+"queen.focus.residents" = "Mehr Einwohner";
+"queen.focus.farms" = "Bauernhöfe bauen";
+"queen.focus.learning" = "Mehr lernen";
+"risk.formula.title" = "Auswirkung pro Haushalt";
+"risk.formula.bar" = "Formel";
+"risk.formula.line" = "Dorf %lld × %lld%% + Haushalt %lld × %lld%% + Königin 0 × %lld%% = %@";
+"risk.formula.caption" = "0% = vorsichtig, 100% = höchstes Risiko: mehr Kinder, weniger Acht auf Essen und Geld. Die Aufteilung ändert sich mit der Strenge der Königin.";
+"risk.formula.weights" = "Hausrisiko = Dorf %lld%% + Haushalt %lld%% + Königin %lld%%. Jeder Teil zählt so weit, wie sein Regler steht; der Teil der Königin bleibt immer leer und dämpft so das Risiko.";
+"risk.formula.house" = "Haus";
+"risk.formula.village" = "Dorf";
+"risk.formula.household" = "Haushalt";
+"risk.formula.queen" = "Königin";
+"risk.formula.effective" = "Risiko";
+"risk.formula.share" = "%lld%% von %lld%%";

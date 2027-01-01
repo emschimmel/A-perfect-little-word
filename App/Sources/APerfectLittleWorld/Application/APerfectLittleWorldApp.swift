@@ -1368,6 +1368,16 @@ struct ContentView: View {
                 VillageTables(section: section, snapshot: snapshot, controller: controller, events: controller.events,
                               hasMoreEvents: controller.hasMoreEvents, loadMoreEvents: controller.loadMoreEvents,
                               followWorker: { id in pendingWorkerID = id; finishWorkerNavigation() },
+                              callWorker: { id in
+                                  guard activeVillageContext.isLocal, !hasPopup else { return }
+                                  let call = TelephoneCallContext(booth: nil, gameGeneration: controller.gameGeneration)
+                                  guard call.canCall(id, in: snapshot, generation: controller.gameGeneration) else { return }
+                                  telephoneCall = call
+                                  walkResidentSource = .telephone(call)
+                                  walkResidentSceneIsCurrent = nil
+                                  walkResidentID = id
+                              },
+                              localVisitorAvailable: activeVillageContext.isLocal,
                               goToQueen: { pendingQueenNavigation = true; finishQueenNavigation() },
                               goToJester: {
                                   guard let room = snapshot.castle.jester?.room else { return }
@@ -1847,7 +1857,7 @@ struct ContentView: View {
                          },
                          confirmFairAdmission: { attempt in
                              guard fairVisitAllowed, walk.isActive, !hasPopup,
-                                   let price = controller.fairAdmissionPrice else {
+                                   let price = activeSnapshot.fair?.admissionPrice else {
                                  walk.showNotice(preferences.text("fair.entry.unavailable"))
                                  return
                              }
@@ -2394,7 +2404,7 @@ struct ContentView: View {
                                          leaveBuilding: { leaveWalkBuilding(expectedGeneration: walkGeneration) })
                         .id("\(controller.gameGeneration)-\(visitedVillageID ?? "local")-\(buildingID)")
                 }
-                if walk.isActive && trainTravel == nil {
+                if trainTravel == nil {
                     GeometryReader { geometry in
                         VStack(alignment: .trailing, spacing: 8) {
                             if visitedVillageAvailable &&
@@ -4288,7 +4298,7 @@ struct ContentView: View {
                     )
                 }),
             giftItems: {
-                guard generation == controller.gameGeneration, walk.isActive,
+                guard generation == controller.gameGeneration, (walk.isActive || telephone?.booth == nil && telephone != nil),
                       controller.visitorCommerceAvailable else { return [] }
                 return controller.visitorInventory ?? []
             },
@@ -4431,9 +4441,8 @@ struct ContentView: View {
                 if !startedWithLiveClock {
                     controller.restoreMultiplayerPauseBeforeWalkInteraction(false, expectedGeneration: generation)
                 }
-                if walk.isActive,
-                   walk.buildingID == nil, walk.marketID == nil, walk.castleRoom == nil,
-                   let telephone,
+                if let telephone,
+                   (telephone.booth == nil || (walk.isActive && walk.buildingID == nil && walk.marketID == nil && walk.castleRoom == nil)),
                    telephone.participantID == activeVillageContext.remoteParticipantID,
                    telephone.canCall(id, in: activeSnapshot, generation: generation) {
                     if let participantID = telephone.participantID {
@@ -4789,40 +4798,59 @@ private struct VillageClock: View {
     }
 }
 
-private struct QueenStrictnessSlider: View {
+struct QueenStrictnessSlider: View {
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
+    /// One row: label, small slider, level with its own explanation.
+    var compact = false
 
     var body: some View {
-        let levels = QueenStrictness.allCases
         let level = controller.snapshot.queen.strictness
-        VStack(alignment: .leading, spacing: 4) {
-            Text("\(preferences.text("settings.strictness.label")): \(preferences.text(level.rawValue))")
-            Slider(value: Binding(
-                get: { Double(levels.firstIndex(of: level) ?? 0) },
-                set: { controller.setQueenStrictness(levels[min(levels.count - 1, max(0, Int($0.rounded())))]) }
-            ), in: 0...Double(levels.count - 1), step: 1)
-            .disabled(!controller.canEditRisk)
-            .accessibilityLabel(preferences.text("settings.strictness.label"))
-            .accessibilityValue(preferences.text(level.rawValue))
-            Text(explanation(level))
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        if compact {
+            HStack(spacing: 10) {
+                Text(preferences.text("settings.strictness.label")).font(.subheadline)
+                slider(level).controlSize(.small).frame(width: 130)
+                Text("\(preferences.text(level.rawValue)): \(preferences.text(Self.infoKey(level)))")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .help(explanation(level))
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(preferences.text("settings.strictness.label")): \(preferences.text(level.rawValue))")
+                slider(level)
+                Text(explanation(level))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func slider(_ level: QueenStrictness) -> some View {
+        let levels = QueenStrictness.allCases
+        return Slider(value: Binding(
+            get: { Double(levels.firstIndex(of: level) ?? 0) },
+            set: { controller.setQueenStrictness(levels[min(levels.count - 1, max(0, Int($0.rounded())))]) }
+        ), in: 0...Double(levels.count - 1), step: 1)
+        .disabled(!controller.canEditRisk)
+        .accessibilityLabel(preferences.text("settings.strictness.label"))
+        .accessibilityValue(preferences.text(level.rawValue))
+    }
+
+    static func infoKey(_ level: QueenStrictness) -> String {
+        switch level {
+        case .friendly: return "strictness.info.friendly"
+        case .lessEasy: return "strictness.info.lessEasy"
+        case .medium: return "strictness.info.medium"
+        case .moreStrict: return "strictness.info.more"
+        case .strict: return "strictness.info.strict"
+        case .veryStrict: return "strictness.info.very"
+        case .extremelyStrict: return "strictness.info.extreme"
         }
     }
 
     private func explanation(_ level: QueenStrictness) -> String {
-        let key: String
-        switch level {
-        case .friendly: key = "strictness.info.friendly"
-        case .lessEasy: key = "strictness.info.lessEasy"
-        case .medium: key = "strictness.info.medium"
-        case .moreStrict: key = "strictness.info.more"
-        case .strict: key = "strictness.info.strict"
-        case .veryStrict: key = "strictness.info.very"
-        case .extremelyStrict: key = "strictness.info.extreme"
-        }
-        let explanation = preferences.text(key)
+        let explanation = preferences.text(Self.infoKey(level))
         guard level != .friendly else { return explanation }
         let cumulative = AppLocalization.string("strictness.info.inherits", language: preferences.language)
             .trimmingCharacters(in: .whitespacesAndNewlines)

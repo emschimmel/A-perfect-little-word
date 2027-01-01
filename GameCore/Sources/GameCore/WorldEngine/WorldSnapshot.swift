@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 94 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 96 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -13,6 +13,7 @@ public typealias ID = Int64
 
 public enum Sex: String, Codable, Sendable, CaseIterable { case male, female }
 public enum WorkerKind: String, Codable, Sendable { case child, adult }
+public enum QueenFocus: String, Codable, CaseIterable, Sendable { case none, moreResidents, buildFarms, learnMore }
 
 public enum WorkerActivity: String, Codable, Sendable {
     case gatheringWood, gatheringIron, gatheringStone
@@ -411,6 +412,31 @@ public struct QueenView: Codable, Hashable, Sendable {
     public var spentToday: Int
     public var food: Int
     public var strictness: QueenStrictness
+    public var focus: QueenFocus
+
+    public init(name: String, mood: MoodView? = nil, mainBuildingLevel: Int, moneySpentTotal: Int,
+                moneyEarnedTotal: Int, spentToday: Int, food: Int, strictness: QueenStrictness,
+                focus: QueenFocus = .none) {
+        self.name = name; self.mood = mood; self.mainBuildingLevel = mainBuildingLevel
+        self.moneySpentTotal = moneySpentTotal; self.moneyEarnedTotal = moneyEarnedTotal
+        self.spentToday = spentToday; self.food = food; self.strictness = strictness; self.focus = focus
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name, mood, mainBuildingLevel, moneySpentTotal, moneyEarnedTotal, spentToday, food, strictness, focus
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name); mood = try c.decodeIfPresent(MoodView.self, forKey: .mood)
+        mainBuildingLevel = try c.decode(Int.self, forKey: .mainBuildingLevel)
+        moneySpentTotal = try c.decode(Int.self, forKey: .moneySpentTotal)
+        moneyEarnedTotal = try c.decode(Int.self, forKey: .moneyEarnedTotal)
+        spentToday = try c.decode(Int.self, forKey: .spentToday); food = try c.decode(Int.self, forKey: .food)
+        strictness = try c.decode(QueenStrictness.self, forKey: .strictness)
+        if mood == nil { mood = .neutral }
+        focus = try c.decodeIfPresent(QueenFocus.self, forKey: .focus) ?? .none
+    }
 }
 
 // MARK: - Market, school, coop
@@ -847,6 +873,18 @@ public struct FairStallStaffingView: Codable, Equatable, Sendable {
     public let residentID: ID?
 }
 
+public struct FairFoodStallProductView: Codable, Equatable, Sendable {
+    public let side: FairFoodStallSide
+    public let product: FairFoodProduct
+}
+
+public struct RiskFormulaView: Codable, Equatable, Sendable {
+    public let generalWeight: Int
+    public let householdWeight: Int
+    public let queenWeight: Int
+    public let scale: Int
+}
+
 public struct FairFoodStallView: Codable, Equatable, Sendable {
     public let side: FairFoodStallSide
     public let stallID: ID
@@ -855,6 +893,8 @@ public struct FairFoodStallView: Codable, Equatable, Sendable {
     public let isStaffed: Bool
     /// Nil for snapshots predating v91; residentID nil means a replacement.
     public var staffing: FairStallStaffingView? = nil
+    /// Nil for snapshots predating v95.
+    public var isOpen: Bool? = nil
 }
 
 public struct FairResidentRideView: Codable, Equatable, Sendable {
@@ -874,6 +914,21 @@ public struct FairView: Codable, Sendable {
     public var editionStartDays: [Int]
     public var isFairWeek: Bool
     public var isOpen: Bool
+    /// Nil for snapshots predating v95; resident population at fair-week start/current projection.
+    public var residentCount: Int? = nil
+    public var minimumResidents: Int? = nil
+    /// Engine-computed days to the next held fair edition; zero during a held edition.
+    public var daysUntilNextEdition: Int? = nil
+    /// v96 prices are absent only in older snapshots.
+    public var admissionPrice: Int? = nil
+    public var admissionPriceMinimum: Int? = nil
+    public var admissionPriceMaximum: Int? = nil
+    /// Nil means the count is not known, rather than zero.
+    public var parkVisitorsThisEdition: Int? = nil
+    public var parkVisitorsTotal: Int? = nil
+    public var parkVisitorsNow: Int? = nil
+    public var secondStallVisitorThreshold: Int? = nil
+    public var stallProducts: [FairFoodStallProductView]? = nil
     /// Nil for snapshots predating v83.
     public var souvenirPrices: FairSouvenirPrices? = nil
     /// Nil for snapshots predating v85; unknown is not a usable site.
@@ -888,6 +943,8 @@ public struct FairView: Codable, Sendable {
     public var residentRides: FairResidentRidesView? = nil
     /// Nil for snapshots predating v93; unset names use localized defaults.
     public var stallNames: FairStallNames? = nil
+    /// Nil means the souvenir stall uses its localized default (D-940).
+    public var souvenirStallName: String? = nil
     /// Nil for snapshots predating v93; incomplete totals start at registration.
     public var souvenirSales: FairSouvenirSales? = nil
 }
@@ -899,10 +956,10 @@ public struct WorldSnapshot: Codable, Sendable {
         case buildings, castle, queen, markets, school, coops, animals, gatherables, meadows, trainStation, busService
         case visitorAction, visitorSkills, scavengerHuntEnabled, scavengerHunt
         case scavengerHuntPendingRewards, resourceTotals, newEvents, latestEventID, isGameOver, savedAt
-        case restaurantDinners, feast, fair, hotel, newspaper
+        case restaurantDinners, feast, fair, hotel, newspaper, riskFormula
     }
 
-    public var schemaVersion: Int       // == 94
+    public var schemaVersion: Int       // == 96
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -937,6 +994,8 @@ public struct WorldSnapshot: Codable, Sendable {
     public var feast: FeastDayView? = nil
     /// Nil for snapshots predating v82.
     public var fair: FairView? = nil
+    /// D-937: exact D-417 risk weights selected by queen strictness.
+    public var riskFormula: RiskFormulaView? = nil
     public var newspaper: NewspaperIssueView? = nil
     public var visitorAction: VisitorAction? = nil
     public var visitorSkills: [VisitorSkillView] = VisitorSkillProgress().views
@@ -990,6 +1049,7 @@ extension WorldSnapshot {
         try container.encode(restaurantDinners, forKey: .restaurantDinners)
         try container.encodeIfPresent(feast, forKey: .feast)
         try container.encodeIfPresent(fair, forKey: .fair)
+        try container.encodeIfPresent(riskFormula, forKey: .riskFormula)
         try container.encode(newspaper, forKey: .newspaper)
         try container.encodeIfPresent(visitorAction, forKey: .visitorAction)
         try container.encode(visitorSkills, forKey: .visitorSkills)
@@ -1036,7 +1096,12 @@ extension WorldSnapshot {
             ? try container.decode([GridPoint].self, forKey: .squareFootpaths) : []
         castleClearance = schemaVersion >= 62
             ? try container.decode([GridPoint].self, forKey: .castleClearance) : []
-        workers = try container.decode([WorkerView].self, forKey: .workers)
+        workers = try container.decode([WorkerView].self, forKey: .workers).map { worker in
+            var worker = worker
+            if worker.isDead { worker.mood = nil }
+            else if worker.mood == nil { worker.mood = .neutral }
+            return worker
+        }
         if schemaVersion >= 40 && workers.contains(where: { $0.skillProgressStorage == nil }) {
             throw DecodingError.dataCorruptedError(forKey: .workers, in: container,
                 debugDescription: "v40 workers require skillProgress")
@@ -1126,6 +1191,7 @@ extension WorldSnapshot {
         fair = schemaVersion >= 82
             ? try container.decode(FairView.self, forKey: .fair)
             : try container.decodeIfPresent(FairView.self, forKey: .fair)
+        riskFormula = try container.decodeIfPresent(RiskFormulaView.self, forKey: .riskFormula)
         if schemaVersion >= 83 && fair?.souvenirPrices == nil {
             throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                 debugDescription: "v83 fair requires souvenir prices")
@@ -1135,6 +1201,40 @@ extension WorldSnapshot {
                   let sales = fair?.souvenirSales, sales.isValid() else {
                 throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                     debugDescription: "v93 fair requires valid stall names and souvenir sales.")
+            }
+        }
+        if schemaVersion >= 95 {
+            guard let fair, fair.residentCount != nil, fair.minimumResidents != nil,
+                  fair.daysUntilNextEdition != nil, fair.parkVisitorsNow != nil,
+                  fair.secondStallVisitorThreshold != nil,
+                  fair.stallProducts?.map(\.side) == FairFoodStallSide.allCases,
+                  fair.foodStalls?.allSatisfy({ $0.isOpen != nil }) == true,
+                  fair.residentCount.map({ $0 >= 0 }) == true,
+                  fair.minimumResidents.map({ $0 >= 0 }) == true,
+                  fair.daysUntilNextEdition.map({ $0 >= 0 }) == true,
+                  fair.parkVisitorsNow.map({ $0 >= 0 }) == true,
+                  fair.secondStallVisitorThreshold.map({ $0 >= 0 }) == true,
+                  let riskFormula, riskFormula.scale > 0, riskFormula.generalWeight >= 0,
+                  riskFormula.generalWeight <= riskFormula.scale, riskFormula.householdWeight >= 0,
+                  riskFormula.householdWeight <= riskFormula.scale - riskFormula.generalWeight,
+                  riskFormula.queenWeight == riskFormula.scale - riskFormula.generalWeight - riskFormula.householdWeight else {
+                throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                    debugDescription: "v95 snapshot requires fair attendance/product state and risk formula.")
+            }
+        }
+        if schemaVersion >= 96 {
+            guard let fair, let price = fair.admissionPrice, price >= 0,
+                  fair.admissionPriceMinimum == Balance.fairAdmissionPriceMinimum,
+                  fair.admissionPriceMaximum == Balance.fairAdmissionPriceMaximum,
+                  fair.souvenirStallName.map({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                      $0.count <= Balance.nameMaximumLength }) ?? true,
+                  fair.parkVisitorsThisEdition.map({ $0 >= 0 }) ?? true,
+                  fair.parkVisitorsTotal.map({ $0 >= 0 }) ?? true,
+                  fair.parkVisitorsThisEdition == nil || !fair.editionStartDays.isEmpty,
+                  fair.parkVisitorsThisEdition == nil || fair.parkVisitorsTotal == nil ||
+                    fair.parkVisitorsThisEdition! <= fair.parkVisitorsTotal! else {
+                throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                    debugDescription: "v96 fair requires valid admission price and visitor counts.")
             }
         }
         if schemaVersion >= 94, let fair,

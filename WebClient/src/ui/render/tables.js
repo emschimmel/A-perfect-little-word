@@ -66,7 +66,7 @@ export function renderFair(snapshot) {
     ? 'fair.item.thisFair' : 'fair.item.lastFair';
   const visitorLabel = fair.isFairWeek || (fair.editionStartDays?.length === 0)
     ? 'fair.visit.thisFair' : 'fair.visit.lastFair';
-  const days = metadata?.daysUntilFair;
+  const days = fair.daysUntilNextEdition ?? metadata?.daysUntilFair;
   const countdown = days == null ? fairValue(null) : days === 0 ? t('fair.next.thisWeek')
     : t(days === 1 ? 'fair.next.oneDay' : 'fair.next.days', days);
   const sales = fair.souvenirSales;
@@ -87,32 +87,26 @@ export function renderFair(snapshot) {
     }).join('') : `<div class="subtle">${esc(fairValue(null))}</div>`;
   const statistics = fair.statistics;
   const stalls = fair.foodStalls;
-  const stallIDs = [...new Set([...(stalls ?? []).map((s) => s.stallID),
-    ...(statistics?.foodStalls ?? []).map((s) => s.stallID)])].sort((a, b) => a - b);
-  const planned = Array.isArray(stalls) && stalls.length === 0 && fair.stallNames != null;
-  const stallRows = [
-    ...(planned ? Object.keys(fairSides).map((side) => {
-      const name = fair.stallNames[side] || t(fairSides[side]);
-      return `<div class="fair-card" data-testid="fair-stall-${esc(side)}"><div class="fair-card-title">${fairEdit('stall', side, name, name, disabled)}</div>
-        <div>🍴 ${esc(t('fair.stall.planned'))}</div></div>`;
-    }) : []),
-    ...stallIDs.map((id) => {
-      const stall = stalls?.find((item) => item.stallID === id);
-      const name = stall?.side && fair.stallNames ? (fair.stallNames[stall.side] || t(fairSides[stall.side]))
-        : t('fair.stats.stall', id);
-      const title = stall?.side && fair.stallNames ? fairEdit('stall', stall.side, name, name, disabled) : esc(name);
-      const total = statistics?.foodSalesAvailable && Array.isArray(statistics.editions) && statistics.editions.every((edition) =>
-        edition.foodStalls.some((item) => item.stallID === id))
-        ? statistics.foodStalls.find((item) => item.stallID === id)?.totalSales : null;
-      const editions = (statistics?.editions ?? []).map((edition) =>
-        fairStat(t('fair.stats.edition', edition.startDay), edition.foodStalls.find((item) => item.stallID === id)?.sales)).join('');
-      return `<div class="fair-card" data-testid="fair-stall-${esc(stall?.side ?? id)}"><div class="fair-card-title">${title}</div><div class="fair-stall-columns">
-        <div>🍴 ${esc(t('fair.stall.type'))}</div>
-        <div><div class="subtle">${esc(t('nav.workers'))}</div>${esc(fairStallStaff(stall, snapshot.workers ?? []))}</div>
-        <div><div>${esc(t('fair.stall.portions'))}</div>${fairStat(t('fair.stats.total'), total)}${editions}</div>
-      </div></div>`;
-    }),
-  ].join('') || `<div class="subtle">${esc(t(stalls == null ? 'fair.stats.countUnknown' : 'fair.stall.notYet'))}</div>`;
+  const products = { popcorn: ['🍿', 'fair.food.popcorn'], chickenSkewers: ['🍢', 'fair.food.skewers'], iceCream: ['🍦', 'fair.food.iceCream'], fries: ['🍟', 'fair.food.fries'] };
+  const stallRows = Object.keys(fairSides).filter((side) =>
+    side === 'west' || stalls?.some((stall) => stall.side === side && stall.isOpen === true)
+  ).map((side) => {
+    const stall = stalls?.find((item) => item.side === side);
+    const name = fair.stallNames?.[side] || t(fairSides[side]);
+    const product = fair.stallProducts?.find((item) => item.side === side)?.product;
+    const id = stall?.stallID;
+    const total = id != null && statistics?.foodSalesAvailable && Array.isArray(statistics.editions) && statistics.editions.every((edition) => edition.foodStalls.some((item) => item.stallID === id))
+      ? statistics.foodStalls.find((item) => item.stallID === id)?.totalSales : null;
+    const editions = id == null ? '' : (statistics?.editions ?? []).map((edition) => fairStat(t('fair.stats.edition', edition.startDay), edition.foodStalls.find((item) => item.stallID === id)?.sales)).join('');
+    const status = !fair.isFairWeek || stall?.isOpen == null ? '' : stall.isOpen
+      ? t('fair.stall.open') : t('market.status.closed');
+    return `<div class="fair-card" data-testid="fair-stall-${side}"><div class="fair-card-title">${fairEdit('stall', side, name, name, disabled)}</div>
+      <div class="fair-stall-columns"><label>${esc(t('fair.stall.product'))} <select data-testid="fair-stall-product" data-action="fair-product" data-side="${side}" ${disabled || !product ? 'disabled' : ''}>
+        ${!product ? `<option value="">${esc(fairValue(null))}</option>` : ''}${Object.entries(products).map(([key, info]) => `<option value="${key}" ${product === key ? 'selected' : ''}>${info[0]} ${esc(t(info[1]))}</option>`).join('')}</select></label>
+        ${status ? `<div class="${stall?.isOpen ? 'fair-open' : 'subtle'}">${esc(status)}</div>` : ''}
+        ${stall ? `<div><div class="subtle">${esc(t('nav.workers'))}</div>${esc(fairStallStaff(stall, snapshot.workers ?? []))}</div>
+        <div><div>${esc(t('fair.stall.portions'))}</div>${fairStat(t('fair.stats.total'), total)}${editions}</div>` : ''}</div></div>`;
+  }).join('');
   const attractionRows = Object.entries(fairAttractions).map(([kind, info]) => {
     const type = t(info.key);
     const name = fair.attractionNames?.[kind] || type;
@@ -139,7 +133,7 @@ export function renderFair(snapshot) {
   }).join('');
   el.fairPanel.innerHTML = `
     <div class="fair-card fair-wallet" data-testid="fair-wallet"><span>🏛 ${esc(t('fair.tab.wallet'))}</span>
-      <span>${esc(fair.wallet == null ? fairValue(null) : t('queen.card.coins', fair.wallet))}</span><span>${esc(countdown)}</span></div>
+      <span>${esc(fair.wallet == null ? fairValue(null) : t('queen.card.coins', fair.wallet))}</span><span>${esc(countdown)}${fair.residentCount != null && fair.minimumResidents != null && fair.residentCount < fair.minimumResidents ? `<br><small>${esc(t('fair.residents.tooFew', [fair.residentCount, fair.minimumResidents]))}</small>` : ''}</span></div>
     <div class="fair-overview">
       <div class="fair-card fair-prices" data-testid="fair-souvenirs"><div class="fair-price-row fair-price-heading">
         <strong>${esc(t('fair.tab.prices'))}</strong><span>${esc(t('fair.item.price'))}</span>
@@ -147,6 +141,7 @@ export function renderFair(snapshot) {
       </div>${priceRows}</div>
       <div class="fair-card" data-testid="fair-visitors"><strong>${esc(t('fair.visitors.title'))}</strong>
         <div>👥 ${esc(t('fair.visitors.count'))}</div>
+        ${fairStat(t('fair.visitors.now'), fair.parkVisitorsNow, true)}
         ${fairStat(t(visitorLabel), unknownOrZero, true)}${fairStat(t('fair.visit.total'), unknownOrZero, true)}
         ${fairStat(`💵 ${t('fair.entry.price')}`, metadata?.admissionPrice)}
       </div>

@@ -129,12 +129,12 @@ enum TelephoneBoothLayout {
 
 /// A selection is bound to the rendered booth and to the game that produced it.
 struct TelephoneCallContext {
-    let booth: TelephoneBoothPosition
+    let booth: TelephoneBoothPosition?
     let gameGeneration: Int
     let participantID: String?
     private let layoutCache: TelephoneBoothLayout.Cache?
 
-    init(booth: TelephoneBoothPosition, gameGeneration: Int,
+    init(booth: TelephoneBoothPosition?, gameGeneration: Int,
          layoutCache: TelephoneBoothLayout.Cache? = nil, participantID: String? = nil) {
         self.booth = booth
         self.gameGeneration = gameGeneration
@@ -144,6 +144,7 @@ struct TelephoneCallContext {
 
     func isAvailable(in snapshot: WorldSnapshot, generation: Int) -> Bool {
         guard gameGeneration == generation, !snapshot.isGameOver else { return false }
+        guard let booth else { return participantID == nil }
         let positions = layoutCache?.positions(in: snapshot, generation: generation, scope: participantID) ??
             TelephoneBoothLayout.positions(in: snapshot)
         return positions.contains(booth)

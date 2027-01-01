@@ -12,7 +12,9 @@ public enum Balance {
     static var fairOpenMinute = 16 * 60 // D-865.
     static var fairCloseMinute = 22 * 60 // D-865.
     static var fairSouvenirInitialPrice = 10 // D-886; applied from fair configuration.
-    static var fairAdmissionPrice = 100 // D-865/D-878; applied from fair configuration.
+    static var fairAdmissionPrice = 100 // D-938: configured initial price.
+    static let fairAdmissionPriceMinimum = 0 // D-938.
+    static let fairAdmissionPriceMaximum = 1_000 // D-938.
     static var fairMoodEndMinute = 22 * 60 // D-915; applied from fair configuration.
     static var fairChildLearningBonus = 0.25 // D-894.
     static var fairAdultWorkBonus = 0.10 // D-894.
@@ -21,6 +23,8 @@ public enum Balance {
     static var fairSouvenirPurchaseChance = 0.5 // D-893: operational purchase choice.
     static var fairFoodStaffPayment = 10 // D-896: per free portion served.
     static var fairResidentRideMinutes = 20 // D-920: one resident ride.
+    static var fairMinimumResidents = 20 // D-931: residents required at fair-week start.
+    static var fairSecondStallVisitorThreshold = 15 // D-932: east stall opens above this site occupancy.
 
     // Weather (D-390)
     public static var weatherChangeMinutes = 6 * 60
@@ -338,6 +342,7 @@ public enum Balance {
     static var riskWeightScale = 10_000
     static var riskGeneralWeights = [3300, 2833, 2367, 1900, 1433, 967, 500]
     static var riskHouseholdWeights = [5000, 4417, 3833, 3250, 2667, 2083, 1500]
+    static var riskQueenWeights: [Int] { zip(riskGeneralWeights, riskHouseholdWeights).map { pair in riskWeightScale - pair.0 - pair.1 } }
     // D-462: agreed v1 risk effects; no change when effective risk is zero.
     static var riskBirthChanceRange = 0.80 // D-782: 20% through 100%.
     static var riskFoodTolerancePerLevel = 0.20

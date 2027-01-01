@@ -6,6 +6,11 @@ import Testing
 struct AppLocalizationKeyTests {
     @Test @MainActor func farmMeadowAndHotelKeysResolveInEveryLanguage() {
         let keys = [
+            "worker.action.phone",
+            "fair.residents.tooFew", "fair.stall.product", "fair.stall.opensAbove", "fair.stall.open",
+            "fair.visitors.now", "fair.food.popcorn", "fair.food.skewers", "fair.food.iceCream", "fair.food.fries",
+            "queen.focus.title", "queen.focus.none", "queen.focus.residents", "queen.focus.farms", "queen.focus.learning",
+            "risk.formula.title", "risk.formula.line", "risk.formula.caption",
             "table.title.farms", "farms.list.empty", "meadow.list.title",
             "meadow.list.empty", "meadow.list.horses", "meadow.list.names",
             "meadow.detail.title", "meadow.detail.missing", "hotel.name",

@@ -2,6 +2,79 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { t } from './ui/format.js';
 
+function fairStallBox(parent, name, x, y, z, width, height, depth, color) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height, depth),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.95 }),
+  );
+  mesh.name = name;
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+}
+
+function fairStallShape(parent, name, geometry, x, y, z, color) {
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+  mesh.name = name;
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+}
+
+function addFairStallProduct(stall, product) {
+  if (!['popcorn', 'chickenSkewers', 'iceCream', 'fries'].includes(product)) return;
+  const display = new THREE.Group();
+  display.name = `stallProduct:${product}`;
+  stall.add(display);
+  for (const x of [-0.38, 0, 0.38]) {
+    if (product === 'popcorn') {
+      fairStallBox(display, 'popcornBox', x, 0.73, 0, 0.23, 0.18, 0.20, 0xdb4b40);
+      for (const dx of [-0.07, 0, 0.07])
+        fairStallShape(display, 'popcorn', new THREE.SphereGeometry(0.055, 8, 6), x + dx, 0.85, 0, 0xfff1bd);
+    } else if (product === 'chickenSkewers') {
+      fairStallBox(display, 'skewerStick', x, 0.70, 0, 0.30, 0.025, 0.025, 0xd5b27b);
+      for (const dx of [-0.09, 0, 0.09])
+        fairStallShape(display, 'skewerChicken', new THREE.SphereGeometry(0.065, 8, 6), x + dx, 0.73, 0, 0xb46a38);
+    } else if (product === 'iceCream') {
+      fairStallShape(display, 'iceCreamCone', new THREE.CylinderGeometry(0.09, 0.015, 0.20, 8), x, 0.75, 0, 0xd9a362);
+      fairStallShape(display, 'iceCreamScoop', new THREE.SphereGeometry(0.09, 8, 6), x, 0.89, 0, 0xf5b5c5);
+    } else {
+      fairStallBox(display, 'friesBox', x, 0.72, 0, 0.22, 0.15, 0.18, 0xc83e32);
+      for (const dx of [-0.07, 0, 0.07])
+        fairStallBox(display, 'fry', x + dx, 0.86, 0, 0.035, 0.16, 0.035, 0xefcb61);
+    }
+  }
+}
+
+export function makeFairStalls(snapshot) {
+  const group = new THREE.Group();
+  group.name = 'fairFoodStalls';
+  const fair = snapshot.fair;
+  const availability = fair?.siteAvailability;
+  const site = availability?.site;
+  if (!fair?.isFairWeek || availability?.status !== 'reserved' || !site ||
+      !Number.isFinite(site.origin?.x) || !Number.isFinite(site.origin?.y) ||
+      !Number.isFinite(site.width) || !Number.isFinite(site.depth) ||
+      site.width < 8 || site.depth < 9) return group;
+
+  for (const [side, offset, color] of [['west', 2, 0xb94f45], ['east', 4, 0x4b8f91]]) {
+    if (side === 'east' && !fair.foodStalls?.some((stall) => stall.side === side && stall.isOpen === true)) continue;
+    const stall = new THREE.Group();
+    stall.name = `fairFoodStall:${side}`;
+    stall.position.set((site.origin.x + offset) * 2, 0, (site.origin.y + site.depth - 1) * 2);
+    stall.scale.setScalar(2);
+    group.add(stall);
+    fairStallBox(stall, 'stallBody', 0, 0.29, 0, 1.35, 0.55, 0.7, 0xb98253);
+    fairStallBox(stall, 'stallCounter', 0, 0.60, 0, 1.46, 0.08, 0.82, 0xf0d7ae);
+    for (const x of [-0.62, 0.62])
+      for (const z of [-0.30, 0.30])
+        fairStallBox(stall, 'stallPost', x, 0.67, z, 0.07, 1.3, 0.07, 0x765039);
+    fairStallBox(stall, 'stallCanopy', 0, 1.36, 0, 1.52, 0.09, 0.88, color);
+    for (let i = 0; i < 4; i++)
+      fairStallBox(stall, 'stallCanopyStripe', -0.57 + i * 0.38, 1.415, 0, 0.15, 0.015, 0.88, 0xf6e8cb);
+    addFairStallProduct(stall, fair.stallProducts?.find((item) => item.side === side)?.product);
+  }
+  return group;
+}
+
 export function createMap3D(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -79,6 +152,12 @@ export function createMap3D(canvas) {
     if (snapshot.trainStation?.position) add(snapshot.trainStation.position);
     if (snapshot.hotel?.position) add(snapshot.hotel.position);
     if (snapshot.busService?.position) add(snapshot.busService.position);
+    const fairSite = snapshot.fair?.isFairWeek && snapshot.fair?.siteAvailability?.status === 'reserved'
+      ? snapshot.fair.siteAvailability.site : null;
+    if (fairSite?.origin && Number.isFinite(fairSite.width) && Number.isFinite(fairSite.depth)) {
+      add(fairSite.origin);
+      add({ x: fairSite.origin.x + fairSite.width - 1, y: fairSite.origin.y + fairSite.depth - 1 });
+    }
     const xs = pts.length ? pts.map(p => p.x) : [-10, 10];
     const ys = pts.length ? pts.map(p => p.y) : [-10, 10];
     const margin = 8;
@@ -137,7 +216,16 @@ export function createMap3D(canvas) {
   let onPick = null;
 
   function clear() {
-    for (const obj of [...root.children]) root.remove(obj);
+    for (const obj of [...root.children]) {
+      if (obj.name === 'fairFoodStalls') {
+        obj.traverse((node) => {
+          node.geometry?.dispose();
+          if (Array.isArray(node.material)) node.material.forEach((material) => material.dispose());
+          else node.material?.dispose();
+        });
+      }
+      root.remove(obj);
+    }
     pickables.length = 0;
   }
 
@@ -302,6 +390,7 @@ export function createMap3D(canvas) {
     const castle = snapshot.castle || null;
     const station = snapshot.trainStation || null;
 
+    root.add(makeFairStalls(snapshot));
     for (const c of squareCells) {
       const p = toWorld(c);
       const tile = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshStandardMaterial({ color: 0xd2c29a, roughness: 1 }));
@@ -422,11 +511,16 @@ export function createMap3D(canvas) {
       root.add(patch);
       mark(patch, 'meadow', m.id, m.name || t('meadow.detail.title'));
       // simple fence/flower props for walk readability
-      for (let i=0;i<4;i++) {
-        const a = i*Math.PI/2;
-        const fx = p.x + Math.cos(a)*1.05;
-        const fz = p.z + Math.sin(a)*1.05;
-        addPropBox(fx,0.22,fz,1.1,0.18,0.08,0xd8c89a,null,a);
+      // closed fence on all four sides, including the street side
+      for (const y of [0.22, 0.38]) {
+        addPropBox(p.x,y,p.z-1.1,2.28,0.06,0.06,0xb38c5d);
+        addPropBox(p.x,y,p.z+1.1,2.28,0.06,0.06,0xb38c5d);
+        addPropBox(p.x-1.1,y,p.z,0.06,0.06,2.28,0xb38c5d);
+        addPropBox(p.x+1.1,y,p.z,0.06,0.06,2.28,0xb38c5d);
+      }
+      for (const fx of [-1.1, 0, 1.1]) for (const fz of [-1.1, 0, 1.1]) {
+        if (fx === 0 && fz === 0) continue;
+        addPropBox(p.x+fx,0.24,p.z+fz,0.08,0.44,0.08,0x98724c);
       }
       for (let i=0;i<3;i++) {
         const fl = new THREE.Mesh(new THREE.SphereGeometry(0.08,6,6), new THREE.MeshStandardMaterial({color:[0xf4d45e,0xf28ab2,0xffffff][i%3]}));

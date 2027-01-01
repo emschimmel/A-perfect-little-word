@@ -40,7 +40,7 @@ extension GameEngine {
         -> Result<Void, FairResidentActionError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute) else {
+        guard world.isFairOpen else {
             return .failure(.fairClosed)
         }
         guard case let .reserved(site) = fairSiteAvailability(), let cells = site.cells,
@@ -67,7 +67,7 @@ extension GameEngine {
         }) else { return .failure(.residentUnavailable) }
         guard world.day > 0, Balance.minutesPerDay > 0,
               (0..<Balance.minutesPerDay).contains(Balance.fairMoodEndMinute),
-              Balance.fairAdmissionPrice >= 0 else { return .failure(.invalidState) }
+              fair.admissionPrice >= 0 else { return .failure(.invalidState) }
         let (bonusDay, dayOverflow) = world.day.addingReportingOverflow(1)
         let (nextDayStart, minuteOverflow) = world.day.multipliedReportingOverflow(by: Balance.minutesPerDay)
         let (moodUntil, endOverflow) = nextDayStart.addingReportingOverflow(Balance.fairMoodEndMinute)
@@ -80,7 +80,7 @@ extension GameEngine {
                 return .failure(.invalidState)
             }
             let (total, overflow) = (charges[homeID] ?? 0)
-                .addingReportingOverflow(Balance.fairAdmissionPrice)
+                .addingReportingOverflow(fair.admissionPrice)
             guard !overflow else { return .failure(.overflow) }
             charges[homeID] = total
         }
@@ -96,6 +96,8 @@ extension GameEngine {
         }
         let (wallet, walletOverflow) = fair.wallet.addingReportingOverflow(totalCharge)
         guard !walletOverflow else { return .failure(.overflow) }
+        let newVisitors = indices.filter { world.people[$0].fairVisit?.day != world.day }.count
+        guard fair.parkVisitorCounts.record(newVisitors) else { return .failure(.overflow) }
 
         for homeID in charges.keys.sorted() {
             let index = world.houses.firstIndex(where: { $0.id == homeID })!
@@ -130,7 +132,7 @@ extension GameEngine {
         -> Result<Void, FairResidentActionError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute) else {
+        guard world.isFairOpen else {
             return .failure(.fairClosed)
         }
         guard case let .reserved(site) = fairSiteAvailability(), let cells = site.cells,
@@ -178,7 +180,7 @@ extension GameEngine {
             $0.purchasedAtMinute >= 0 && $0.purchasedAtMinute <= purchasedAt
         }) else { return .failure(.invalidState) }
         let activeSouvenirs = savedSouvenirs.filter { purchasedAt - $0.purchasedAtMinute < carryMinutes }
-        guard let edition = WorldCalendar.fairEditionStartDay(day: world.day),
+        guard let edition = world.fairEditionStartDay,
               fair.souvenirSales.edition.map({ $0.startDay == edition }) ?? true else {
             return .failure(.invalidState)
         }

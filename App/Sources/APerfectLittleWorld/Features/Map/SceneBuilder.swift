@@ -1150,6 +1150,13 @@ struct SceneBuilder {
         for x: Float in [-0.45, 0.45] {
             box(group, 0.075, 0.38, 0.075, x, 0.34, 0.66, Palette.color("#98724c")).name = "meadowFenceGatePost"
         }
+        // Closed street-side gate between the gate posts.
+        for y: Float in [0.27, 0.43] {
+            box(group, 0.83, 0.055, 0.05, 0, y, 0.66, Palette.color("#8a6443")).name = "meadowFenceGate"
+        }
+        let brace = box(group, 0.88, 0.045, 0.04, 0, 0.35, 0.66, Palette.color("#8a6443"))
+        brace.name = "meadowFenceGate"
+        brace.eulerAngles.z = atan2(0.16, 0.83)
 
         let stable = SCNNode()
         stable.name = "walkMeadowStable:\(meadow.id)"

@@ -108,7 +108,6 @@ final class EngineController: ObservableObject {
     @Published private(set) var snapshot: WorldSnapshot
     @Published private(set) var failure: String?
     let configurationFailed: Bool
-    private(set) var fairAdmissionPrice: Int?
     private static let fairConfigurationFailure = "Invalid fair configuration"
     @Published private(set) var events: [GameEventView] = []
     @Published private(set) var notifications: [GameEventView] = []
@@ -225,7 +224,6 @@ final class EngineController: ObservableObject {
         do {
             let fairConfig = try fairCalendarLoader()
             try RulesConfigApplier.applyFair(fairConfig)
-            fairAdmissionPrice = fairConfig.admissionPrice
         } catch {
             Logger(subsystem: "local.aperfectlittleworld", category: "configuration")
                 .error("Fair configuration failed: \(String(reflecting: error), privacy: .public)")
@@ -329,6 +327,17 @@ final class EngineController: ObservableObject {
         _ = saveGame()
     }
 
+    func setQueenFocus(_ focus: QueenFocus) {
+        guard canEditGame, let engine else { return }
+        tick()
+        guard canEditGame else { return }
+        engine.setQueenFocus(focus)
+        snapshot = engine.snapshot
+        ingest(snapshot.newEvents)
+        publishState()
+        _ = saveGame()
+    }
+
     private var simulationAvailable: Bool {
         engine != nil && (saveRoot == nil || activeGameID != nil) &&
             !snapshot.isGameOver && persistenceIssue == nil && failure == nil
@@ -348,6 +357,18 @@ final class EngineController: ObservableObject {
         case success, invalidPrice, unavailable, saveFailed
     }
 
+    func setFairAdmissionPrice(_ price: Int) -> FairPriceEditResult {
+        guard canEditFairPrices else { return .unavailable }
+        tick()
+        guard canEditFairPrices, let engine else { return .unavailable }
+        switch commitFairSetting(engine: engine, action: { $0.setFairAdmissionPrice(price) }) {
+        case .committed: return .success
+        case .rejected(.invalidPrice): return .invalidPrice
+        case .rejected, .unavailable: return .unavailable
+        case .saveFailed: return .saveFailed
+        }
+    }
+
     func setFairSouvenirPrice(_ price: Int, for kind: FairSouvenirKind) -> FairPriceEditResult {
         guard canEditFairPrices else { return .unavailable }
         tick()
@@ -355,6 +376,21 @@ final class EngineController: ObservableObject {
         switch commitFairSetting(engine: engine, action: { $0.setFairSouvenirPrice(price, for: kind) }) {
         case .committed: return .success
         case .rejected(.invalidPrice): return .invalidPrice
+        case .rejected, .unavailable: return .unavailable
+        case .saveFailed: return .saveFailed
+        }
+    }
+
+    enum FairProductEditResult {
+        case success, unavailable, saveFailed
+    }
+
+    func setFairFoodStallProduct(side: FairFoodStallSide, product: FairFoodProduct) -> FairProductEditResult {
+        guard canEditFairPrices else { return .unavailable }
+        tick()
+        guard canEditFairPrices, let engine else { return .unavailable }
+        switch commitFairSetting(engine: engine, action: { $0.setFairFoodStallProduct(side: side, product: product) }) {
+        case .committed: return .success
         case .rejected, .unavailable: return .unavailable
         case .saveFailed: return .saveFailed
         }
@@ -2417,6 +2453,19 @@ final class EngineController: ObservableObject {
         tick()
         guard canRenameVillage, let engine else { return .unavailable }
         switch commitFairSetting(engine: engine, action: { $0.setFairStallName(name, for: side) }) {
+        case .committed: return .success
+        case .rejected(.invalidName): return .rejected
+        case .rejected, .unavailable, .saveFailed: return .unavailable
+        }
+    }
+
+    func renameFairSouvenirStall(_ name: String) -> EditResult {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
+        guard name.count <= 20 else { return .nameTooLong }
+        guard canRenameVillage else { return .unavailable }
+        tick()
+        guard canRenameVillage, let engine else { return .unavailable }
+        switch commitFairSetting(engine: engine, action: { $0.setFairSouvenirStallName(name) }) {
         case .committed: return .success
         case .rejected(.invalidName): return .rejected
         case .rejected, .unavailable, .saveFailed: return .unavailable

@@ -139,6 +139,10 @@ time_and_calendar:
     foodStaffPayment: 10
     # D-920: duur van een bewonersrit in spelminuten.
     residentRideMinutes: 20
+    # D-931: minimum aantal levende inwoners bij de start van de kermisweek.
+    minimumResidents: 20
+    # D-932: de oostkraam opent wanneer de gelijktijdige parkbezetting hoger is.
+    secondStallVisitorThreshold: 15
 
 # Startwaarden/limieten voor nieuwe wereld (basis starter-setup).
 

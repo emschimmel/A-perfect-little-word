@@ -132,10 +132,15 @@ enum FairSiteScenery {
         hasher.combine(site.coasterCenter); hasher.combine(site.carouselCenter)
         hasher.combine(snapshot.fair?.attractionNames?.rollerCoaster)
         hasher.combine(snapshot.fair?.attractionNames?.carousel)
+        for product in snapshot.fair?.stallProducts ?? [] {
+            hasher.combine(product.side)
+            hasher.combine(product.product)
+        }
         for stall in snapshot.fair?.foodStalls ?? [] {
             hasher.combine(stall.side)
             hasher.combine(stall.staffID)
             hasher.combine(stall.isStaffed)
+            hasher.combine(stall.isOpen)
             hasher.combine(stall.staffing?.residentID)
         }
     }
@@ -211,6 +216,8 @@ enum FairSiteScenery {
         if Double(site.coasterCenter.y) + Double(FairRideNodeBuilder.coasterBounds.maxZ) < stallZ - Double(FairFoodStallScenery.depth) / 2,
            Double(site.carouselCenter.y) + Double(FairRideNodeBuilder.carouselRadius) < stallZ - Double(FairFoodStallScenery.depth) / 2 {
             for (offset, appearance): (Double, FairFoodStallScenery.Appearance) in [(2, .red), (4, .teal)] {
+                // D-932: the second (east) stall exists only once the engine has opened it.
+                if appearance == .teal, snapshot.fair?.foodStalls?.contains(where: { $0.side == .east && $0.isOpen == true }) != true { continue }
                 if let stall = FairFoodStallScenery.make(snapshot: snapshot, appearance: appearance) {
                     stall.position = SCNVector3(Double(site.origin.x) + offset - centerX, 0, stallZ - centerZ)
                     root.addChildNode(stall)

@@ -84,6 +84,7 @@ export const strictnessName = (level) => (strictnessSuffix[level] ? t(`strictnes
 export const strictnessInfo = (level) => (strictnessSuffix[level]
   ? t(`strictness.info.${strictnessSuffix[level]}`) + (level === 'friendly' ? '' : t('strictness.info.inherits'))
   : '');
+export const strictnessShortInfo = (level) => (strictnessSuffix[level] ? t(`strictness.info.${strictnessSuffix[level]}`) : '');
 
 export const castleRoomKeys = {
   throneRoom: 'castle.room.throne', kitchen: 'castle.room.kitchen', diningHall: 'castle.room.dining',

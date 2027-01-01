@@ -1,5 +1,11 @@
 # Risk level (D-417)
 
+**Correction pending implementation (D-941):** Village, household and queen
+percentages must form a 100% distribution per house and change together with the
+settings. The calculation and gameplay effect still need a design decision.
+The existing calculation and its presentation below do not yet implement this
+correction and must not be treated as the intended final behaviour.
+
 Status: `Recalibration requested` (D-773). The prior acceptance targets
 (D-424/D-462/D-488) are superseded; existing simulation formulas remain in
 effect until changed and verified against the new benchmarks.
@@ -90,6 +96,9 @@ benchmark in D-773.
   risk effect, rather than directly to the slider setting.
 - **Birth and food effects:** the existing risk-effect formula and values
   have not yet been recalibrated for D-773.
+
+## Snapshot formula (D-937)
+The current strictness selects the D-417 integer weights for general, household, and queen risk; `riskFormula` exposes those values and the integer scale so clients do not reconstruct the formula. Queen risk remains zero.
 
 ## Contract
 Risk levels (general and per house) must be in the snapshot and the save: contract

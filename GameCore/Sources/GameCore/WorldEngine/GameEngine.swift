@@ -216,6 +216,12 @@ public final class GameEngine {
         fairResidentRidesEnabled = enabled
     }
 
+    public func setQueenFocus(_ focus: QueenFocus) {
+        guard !world.gameOver, world.failure == nil else { return }
+        // TODO(design): D-936 effect open; this setting is stored and displayed only.
+        world.queenFocus = focus
+    }
+
     public func setQueenStrictness(_ level: QueenStrictness) {
         guard !world.gameOver, world.failure == nil else { return }
         world.strictness = level
@@ -341,6 +347,7 @@ public final class GameEngine {
                 if world.failure != nil || world.gameOver { break }
             }
             advanceFairResidentTrips()
+            if let site = world.fairSiteReservation { world.updateFairSecondStallOpening(site: site) }
             if world.failure != nil || world.gameOver { break }
             if world.minute == Balance.minutesPerDay {
                 if !finishDayAndStartNext() { break }
@@ -482,6 +489,7 @@ public final class GameEngine {
             startFairRestaurantEmployees()
             if world.failure != nil { return false }
             startFairResidentTrips()
+            if let site = world.fairSiteReservation { world.updateFairSecondStallOpening(site: site) }
             if world.failure != nil { return false }
         }
         if !pendingMarketPickups.isEmpty || !pendingZeroFractionArrivals.isEmpty {

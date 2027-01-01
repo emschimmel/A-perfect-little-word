@@ -1,9 +1,54 @@
+import Foundation
 import Testing
 import SceneKit
 import GameCore
 @testable import APerfectLittleWorld
 
 struct MapSceneTests {
+    @Test func fairStallDisplaysOnlyItsSelectedProduct() throws {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.fair?.isFairWeek = true
+        let decoder = JSONDecoder()
+        for product in FairFoodProduct.allCases {
+            snapshot.fair?.stallProducts = try decoder.decode([FairFoodStallProductView].self, from: Data("""
+            [{"side":"west","product":"\(product.rawValue)"},{"side":"east","product":"fries"}]
+            """.utf8))
+            let stall = try #require(FairFoodStallScenery.make(snapshot: snapshot, appearance: .red))
+            #expect(stall.childNode(withName: "stallProduct:\(product.rawValue)", recursively: true) != nil)
+            for other in FairFoodProduct.allCases where other != product {
+                #expect(stall.childNode(withName: "stallProduct:\(other.rawValue)", recursively: true) == nil)
+            }
+        }
+        snapshot.fair?.stallProducts = nil
+        let unknown = try #require(FairFoodStallScenery.make(snapshot: snapshot, appearance: .red))
+        #expect(!unknown.childNodes.contains { $0.name?.hasPrefix("stallProduct:") == true })
+        snapshot.fair?.isFairWeek = false
+        #expect(FairFoodStallScenery.make(snapshot: snapshot, appearance: .red) == nil)
+    }
+
+    @Test func fairSceneryFingerprintChangesWithProduct() throws {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.fair?.isFairWeek = true
+        snapshot.fair?.siteAvailability = try JSONDecoder().decode(FairSiteAvailabilityView.self, from: Data("""
+        {"status":"reserved","site":{"origin":{"x":0,"y":20},"width":14,"depth":9,
+        "coasterCenter":{"x":4,"y":23},"carouselCenter":{"x":11,"y":23}}}
+        """.utf8))
+        _ = try #require(FairSiteScenery.site(in: snapshot))
+        func fingerprint(_ snapshot: WorldSnapshot) -> Int {
+            var hasher = Hasher()
+            FairSiteScenery.hash(snapshot, into: &hasher)
+            return hasher.finalize()
+        }
+        snapshot.fair?.stallProducts = try JSONDecoder().decode([FairFoodStallProductView].self, from: Data("""
+        [{"side":"west","product":"popcorn"}]
+        """.utf8))
+        let before = fingerprint(snapshot)
+        snapshot.fair?.stallProducts = try JSONDecoder().decode([FairFoodStallProductView].self, from: Data("""
+        [{"side":"west","product":"iceCream"}]
+        """.utf8))
+        #expect(fingerprint(snapshot) != before)
+    }
+
     @Test func playfulMapKeepsGridPositionsAndAddsVisualDetail() throws {
         var snapshot = MockWorldSnapshot.make()
         snapshot.season.hasSnowCover = false
@@ -283,7 +328,7 @@ struct MapSceneTests {
 
     @MainActor @Test func realEngineClockAdvances() {
         let controller = EngineController(seed: 42)
-        #expect(controller.snapshot.schemaVersion == 94)
+        #expect(controller.snapshot.schemaVersion == 96)
         let engine = GameEngine(seed: 42)
         controller.advanceElapsed(1)
         let expected = engine.advance(minutes: 1)

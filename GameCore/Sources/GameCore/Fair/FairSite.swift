@@ -122,7 +122,7 @@ enum FairSiteAvailability {
 extension World {
     /// The reservation does not grant access or establish Walk collision.
     var fairSiteReservation: FairSite? {
-        guard let edition = WorldCalendar.fairEditionStartDay(day: day),
+        guard let edition = fairEditionStartDay,
               let plan = fairState?.sitePlan, plan.editionStartDay == edition,
               let site = plan.site, site.fitsGrid, let station = trainStation else { return nil }
         let (minimumY, stationOverflow) = station.position.y.addingReportingOverflow(3)
@@ -171,7 +171,7 @@ extension GameEngine {
     }
 
     func fairSiteAvailability() -> FairSiteAvailability {
-        guard let edition = WorldCalendar.fairEditionStartDay(day: world.day) else {
+        guard let edition = world.fairEditionStartDay else {
             return .outsideFairWeek
         }
         guard let plan = world.fairState?.sitePlan,
@@ -187,7 +187,7 @@ extension GameEngine {
 
     /// Runs once per reached edition, after old-save world migrations.
     func reconcileFairSite() {
-        guard world.failure == nil, let edition = WorldCalendar.fairEditionStartDay(day: world.day),
+        guard world.failure == nil, let edition = world.fairEditionStartDay,
               world.fairState?.sitePlan?.editionStartDay != edition else { return }
         let site = chooseFairSite()
         world.fairState?.sitePlan = FairSitePlan(editionStartDay: edition, site: site)

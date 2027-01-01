@@ -427,7 +427,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         }
         struct FairStaff: Equatable {
             let side: FairFoodStallSide; let staffID: ID
-            let isStaffed: Bool; let residentID: ID?
+            let isStaffed: Bool; let isOpen: Bool?; let residentID: ID?
         }
         let roads: [GridPoint]; let squareCells: [GridPoint]; let squareFootpaths: [GridPoint]
         let castleClearance: [GridPoint]
@@ -445,6 +445,7 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
         let season: SeasonView; let isNight: Bool; let usesNightLights: Bool
         let showsFeastDecorations: Bool; let showsFairDecorations: Bool; let fairSite: FairSiteView?
         let fairStaff: [FairStaff]
+        let fairStallProducts: [FairFoodStallProductView]
         let fairAttractionNames: FairAttractionNames?
         let speed: Double
         let castleID: ID; let castleName: String; let castlePosition: GridPoint
@@ -1039,9 +1040,10 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             showsFairDecorations: snapshot.fair?.isFairWeek == true,
             fairSite: FairSiteScenery.site(in: snapshot),
             fairStaff: (snapshot.fair?.foodStalls ?? []).map {
-                .init(side: $0.side, staffID: $0.staffID, isStaffed: $0.isStaffed,
+                .init(side: $0.side, staffID: $0.staffID, isStaffed: $0.isStaffed, isOpen: $0.isOpen,
                       residentID: $0.staffing?.residentID)
             },
+            fairStallProducts: snapshot.fair?.stallProducts ?? [],
             fairAttractionNames: snapshot.fair?.attractionNames,
             speed: snapshot.speed,
             castleID: snapshot.castle.id, castleName: snapshot.castle.name,

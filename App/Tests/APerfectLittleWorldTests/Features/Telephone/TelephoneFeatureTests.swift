@@ -4,6 +4,30 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct TelephoneFeatureTests {
+    @Test
+    func mobileCallWorksWithoutBoothOrWalkingAndRevalidates() throws {
+        var snapshot = GameEngine(seed: 12).snapshot
+        let index = try #require(snapshot.workers.firstIndex { $0.kind == .adult && !$0.isDead })
+        let id = snapshot.workers[index].id
+        let call = TelephoneCallContext(booth: nil, gameGeneration: 7)
+        let source = WalkConversationSource.telephone(call)
+        snapshot.roads = []
+        #expect(call.canCall(id, in: snapshot, generation: 7))
+        #expect(source.permits(id, snapshot: snapshot, generation: 7, walking: false,
+                               buildingID: nil, marketID: nil, castleRoom: nil))
+        #expect(!call.canCall(id, in: snapshot, generation: 8))
+        let remote = TelephoneCallContext(booth: nil, gameGeneration: 7, participantID: "peer")
+        #expect(!remote.canCall(id, in: snapshot, generation: 7))
+        snapshot.workers[index].kind = .child
+        #expect(!call.canCall(id, in: snapshot, generation: 7))
+        snapshot.workers[index].kind = .adult
+        snapshot.workers[index].isDead = true
+        #expect(!call.canCall(id, in: snapshot, generation: 7))
+        snapshot.workers[index].isDead = false
+        snapshot.isGameOver = true
+        #expect(!call.canCall(id, in: snapshot, generation: 7))
+    }
+
     @Test @MainActor
     func testRenderedBoothsMatchSelectablePositions() {
         _ = NSApplication.shared

@@ -3,9 +3,55 @@ import Testing
 @testable import GameCore
 
 @Suite struct ContractTests {
+    @Test func v96SouvenirStallNameIsOptionalAndValidated() throws {
+        var snapshot = MockWorldSnapshot.make()
+        snapshot.fair?.souvenirStallName = "Souvenirs"
+        let data = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: data)
+        #expect(decoded.fair?.souvenirStallName == "Souvenirs")
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var fair = try #require(object["fair"] as? [String: Any])
+        fair["souvenirStallName"] = "   "
+        object["fair"] = fair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        fair.removeValue(forKey: "souvenirStallName")
+        object["fair"] = fair
+        let old = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.fair?.souvenirStallName == nil)
+    }
+
+    @Test func v96FairPricesAndVisitorCountsValidateAndV95RemainsReadable() throws {
+        let snapshot = MockWorldSnapshot.make()
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+        var fair = try #require(object["fair"] as? [String: Any])
+        #expect(fair["admissionPrice"] as? Int == Balance.fairAdmissionPrice)
+        fair["parkVisitorsTotal"] = -1
+        object["fair"] = fair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        fair.removeValue(forKey: "parkVisitorsTotal")
+        fair.removeValue(forKey: "admissionPrice")
+        fair.removeValue(forKey: "admissionPriceMinimum")
+        fair.removeValue(forKey: "admissionPriceMaximum")
+        object["fair"] = fair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        object["schemaVersion"] = 95
+        let old = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.fair?.admissionPrice == nil)
+        #expect(old.fair?.parkVisitorsTotal == nil)
+    }
+
     @Test func souvenirEditionSnapshotIsValidatedAndV93RemainsReadable() throws {
         var world = World(seed: 2)
         world.day = 61
+        var fairState = FairState()
+        fairState.decideEdition(startDay: 61, residentCount: 20)
+        world.fairState = fairState
         let snapshot = GameEngine(world: world).snapshot
         var object = try #require(
             JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
@@ -55,7 +101,7 @@ import Testing
 
     @Test func mockSnapshotHasCurrentSchemaVersion() {
         let snapshot = MockWorldSnapshot.make()
-        #expect(snapshot.schemaVersion == 94)
+        #expect(snapshot.schemaVersion == 96)
         #expect(snapshot.busService?.secondBus != nil)
         #expect(snapshot.fair?.siteAvailability?.status == .outsideFairWeek)
         #expect(snapshot.fair?.siteAvailability?.site == nil)
@@ -63,6 +109,9 @@ import Testing
         #expect(snapshot.fair?.statistics?.foodSalesAvailable == false)
         #expect(snapshot.fair?.statistics?.foodStalls.isEmpty == true)
         #expect(snapshot.fair?.attractionNames != nil)
+        #expect(snapshot.riskFormula != nil)
+        #expect(snapshot.queen.focus == .none)
+        #expect(snapshot.fair?.stallProducts?.count == 2)
     }
 
     @Test func previousWorkerDelaySnapshotStillDecodes() throws {
@@ -177,7 +226,11 @@ import Testing
         object["schemaVersion"] = version
         let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
         #expect(decoded.schemaVersion == version)
-        #expect(decoded.workers == MockWorldSnapshot.make().workers)
+        var expectedWorkers = MockWorldSnapshot.make().workers
+        for index in expectedWorkers.indices where !expectedWorkers[index].isDead && expectedWorkers[index].mood == nil {
+            expectedWorkers[index].mood = .neutral
+        }
+        #expect(decoded.workers == expectedWorkers)
     }
 
     @Test func v27SnapshotDefaultsImmigrationToDisabled() throws {
@@ -257,6 +310,9 @@ import Testing
         }
         var fairWorld = World(seed: 42)
         fairWorld.day = 3 * Balance.daysPerSeason + 1
+        var heldFair = FairState()
+        heldFair.decideEdition(startDay: fairWorld.day, residentCount: Balance.fairMinimumResidents)
+        fairWorld.fairState = heldFair
         let engine = GameEngine(world: fairWorld)
         let projected = try #require(engine.snapshot.fair?.siteAvailability)
         #expect(projected.status == .reserved)
@@ -327,8 +383,8 @@ import Testing
         object["queen"] = queen
 
         let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
-        #expect(decoded.workers.allSatisfy { $0.mood == nil })
-        #expect(decoded.queen.mood == nil)
+        #expect(decoded.workers.allSatisfy { $0.isDead ? $0.mood == nil : $0.mood == .neutral })
+        #expect(decoded.queen.mood == .neutral)
     }
 
     @Test func v49CoopProjectionCarriesAssignedNestAndIncubationState() throws {
@@ -421,7 +477,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 94)
+        #expect(snapshot.schemaVersion == 96)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

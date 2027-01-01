@@ -64,6 +64,7 @@
 "fair.visit.total" = "累計";
 "fair.visitors.title" = "来場者の統計";
 "fair.visitors.count" = "会場の来場者";
+"fair.souvenir.stall" = "お土産屋台";
 "fair.stalls.title" = "飲食屋台";
 "fair.stall.portions" = "提供した食事";
 "fair.stall.replacement" = "代理スタッフ（名前不明）";
@@ -631,6 +632,7 @@
 "table.title.workers" = "作業者";
 "resident.detail.workplace" = "職場";
 "resident.workplace.label" = "勤務先";
+"resident.school.label" = "通学先";
 "action.clear" = "消去";
 "chat.settings.clear" = "選択を解除";
 "house.room.living" = "居間";
@@ -1338,6 +1340,7 @@
 "action.addHen" = "メンドリを追加";
 "action.addChick" = "ひよこを追加";
 "coop.chick.motherHint" = "母親にするメンドリを選んでください。";
+"coop.chick.pickMother" = "母鳥を選ぶ…";
 "chicken.error.edit" = "今は鶏を編集できません。";
 "animal.error.editSave" = "動物は変更されましたが、保存に失敗しました。";
 "animal.error.missing" = "その動物はもう存在しません。";
@@ -1557,3 +1560,30 @@
 "web.loading" = "読み込み中…";
 "web.detail.empty" = "マップまたはタブで項目を選択してください。";
 "web.game.none" = "設定からゲームを開いてください。";
+
+"worker.action.phone" = "住民に電話";
+"fair.residents.tooFew" = "お祭りには住民が足りません：%lld / %lld";
+"fair.stall.product" = "販売品";
+"fair.stall.opensAbove" = "休業中 – 来園者が%lld人を超えると開店";
+"fair.stall.open" = "営業中";
+"fair.visitors.now" = "現在の来園者";
+"fair.food.popcorn" = "ポップコーン";
+"fair.food.skewers" = "焼き鳥";
+"fair.food.iceCream" = "アイスクリーム";
+"fair.food.fries" = "フライドポテト";
+"queen.focus.title" = "女王の方針";
+"queen.focus.none" = "なし";
+"queen.focus.residents" = "住民を増やす";
+"queen.focus.farms" = "農場を建てる";
+"queen.focus.learning" = "学びを増やす";
+"risk.formula.title" = "世帯ごとの影響";
+"risk.formula.bar" = "数式";
+"risk.formula.line" = "村 %lld × %lld%% + 世帯 %lld × %lld%% + 女王 0 × %lld%% = %@";
+"risk.formula.caption" = "0% = 慎重、100% = 最大の危険度：子どもが増え、食べ物とお金への注意が減ります。配分は女王の厳しさで変わります。";
+"risk.formula.weights" = "家の危険度 = 村 %lld%% + 世帯 %lld%% + 女王 %lld%%。各部分はスライダーの位置に応じて加算されます。女王の部分は常に空で、危険度を下げます。";
+"risk.formula.house" = "家";
+"risk.formula.village" = "村";
+"risk.formula.household" = "世帯";
+"risk.formula.queen" = "女王";
+"risk.formula.effective" = "危険度";
+"risk.formula.share" = "%lld%% / %lld%%";

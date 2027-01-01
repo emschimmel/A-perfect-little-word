@@ -67,27 +67,28 @@
 
 ## Kermis
 
-De kermis is nog niet als geheel speelbaar. Tijden zijn grove schattingen
+De kermis is nog niet als geheel speelbaar (D-931–D-933 zijn wel geïmplementeerd). Tijden zijn grove schattingen
 per onderdeel, geen doorlooptijd. Open ontwerpkeuzes staan uitsluitend in de
 [kermisspec](../specs/kermis.md).
 
-| Onderdeel | Status | Tijd | Nog te doen / afhankelijkheid |
-|---|---|---:|---|
-| ⬜ Terrein en bereikbaarheid | Open | 45 min–2 uur | Zie kermisspec. |
-| 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur | Visuele en interactieve controle. |
-| 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen | Veilige aansluiting van de bestaande deeloplossingen. |
-| ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen | Veilige oversteek en verkeerscoördinatie. |
-| ⬜ Bezoek en begeleiding | Open | 15–90 min | Resterende stappen volgens kermisspec. |
-| 🟡 Entree en kermiskas | Deels | Nog te bepalen | Kas en actuele entreeprijs zichtbaar; wijzigbaarheid wacht op de grenzen en ingangsregels van D-927. |
-| ⏸️ Parkbezoekerstelling | Geblokkeerd | Nog te bepalen | Ontwerpbesluit nodig: unieke personen of dagentrees tellen; bestaande historische aantallen blijven onbekend. |
-| ⬜ Voedselkramen en maaltijden | Open | 30 min–2 uur | Resterende stappen volgens kermisspec; twee kraamkaarten en bekende medewerkers zijn zichtbaar. |
-| ⬜ Stemming en bonussen | Open | 2–6 uur | Zie kermisspec. |
-| ⬜ Souveniraankopen | Open | 30–90 min | Resterende stappen volgens kermisspec; verkoop per editie en totaal worden waar bekend getoond. |
-| 🟡 Opslaan en herstel | Deels | 2–8 uur | Webwijzigingen van namen en souvenirprijzen worden opgeslagen en herladen; overige kermistoestanden blijven te controleren. |
-| 🟡 Snapshotcontract en compatibiliteit | Deels | 1–4 uur | Contract v94 bevat souvenirverkoop per editie; oude onbekende aantallen blijven onbekend. Overige compatibiliteit blijft open. |
-| 🟡 Webkermistab en bewerkingen | Deels | 15–30 min + gebruikerscontrole | Kaarten, namen en souvenirprijzen zijn aanwezig; vergelijk weergave en bediening interactief met de Mac. |
-| ⬜ Multiplayer-integratie | Open | 2–6 dagen | Zie kermisspec. |
-| ⬜ Integratie en gebruikersvalidatie | Open | 1–3 dagen | Controleer de volledige kermis in de draaiende app en webclient. |
+| Onderdeel | Status | Tijd |
+|---|---|---:|
+| ⬜ Terrein en bereikbaarheid | Open | 45 min–2 uur |
+| 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur |
+| 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen |
+| ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen |
+| ⬜ Bezoek en begeleiding | Open | 15–90 min |
+| 🟡 Minimum 20 inwoners (D-931) | Deels | App-controle |
+| 🟡 Entree en kermiskas | Deels | Nog te bepalen |
+| ⏸️ Parkbezoekerstelling | Geblokkeerd | Nog te bepalen |
+| 🟡 Voedselkramen en maaltijden | Deels | 15–60 min |
+| ⬜ Stemming en bonussen | Open | 2–6 uur |
+| ⬜ Souveniraankopen | Open | 30–90 min |
+| 🟡 Opslaan en herstel | Deels | 2–8 uur |
+| 🟡 Snapshotcontract en compatibiliteit | Deels | 1–4 uur |
+| 🟡 Webkermistab en bewerkingen | Deels | Gebruikerscontrole |
+| ⬜ Multiplayer-integratie | Open | 2–6 dagen |
+| ⬜ Integratie en gebruikersvalidatie | Open | 1–3 dagen |
 
 ## Wereld en interface
 
@@ -100,6 +101,14 @@ per onderdeel, geen doorlooptijd. Open ontwerpkeuzes staan uitsluitend in de
 | 🟡 Balkon: trap en uitzicht | Deels | 2–4 uur | De trap beneden moet naast het balkon; het dorpsuitzicht oogt verschoven in plaats van één geheel met het balkon. | Nee |
 | 🟡 Balkon: bewegende dorpsbewoners | Deels | 2–4 uur | Voeg bewegende dorpsbewoners aan het vereenvoudigde snapshot-uitzicht toe; dit is geen live kaart. | Nee |
 | 🟡 Troonzaal: troonactiviteit | Deels | Nog te bepalen | De live engine meldt nog niet dat de koningin op de troon zit; haar zithouding en decoratief publiek volgen die snapshotactiviteit. | Nog niet vastgesteld |
+| 🟡 Huizentab: rugzak geven/afnemen (D-934) | Deels | App-controle | Kist- en koelkastknop onder de voorraad openen hetzelfde venster als in walk-modus; web heeft een gelijkwaardig venster via de server. | Nee |
+| 🟡 Werkerstab: humeur altijd zichtbaar (D-935) | Deels | App-controle | Neutraal humeur is nu de standaard in engine en snapshot; app en web tonen altijd een humeuricoon. | Nee |
+| 🟡 Werkerstab: mobiele telefoon (D-935) | Deels | App-controle | Telefoonknop tussen humeur en ga-naar opent hetzelfde belvenster als de telefooncel. Web: knop ontbreekt bewust, de server heeft geen gespreks-API. | Web: gespreks-API nodig |
+| 🟡 Kaartmodus: rugzak, weekkrant, speurtocht (D-934) | Deels | App-controle | Knoppen blijven ook buiten walk-modus zichtbaar. Web toont rugzak; weekkrant/speurtocht alleen wanneer data bestaat, speurtochtacties zijn Mac-only. | Nee |
+| 🟡 Boerderijen: paardennamen hernoemen (D-934) | Deels | App-controle | Paardenweide toont elk paard met 🐎 en bewerkbare naam, zoals bij katten; ook in web. | Nee |
+| 🟡 Kasteeltab: strengheid koningin (D-935) | Deels | App-controle | Strengheidsschuif staat ook in de kasteeltab (app en web). | Nee |
+| ⏸️ Kasteeltab: sturing koningin (D-936) | Deels | Nog te bepalen | Blok met knoppen Geen / Meer inwoners / Bouw boerderijen / Meer leren met iconen wordt opgeslagen (app en web); het effect op het spel is nog niet besloten (TODO(design)). | Ja: effect per keuze |
+| 🟡 Risicoformule per huishouden (D-937) | Deels | App-controle | Kasteeltab en huizentab tonen per huis: algemeen × g + huishouden × h + koningin × q met gewichten uit de snapshot (v95); ook in web. | Nee |
 | 🟡 Huizen: bewonersinteracties | Deels | Nog te bepalen | Werk de overige in de mock gedocumenteerde interacties en thuisactiviteiten uit; kamerplaatsing blijft illustratief. | Nog niet vastgesteld |
 | ⬜ Late eerste boerderij en woninguitbreiding | Open | 2–6 uur | Onderzoek de gemelde late eerste boerderij en eerste kindmogelijk makende woningupgrade bij maximaal huishoudrisico; rapporteer een eventueel benodigde balansbeslissing. D-386 staat annulering van projecten niet toe. | Nog niet vastgesteld |
 | ⬜ Geen volgend kind na vertrek | Open | 2–6 uur | Onderzoek de melding in het betrokken huishouden; de oorzaak in die save is niet vastgesteld. | Nog niet vastgesteld |

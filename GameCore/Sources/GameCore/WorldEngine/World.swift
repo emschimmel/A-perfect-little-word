@@ -355,6 +355,7 @@ public struct World: Codable, Sendable {
     var brickLearnerID: ID? = nil // Obsolete since D-427 (drawn anew daily); kept so old saves decode.
     var generalRiskLevel: Int? = nil // D-417; nil in older saves means zero.
     var strictness: QueenStrictness = .friendly
+    var queenFocus: QueenFocus? = QueenFocus.none // D-936; nil in old saves means none.
     var pendingChildMoves: [PendingChildMove] = []
     var queenEarned = 0
     var housingTaxAssessedDay: Int? = nil
@@ -807,6 +808,10 @@ public struct World: Codable, Sendable {
             appearance: houses.first?.appearance
                 ?? BuildingAppearance(wallColorHex: "#c9a27a", roofColorHex: "#8b3a2f", layoutIndex: 0)
         )
+        var productRNG = random
+        let products = FairFoodProduct.allCases
+        self.fairState?.stallProducts.west = products[Int.random(in: products.indices, using: &productRNG)]
+        self.fairState?.stallProducts.east = products[Int.random(in: products.indices, using: &productRNG)]
         self.rng = random
         self.nextID = id
         if var laidOut = RoadWideningMigration.prepare(
@@ -1018,6 +1023,54 @@ public struct World: Codable, Sendable {
             }
         }
         return views
+    }
+
+    var livingResidentCount: Int { people.filter { !$0.isDead }.count }
+
+    func fairEditionStartDay(for candidateDay: Int) -> Int? {
+        guard let start = WorldCalendar.fairEditionStartDay(day: candidateDay) else { return nil }
+        if let decision = fairState?.decision(for: start), !decision.held { return nil }
+        return start
+    }
+
+    var fairEditionStartDay: Int? { fairEditionStartDay(for: day) }
+    var isFairWeek: Bool { fairEditionStartDay != nil }
+    var isFairOpen: Bool { isFairWeek && minute >= Balance.fairOpenMinute && minute < Balance.fairCloseMinute }
+
+    var daysUntilNextFairEdition: Int? {
+        guard day > 0, var offset = WorldCalendar.daysUntilFair(day: day) else { return nil }
+        while true {
+            let (candidateDay, overflow) = day.addingReportingOverflow(offset)
+            guard !overflow, let start = WorldCalendar.fairEditionStartDay(day: candidateDay) else { return nil }
+            if fairState?.decision(for: start)?.held == false {
+                let (next, nextOverflow) = offset.addingReportingOverflow(Balance.daysPerSeason * 4)
+                guard !nextOverflow else { return nil }
+                offset = next
+                continue
+            }
+            return offset
+        }
+    }
+
+    // TODO(design): D-932 occupancy uses saved grid positions, not interpolated route progress; confirm this meaning.
+    func currentFairSiteVisitorCount(site: FairSite) -> Int {
+        guard let cells = site.cells else { return 0 }
+        return people.filter { person in
+            guard !person.isDead, let position = person.position else { return false }
+            return cells.contains(position)
+        }.count
+    }
+
+    mutating func updateFairSecondStallOpening(site: FairSite) {
+        // D-932: latch only during public fair hours; day equality resets it next day.
+        guard isFairOpen, currentFairSiteVisitorCount(site: site) > Balance.fairSecondStallVisitorThreshold,
+              fairState?.secondStallOpenedDay != day else { return }
+        fairState?.openSecondStall(day: day)
+    }
+
+    func isFairStallOpen(_ side: FairFoodStallSide) -> Bool {
+        guard isFairOpen, case .reserved = GameEngine(projecting: self).fairSiteAvailability() else { return false }
+        return side == .west || fairState?.secondStallOpenedDay == day
     }
 
     func effectiveRisk(for house: House) -> Double {
@@ -1434,13 +1487,13 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 94, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 96, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,
             castle: castle, queen: QueenView(name: queenName, mood: resolvedQueenMood(),
                 mainBuildingLevel: mainLevel, moneySpentTotal: queenSpent, moneyEarnedTotal: queenEarned,
-                spentToday: queenSpentToday, food: queenFood, strictness: strictness),
+                spentToday: queenSpentToday, food: queenFood, strictness: strictness, focus: queenFocus ?? .none),
             markets: buildings.filter { $0.type == .market }.sorted { $0.id < $1.id }.map { market in
                 // Offers belong to the market day of this building (D-434).
                 // D-726: preserve reservations in state, but do not expose
@@ -1597,15 +1650,16 @@ public struct World: Codable, Sendable {
             )
         }()
         let fairSite = GameEngine(projecting: self).fairSiteAvailability().view
-        let fairOpen = WorldCalendar.isFairOpen(day: day, minute: minute)
+        let fairOpen = isFairOpen
         let foodStalls = (fairState?.foodStalls?.stalls ?? []).map { stall in
             let resident = (fairResidentTrips ?? []).first {
                 $0.staffSide == stall.side && $0.phase == .visiting
             }
+            let stallIsOpen = fairOpen && fairSite.status == .reserved && isFairStallOpen(stall.side)
             return FairFoodStallView(side: stall.side, stallID: stall.id, staffID: stall.staffID,
-                                     staffWages: stall.staffWages,
-                                     isStaffed: fairOpen && fairSite.status == .reserved,
-                                     staffing: FairStallStaffingView(residentID: resident?.adultID))
+                                     staffWages: stall.staffWages, isStaffed: stallIsOpen,
+                                     staffing: FairStallStaffingView(residentID: stallIsOpen ? resident?.adultID : nil),
+                                     isOpen: stallIsOpen)
         }
         let residentRide = (fairResidentTrips ?? []).first(where: { $0.phase == .riding }).flatMap { trip in
             guard let attraction = trip.rideAttraction, let start = trip.rideStartMinute,
@@ -1615,15 +1669,33 @@ public struct World: Codable, Sendable {
         }
         result.fair = FairView(wallet: fairState?.wallet ?? 0,
             editionStartDays: fairState?.editionStartDays ?? [],
-            isFairWeek: WorldCalendar.fairEditionStartDay(day: day) != nil,
+            isFairWeek: isFairWeek,
             isOpen: fairOpen,
+            residentCount: fairState?.decision(for: WorldCalendar.fairEditionStartDay(day: day) ?? -1)?.residentCount ?? livingResidentCount,
+            minimumResidents: Balance.fairMinimumResidents,
+            daysUntilNextEdition: daysUntilNextFairEdition,
+            admissionPrice: fairState?.admissionPrice ?? Balance.fairAdmissionPrice,
+            admissionPriceMinimum: Balance.fairAdmissionPriceMinimum,
+            admissionPriceMaximum: Balance.fairAdmissionPriceMaximum,
+            parkVisitorsThisEdition: fairState?.parkVisitorCounts.edition,
+            parkVisitorsTotal: fairState?.parkVisitorCounts.total,
+            parkVisitorsNow: isFairWeek ? (fairState?.sitePlan?.site.map { currentFairSiteVisitorCount(site: $0) } ?? 0) : 0,
+            secondStallVisitorThreshold: Balance.fairSecondStallVisitorThreshold,
+            stallProducts: FairFoodStallSide.allCases.map { FairFoodStallProductView(side: $0, product: (fairState?.stallProducts ?? FairFoodStallProducts())[$0]) },
             souvenirPrices: fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice),
             siteAvailability: fairSite,
             statistics: fairStatistics,
             attractionNames: fairState?.attractionNames ?? FairAttractionNames(),
             foodStalls: foodStalls, residentRides: FairResidentRidesView(active: residentRide),
             stallNames: fairState?.stallNames ?? FairStallNames(),
+            souvenirStallName: fairState?.souvenirStallName,
             souvenirSales: fairState?.souvenirSales ?? FairSouvenirSales(allTimeKnown: false))
+        let riskStep = QueenStrictness.allCases.firstIndex(of: strictness) ?? 0
+        result.riskFormula = RiskFormulaView(
+            generalWeight: Balance.riskGeneralWeights[riskStep],
+            householdWeight: Balance.riskHouseholdWeights[riskStep],
+            queenWeight: Balance.riskQueenWeights[riskStep],
+            scale: Balance.riskWeightScale)
         if let issue = newspaperIssue {
             let suitable: Set<EventKind> = [.catCatchesMouse, .gatheringChest, .marketOpened,
                 .buildingCompleted, .buildingUpgradeCompleted, .skillLevelUp, .feastStarted, .birth]
@@ -1645,7 +1717,7 @@ public struct World: Codable, Sendable {
                     NewspaperRestaurantAdvertisementView(restaurantID: $0.restaurantID,
                                                           restaurantName: $0.restaurantName)
                 }, storyEvents: storyEvents,
-                hasFairAdvertisement: WorldCalendar.fairEditionStartDay(day: issue.publicationDay) != nil)
+                hasFairAdvertisement: fairEditionStartDay(for: issue.publicationDay) != nil)
         }
         result.squareFootpaths = StarterLayout.sorted(Set(squareFootpaths ?? []))
         if squareFootpaths != nil {

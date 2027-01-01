@@ -7,6 +7,7 @@ struct FairResidentReturnTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.dinnerEndMinute + 1
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         let first = try #require(engine.world.people.indices.first)
         let second = try #require(engine.world.people.indices.first {
@@ -58,6 +59,7 @@ struct FairResidentReturnTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.dinnerEndMinute + 1
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         let home = try #require(engine.world.houses.first)
         let members = engine.world.people.indices.filter { engine.world.people[$0].homeID == home.id }
@@ -128,6 +130,7 @@ struct FairResidentReturnTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.dinnerEndMinute + 1
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         let home = try #require(engine.world.houses.first)
         let members = engine.world.people.indices.filter { engine.world.people[$0].homeID == home.id }

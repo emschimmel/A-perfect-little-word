@@ -21,13 +21,25 @@ struct OpenGameResponse: Codable, Sendable {
     var snapshot: WorldSnapshot
     var lockTimeoutSeconds: Int
     var fairPresentation: FairWebPresentation
+    var visitorInventory: [VisitorItem]?
+    var foodItemPoints: [String: Int]
+    var craftedItemKinds: [String: String]
+    /// Web-session clock settings; the engine snapshot has no per-session pause/speed.
+    var isPaused: Bool?
+    var speed: Double?
 
-    init(game: WebGameSummary, sessionID: String, engine: GameEngine, lockTimeoutSeconds: Int) {
+    init(game: WebGameSummary, sessionID: String, engine: GameEngine, lockTimeoutSeconds: Int,
+         isPaused: Bool? = nil, speed: Double? = nil) {
+        self.isPaused = isPaused
+        self.speed = speed
         self.game = game
         self.sessionID = sessionID
         self.snapshot = engine.snapshot
         self.lockTimeoutSeconds = lockTimeoutSeconds
         self.fairPresentation = FairWebPresentation(day: snapshot.day, engine: engine)
+        self.visitorInventory = engine.visitorInventory
+        self.foodItemPoints = Dictionary(uniqueKeysWithValues: FoodKind.allCases.map { ($0.rawValue, $0.pointsPerItem) })
+        self.craftedItemKinds = Dictionary(uniqueKeysWithValues: CraftedProductSubtype.allCases.map { ($0.rawValue, $0.itemKind.rawValue) })
     }
 }
 
@@ -36,12 +48,23 @@ struct SnapshotResponse: Codable, Sendable {
     var sessionID: String
     var snapshot: WorldSnapshot
     var fairPresentation: FairWebPresentation
+    var visitorInventory: [VisitorItem]?
+    var foodItemPoints: [String: Int]
+    var craftedItemKinds: [String: String]
+    /// Web-session clock settings; the engine snapshot has no per-session pause/speed.
+    var isPaused: Bool?
+    var speed: Double?
 
-    init(gameID: String, sessionID: String, engine: GameEngine) {
+    init(gameID: String, sessionID: String, engine: GameEngine, isPaused: Bool? = nil, speed: Double? = nil) {
+        self.isPaused = isPaused
+        self.speed = speed
         self.gameID = gameID
         self.sessionID = sessionID
         self.snapshot = engine.snapshot
         self.fairPresentation = FairWebPresentation(day: snapshot.day, engine: engine)
+        self.visitorInventory = engine.visitorInventory
+        self.foodItemPoints = Dictionary(uniqueKeysWithValues: FoodKind.allCases.map { ($0.rawValue, $0.pointsPerItem) })
+        self.craftedItemKinds = Dictionary(uniqueKeysWithValues: CraftedProductSubtype.allCases.map { ($0.rawValue, $0.itemKind.rawValue) })
     }
 }
 
@@ -53,7 +76,7 @@ struct FairWebPresentation: Codable, Sendable {
     var souvenirPriceMaximum: Int
 
     init(day: Int, engine: GameEngine) {
-        daysUntilFair = WorldCalendar.daysUntilFair(day: day)
+        daysUntilFair = engine.snapshot.fair?.daysUntilNextEdition
         beforeFirstFair = WorldCalendar.daysUntilFair(day: 1).map { day > 0 && day <= $0 }
         admissionPrice = engine.fairAdmissionPrice
         souvenirPriceMinimum = engine.fairSouvenirPriceRange.lowerBound
@@ -99,6 +122,11 @@ enum WebCommand: Codable, Sendable {
     case setImmigrationEnabled(enabled: Bool)
     case setScavengerHuntEnabled(enabled: Bool)
     case setFairSouvenirPrice(kind: String, price: Int)
+    case setFairFoodStallProduct(side: String, product: String)
+    case initializeVisitorInventory
+    case setQueenFocus(focus: String)
+    case visitorTakeHouseStock(houseID: Int64, kind: String, quantity: Int, foodKind: String?, craftedSubtype: String?)
+    case visitorDepositHouseStock(houseID: Int64, kind: String, quantity: Int, foodKind: String?, craftedSubtype: String?)
     case renameFairAttraction(attraction: String, name: String)
     case renameFairStall(side: String, name: String)
     case openCastleBridge
@@ -109,12 +137,12 @@ enum WebCommand: Codable, Sendable {
     case setBuildingAppearance(id: Int64, wall: String, roof: String?, layout: Int?, houseSkin: Int?)
 
     private enum CodingKeys: String, CodingKey {
-        case type, level, houseID, id, name, coopID, animalID, motherID, enabled, kind, price, farmType, wall, roof, layout, houseSkin
+        case type, level, houseID, id, name, coopID, animalID, motherID, enabled, kind, price, farmType, wall, roof, layout, houseSkin, side, product, focus, quantity, foodKind, craftedSubtype
     }
     private enum Kind: String, Codable {
         case setGeneralRisk, setHouseRisk, renameVillage, renameQueen, renameWorker, renameBuilding,
              renameMeadowHorse, renameCoopAnimal, addCoop, removeCoop, addCoopAnimal, removeCoopAnimal,
-             setImmigrationEnabled, setScavengerHuntEnabled, setFairSouvenirPrice, renameFairAttraction, renameFairStall, openCastleBridge,
+             setImmigrationEnabled, setScavengerHuntEnabled, setFairSouvenirPrice, setFairFoodStallProduct, initializeVisitorInventory, setQueenFocus, visitorTakeHouseStock, visitorDepositHouseStock, renameFairAttraction, renameFairStall, openCastleBridge,
              setFarmType, addCat, removeCat, renameCat, setBuildingAppearance
     }
 
@@ -136,6 +164,18 @@ enum WebCommand: Codable, Sendable {
         case .setImmigrationEnabled: self = .setImmigrationEnabled(enabled: try c.decode(Bool.self, forKey: .enabled))
         case .setScavengerHuntEnabled: self = .setScavengerHuntEnabled(enabled: try c.decode(Bool.self, forKey: .enabled))
         case .setFairSouvenirPrice: self = .setFairSouvenirPrice(kind: try c.decode(String.self, forKey: .kind), price: try c.decode(Int.self, forKey: .price))
+        case .setFairFoodStallProduct: self = .setFairFoodStallProduct(side: try c.decode(String.self, forKey: .side), product: try c.decode(String.self, forKey: .product))
+        case .initializeVisitorInventory: self = .initializeVisitorInventory
+        case .setQueenFocus: self = .setQueenFocus(focus: try c.decode(String.self, forKey: .focus))
+        case .visitorTakeHouseStock, .visitorDepositHouseStock:
+            let houseID = try c.decode(Int64.self, forKey: .houseID)
+            let kind = try c.decode(String.self, forKey: .kind)
+            let quantity = try c.decode(Int.self, forKey: .quantity)
+            let food = try c.decodeIfPresent(String.self, forKey: .foodKind)
+            let subtype = try c.decodeIfPresent(String.self, forKey: .craftedSubtype)
+            self = try c.decode(Kind.self, forKey: .type) == .visitorTakeHouseStock
+                ? .visitorTakeHouseStock(houseID: houseID, kind: kind, quantity: quantity, foodKind: food, craftedSubtype: subtype)
+                : .visitorDepositHouseStock(houseID: houseID, kind: kind, quantity: quantity, foodKind: food, craftedSubtype: subtype)
         case .renameFairAttraction: self = .renameFairAttraction(attraction: try c.decode(String.self, forKey: .kind), name: try c.decode(String.self, forKey: .name))
         case .renameFairStall: self = .renameFairStall(side: try c.decode(String.self, forKey: .kind), name: try c.decode(String.self, forKey: .name))
         case .openCastleBridge: self = .openCastleBridge
@@ -172,6 +212,13 @@ enum WebCommand: Codable, Sendable {
         case .setImmigrationEnabled(let enabled): try c.encode(Kind.setImmigrationEnabled, forKey: .type); try c.encode(enabled, forKey: .enabled)
         case .setScavengerHuntEnabled(let enabled): try c.encode(Kind.setScavengerHuntEnabled, forKey: .type); try c.encode(enabled, forKey: .enabled)
         case .setFairSouvenirPrice(let kind, let price): try c.encode(Kind.setFairSouvenirPrice, forKey: .type); try c.encode(kind, forKey: .kind); try c.encode(price, forKey: .price)
+        case .setFairFoodStallProduct(let side, let product): try c.encode(Kind.setFairFoodStallProduct, forKey: .type); try c.encode(side, forKey: .side); try c.encode(product, forKey: .product)
+        case .initializeVisitorInventory: try c.encode(Kind.initializeVisitorInventory, forKey: .type)
+        case .setQueenFocus(let focus): try c.encode(Kind.setQueenFocus, forKey: .type); try c.encode(focus, forKey: .focus)
+        case .visitorTakeHouseStock(let houseID, let kind, let quantity, let food, let subtype), .visitorDepositHouseStock(let houseID, let kind, let quantity, let food, let subtype):
+            if case .visitorTakeHouseStock = self { try c.encode(Kind.visitorTakeHouseStock, forKey: .type) } else { try c.encode(Kind.visitorDepositHouseStock, forKey: .type) }
+            try c.encode(houseID, forKey: .houseID); try c.encode(kind, forKey: .kind); try c.encode(quantity, forKey: .quantity)
+            try c.encodeIfPresent(food, forKey: .foodKind); try c.encodeIfPresent(subtype, forKey: .craftedSubtype)
         case .renameFairAttraction(let attraction, let name): try c.encode(Kind.renameFairAttraction, forKey: .type); try c.encode(attraction, forKey: .kind); try c.encode(name, forKey: .name)
         case .renameFairStall(let side, let name): try c.encode(Kind.renameFairStall, forKey: .type); try c.encode(side, forKey: .kind); try c.encode(name, forKey: .name)
         case .openCastleBridge: try c.encode(Kind.openCastleBridge, forKey: .type)
@@ -303,7 +350,8 @@ final class GameHost: @unchecked Sendable {
             sessionByGame[id] = sessionID
             storedEventIDs[id] = try Self.scanStoredEventIDs(store)
             let summary = try currentSummary(id: id)
-            return OpenGameResponse(game: summary, sessionID: sessionID, engine: engine, lockTimeoutSeconds: lockTimeoutSeconds)
+            return OpenGameResponse(game: summary, sessionID: sessionID, engine: engine, lockTimeoutSeconds: lockTimeoutSeconds,
+                                    isPaused: saved.isPaused, speed: saved.speed)
         }
     }
 
@@ -311,7 +359,8 @@ final class GameHost: @unchecked Sendable {
         try queue.sync {
             try sweepExpiredLocks(now: now)
             let session = try requireSession(gameID: gameID, sessionID: sessionID, now: now)
-            return SnapshotResponse(gameID: gameID, sessionID: session.sessionID, engine: session.engine)
+            return SnapshotResponse(gameID: gameID, sessionID: session.sessionID, engine: session.engine,
+                                    isPaused: session.isPaused, speed: session.speed)
         }
     }
 
@@ -365,7 +414,8 @@ final class GameHost: @unchecked Sendable {
             if let speed { session.speed = max(0.1, min(speed, 60.0)) }
             session.lastSeen = now
             sessions[sessionID] = session
-            return SnapshotResponse(gameID: gameID, sessionID: sessionID, engine: session.engine)
+            return SnapshotResponse(gameID: gameID, sessionID: sessionID, engine: session.engine,
+                                    isPaused: session.isPaused, speed: session.speed)
         }
     }
 
@@ -380,7 +430,8 @@ final class GameHost: @unchecked Sendable {
             session.lastSeen = now
             sessions[sessionID] = session
             try persist(session: session, now: now)
-            return SnapshotResponse(gameID: gameID, sessionID: sessionID, engine: session.engine)
+            return SnapshotResponse(gameID: gameID, sessionID: sessionID, engine: session.engine,
+                                    isPaused: session.isPaused, speed: session.speed)
         }
     }
 
@@ -390,7 +441,7 @@ final class GameHost: @unchecked Sendable {
             var session = try requireSession(gameID: gameID, sessionID: sessionID, now: now)
             let liveFairEngine: GameEngine?
             switch command {
-            case .setFairSouvenirPrice, .renameFairAttraction, .renameFairStall:
+            case .setFairSouvenirPrice, .setFairFoodStallProduct, .renameFairAttraction, .renameFairStall, .visitorTakeHouseStock, .visitorDepositHouseStock, .initializeVisitorInventory, .setQueenFocus:
                 liveFairEngine = session.engine
                 session.engine = session.engine.copyForFairTransaction()
             default:
@@ -417,7 +468,8 @@ final class GameHost: @unchecked Sendable {
                 }
             }
             sessions[sessionID] = session
-            return SnapshotResponse(gameID: gameID, sessionID: sessionID, engine: session.engine)
+            return SnapshotResponse(gameID: gameID, sessionID: sessionID, engine: session.engine,
+                                    isPaused: session.isPaused, speed: session.speed)
         }
     }
 
@@ -471,6 +523,39 @@ final class GameHost: @unchecked Sendable {
             if case .failure(let err) = session.engine.setFairSouvenirPrice(price, for: souvenir) {
                 throw HostError.badRequest(String(describing: err))
             }
+        case .setFairFoodStallProduct(let side, let product):
+            guard let side = FairFoodStallSide(rawValue: side), let product = FairFoodProduct(rawValue: product) else { throw HostError.badRequest("invalid fair stall product") }
+            if case .failure(let err) = session.engine.setFairFoodStallProduct(side: side, product: product) { throw HostError.badRequest(String(describing: err)) }
+        case .initializeVisitorInventory:
+            if case .failure(let err) = session.engine.initializeLegacyVisitorInventory() { throw HostError.badRequest(String(describing: err)) }
+        case .setQueenFocus(let focus):
+            guard let focus = QueenFocus(rawValue: focus), !session.engine.snapshot.isGameOver, session.engine.world.failure == nil else { throw HostError.badRequest("invalid or unavailable queen focus") }
+            session.engine.setQueenFocus(focus)
+        case .visitorTakeHouseStock(let houseID, let rawKind, let quantity, let rawFood, let rawSubtype),
+             .visitorDepositHouseStock(let houseID, let rawKind, let quantity, let rawFood, let rawSubtype):
+            guard let kind = VisitorItemKind(rawValue: rawKind), quantity > 0 else { throw HostError.badRequest("invalid item or quantity") }
+            let food = rawFood.flatMap(FoodKind.init(rawValue:))
+            let subtype = rawSubtype.flatMap(CraftedProductSubtype.init(rawValue:))
+            guard (rawFood == nil || food != nil), (rawSubtype == nil || subtype != nil) else { throw HostError.badRequest("invalid item subtype") }
+            let take: Bool
+            if case .visitorTakeHouseStock = command { take = true } else { take = false }
+            let result: Result<Void, VisitorCommerceError>
+            var reactionQuantity = quantity
+            if take {
+                if kind == .food, let food {
+                    let (points, overflow) = quantity.multipliedReportingOverflow(by: food.pointsPerItem)
+                    guard !overflow else { throw HostError.badRequest("invalid quantity") }
+                    reactionQuantity = points
+                }
+                result = session.engine.visitorTakeHouseStock(houseID: houseID, kind: kind, quantity: reactionQuantity, foodKind: food, craftedSubtype: subtype)
+            } else {
+                guard let inventory = session.engine.visitorInventory else { throw HostError.badRequest("inventory unavailable") }
+                let items = inventory.filter { $0.kind == kind && (kind != .food || food == nil || ($0.foodKind ?? .bread) == food) && (subtype == nil || $0.craftedSubtype == subtype) }.prefix(quantity).map(\.id)
+                guard items.count == quantity else { throw HostError.badRequest("invalid quantity") }
+                result = session.engine.visitorDepositHouseStock(houseID: houseID, itemIDs: items)
+            }
+            if case .failure(let err) = result { throw HostError.badRequest(String(describing: err)) }
+            session.engine.registerHouseStorageMoodReaction(houseID: houseID, kind: kind, quantity: reactionQuantity, take: take)
         case .renameFairAttraction(let attraction, let name):
             guard let attraction = FairWalkAttraction(rawValue: attraction) else { throw HostError.badRequest("invalid fair attraction") }
             if case .failure(let err) = session.engine.setFairAttractionName(name, for: attraction) {
@@ -510,7 +595,8 @@ final class GameHost: @unchecked Sendable {
             session.lastSeen = now
             sessions[sessionID] = session
             try persist(session: session, now: now)
-            return SnapshotResponse(gameID: gameID, sessionID: sessionID, engine: session.engine)
+            return SnapshotResponse(gameID: gameID, sessionID: sessionID, engine: session.engine,
+                                    isPaused: session.isPaused, speed: session.speed)
         }
     }
 
@@ -543,7 +629,8 @@ final class GameHost: @unchecked Sendable {
         session.lastSeen = now
         sessions[sessionID] = session
         return OpenGameResponse(game: try currentSummary(id: session.gameID), sessionID: sessionID,
-                                engine: session.engine, lockTimeoutSeconds: lockTimeoutSeconds)
+                                engine: session.engine, lockTimeoutSeconds: lockTimeoutSeconds,
+                                isPaused: session.isPaused, speed: session.speed)
     }
 
     private func requireSession(gameID: String, sessionID: String, now: Date) throws -> ActiveSession {

@@ -93,7 +93,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | map.meadow.brush | button | `walk.meadow.brush` | `ContentView` / `MeadowHorseMenuCard` | Brush horse | partial | `map-meadow-brush` | |
 | map.meadow.ride | button | `walk.meadow.ride` | `ContentView` / `MeadowHorseMenuCard` | Ride horse | partial | `map-meadow-ride` | |
 | map.meadow.dismount | button | `walk.meadow.dismount` | `ContentView` | Dismount horse | partial | `map-meadow-dismount` | Visible in riding state. |
-| map.meadow.horse.rename | field/action | editable horse name | `ContentView` / `MeadowHorseMenuCard` (`EditableTableName`) | Rename meadow horse | partial | `meadow-horse-rename` | Uses `controller.renameMeadowHorse`. |
+| map.meadow.horse.rename | field/action | editable horse name | `ContentView` / `MeadowHorseMenuCard` (`EditableTableName`) | Rename meadow horse | partial | `meadow-horse-rename` | Web meadow cards show 🐎 and editable horse names; visual check pending. |
 
 ## Main tabs / tables (VillageTables)
 
@@ -115,6 +115,8 @@ Source: `Features/WorldViews/VillageTables.swift`.
 
 | id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
+| workers.mood | state | `ui.mood.*` | `VillageTables.swift` | Show living residents’ mood | partial | `workers-open-detail` | Neutral mood is displayed; visual check pending. |
+| workers.mobile_phone | button | `worker.action.phone` | `VillageTables.swift` | Start a mobile conversation | missing | `workers-mobile-phone` | Mac icon: green phone handset. Web: no conversation API yet. |
 | workers.hide_deceased | toggle | `Verberg overleden personen` | `VillageTables.swift` | Hide/show deceased residents | partial | `workers-hide-deceased` | |
 | workers.sort.workplace | button | `worker.sort.workplaceType` | `VillageTables.swift` | Sort by workplace/type | partial | `workers-sort-workplace` | |
 | workers.sort.home | button | `worker.sort.homeName` | `VillageTables.swift` | Sort by home | partial | `workers-sort-home` | |
@@ -130,11 +132,14 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | house.rename | field/action | editable house name | `VillageTables.swift` | Rename house when allowed | partial | `house-rename` | |
+| house.resident.rename | field/action | editable resident name | `VillageTables.swift` | Rename a living resident from their house | partial | `—` | Uses the same worker rename action; unknown and deceased residents are not editable. |
 | house.risk | slider | `house.card.riskSetting` | `VillageTables.swift` | Adjust house risk when allowed | partial | `house-risk` | |
-| house.add_cat | button/action | add cat | `VillageTables.swift` (`AddCatButton`) | Add cat to house when allowed | partial | `house-add-cat` | |
+| house.formula | state | `risk.formula.line` | `VillageTables.swift` | Show household risk formula | partial | `risk-formula-line` | Displays snapshot weights as three percentages and a fully divided bar; household-specific D-941 calculation remains open. |
+| house.storage | button | `walk.storage.chest`, `walk.storage.fridge` | `VillageTables.swift`, `WalkHouseStorageView.swift` | Transfer house stock and backpack | partial | `house-storage` | Single popup (App embedded sheet). Chest/fridge buttons sit in the footer row next to add-cat, with clear chest/fridge icons. |
+| house.add_cat | button/action | add cat | `VillageTables.swift` (`AddCatButton`) | Add cat to house when allowed | partial | `house-add-cat` | Black-cat icon; same row as chest/fridge. |
 | building.rename | field/action | editable building name | `VillageTables.swift` | Rename building/farm when allowed | partial | `building-rename` | |
 | farm.type | picker/action | farm type | `VillageTables.swift` (`FarmTypePicker`), `EntityDetails.swift` | Change/select farm type where allowed | partial | `farm-type` | |
-| meadow.overview | state | `meadow.list.title` | `VillageTables.swift` | Show horse meadows separately from farms | partial | `meadow-overview` | Meadow cards show horse counts in the Mac app. |
+| meadow.overview | state | `meadow.list.title` | `VillageTables.swift` | Show horse meadows separately from farms | partial | `meadow-overview` | Horse names use the cat-style editor on Mac with a wider field; web uses its standard inline rename editor. Visual check pending. |
 | farm.view | picker | `Weergave` | `EntityDetails.swift` | Switch farm/barn view | partial | `farm-view` | |
 | building.appearance.layout | picker/menu | `Indeling` | `EntityDetails.swift` | Change house layout/appearance | partial | `building-layout` | |
 | building.appearance.style | picker/menu | `Huisstijl` | `EntityDetails.swift` | Change house style | partial | `building-style` | |
@@ -142,12 +147,16 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | building.appearance.roof_color | color picker | roof color | `EntityDetails.swift` | Change roof color | partial | `building-roof-color` | |
 | coop.new | button | `action.addCoop` | `VillageTables.swift` | Create new chicken coop when available | partial | `coop-new` | |
 | coop.rename | field/action | editable coop name | `VillageTables.swift` | Rename coop | partial | `coop-rename` | |
-| coop.add_rooster | button | `action.addRooster` | `VillageTables.swift` | Add rooster | partial | `coop-add-rooster` | |
-| coop.add_hen | button | `action.addHen` | `VillageTables.swift` | Add hen | partial | `coop-add-hen` | |
+| coop.add_rooster | button | `action.addRooster` | `VillageTables.swift` | Add rooster | partial | `coop-add-rooster` | Rooster icon ♂. |
+| coop.add_hen | button | `action.addHen` | `VillageTables.swift` | Add hen | partial | `coop-add-hen` | Hen icon ♀. |
 | coop.add_mother | button/action | `coop.add.mother` | `VillageTables.swift` | Assign/add mother relation | partial | `coop-add-mother` | |
-| coop.add_chick | menu/button | `coop.kind.chick` / `web.coop.addAnimal` | `VillageTables.swift` | Add chick (choose mother) | partial | `coop-add-chick` | Web uses a separate animal selector. |
+| coop.add_chick | menu/button | `coop.kind.chick` / `web.coop.addAnimal` | `VillageTables.swift` | Add chick (choose mother) | partial | `coop-add-chick` | Chick icon; compact (narrow) menu/select. |
 | coop.delete | button | `action.removeCoop` / `web.coop.confirmCoop` | `VillageTables.swift` | Delete coop when allowed | partial | `coop-delete` | Destructive. |
 | animal.rename | field/action | editable animal name | `VillageTables.swift` | Rename animal when allowed | partial | `animal-rename` | |
+| castle.strictness | slider | `settings.strictness.label` | `VillageTables.swift` | Change the same strictness as settings | partial | `castle-strictness` | Compact row (label · small slider · level: info) inside the queen-focus block. |
+| castle.focus | action | `queen.focus.title` | `VillageTables.swift` | Choose queen focus | partial | `castle-focus` | Saved choice has no gameplay effect (D-936); visual check pending. |
+| castle.risk_formula | state | `risk.formula.title` | `VillageTables.swift` | Show formula per household | partial | `risk-formula-table` | House, village %, household %, queen % and segmented bar. Current snapshot weights depend only on strictness; household-specific D-941 calculation remains open. |
+| workers.workplace_label | state | `resident.workplace.label` / `resident.school.label` | `VillageTables.swift`, `DetailPresentation.swift` | Pupils show "Studeert in"; teachers "Werkt in" | done | `—` | Pupil = in `school.pupilIDs`, or child with school workplace and not a teacher. |
 | castle.rename | field/action | castle name | `VillageTables.swift` | Rename castle/main building | partial | `castle-rename` | |
 | castle.go_to_queen | button | go to queen | `VillageTables.swift` | Focus/open queen details | partial | `castle-go-queen` | |
 | castle.go_to_jester | button | go to jester | `VillageTables.swift` | Focus/open jester details | partial | `castle-go-jester` | |
@@ -156,7 +165,9 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | cat.rename | field/action | editable cat name | `VillageTables.swift` (`CatEditor` / `EditableTableName`) | Rename cat when allowed | partial | `cat-rename` | |
 | coop.animal.rename | field/action | editable coop animal name | `VillageTables.swift` (`CoopAnimalEditor`) | Rename chicken/rooster/hen/chick when allowed | partial | `coop-animal-rename` | |
 | fair.attraction.rename | field/action | editable fair attraction name and localized attraction type | `FairTab.swift` (`EditableTableName`), `FairSiteScenery.swift` | Rename fair attraction when allowed | partial | `fair-attraction-rename` | Web and Mac show the type separately from the editable name. Enter saves; X, Escape or an outside click cancels. Mac plaques and both layouts await visual verification. |
-| fair.stall.rename | field/action | editable fair stall name | `FairTab.swift` (`EditableTableName`) | Rename each food stall when allowed | partial | `fair-stall-rename` | Web and Mac can rename planned or existing stalls and retain names on reload; visual verification remains open. |
+| fair.countdown | state | `fair.residents.tooFew` | `FairTab.swift` | Show next edition and eligibility | partial | `fair-wallet` | Uses v95 countdown and resident counts; visual check pending. |
+| fair.stall.product | picker | `fair.stall.product` | `FairTab.swift`, `FairFoodStallScenery.swift` | Set a product for each visible stall | partial | `fair-stall-product` | Second stall appears only when open. App and web map scenery display the chosen product; visual verification remains open. |
+| fair.stall.rename | field/action | editable fair stall name | `FairTab.swift` (`EditableTableName`) | Rename each visible food stall | partial | `fair-stall-rename` | Second stall appears only when open; visual verification remains open. |
 | fair.search_name | field | `fair.searchName` key context | `FairTab.swift` | Edit/search name input for fair | partial | `fair-search-name` | |
 | fair.cancel | button | cancel | `FairTab.swift` | Cancel fair edit/action | partial | `fair-cancel` | Web inline price and name editors support X, Escape and outside-click cancellation. |
 
@@ -186,7 +197,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | settings.sound | toggle | `Geluidseffecten` | `SettingsSheet` | Enable/disable sounds | partial | `settings-sound` | Web local per browser/device. |
 | settings.hunt_animals | toggle | `hunt.setting.title` | `SettingsSheet` | Enable/disable animal hunting setting | partial | `settings-hunt-animals` | |
 | settings.immigration | toggle | `Immigration` | `SettingsSheet` | Enable/disable immigration | partial | `settings-immigration` | |
-| settings.strictness | slider | `settings.strictness.label` | `SettingsSheet` / `QueenStrictnessSlider` | Adjust queen strictness | partial | `settings-strictness` | |
+| settings.strictness | slider | `settings.strictness.label` | `SettingsSheet` / `QueenStrictnessSlider` | Adjust queen strictness | partial | `settings-strictness` | Castle slider uses the same server setting; visual check pending. |
 | settings.risk.general | slider | `settings.risk.general` | `SettingsSheet` | Adjust general risk | partial | `settings-risk-general` | |
 | settings.risk.household | slider | `settings.risk.household` | `SettingsSheet` | Adjust per-household risk | partial | `settings-risk-household` | |
 | settings.multiplayer.open | toggle | `settings.multi.open` | `SettingsSheet` | Open/close multiplayer/LAN setting | partial | `settings-multiplayer-open` | Only where applicable by mode. |
@@ -239,9 +250,12 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | map.multiplayer.trains | state | n/a | `SceneBuilder.swift` / `LANTravellerDisplay.swift` | Show travelling participants on the multiplayer railway | missing | `map-multiplayer-trains` | No independent decorative train; Mac presentation awaits interactive validation. |
 | walk.train.close | button | popup close | `WalkTrainRoute.swift` | Close train UI | partial | `walk-train-close` | |
 | walk.train.clock_error | state | `settings.multi.clockError` | `Application/APerfectLittleWorldApp.swift` | Report a train clock failure while keeping a held train stopped | missing | `walk-train-clock-error` | Mac presentation awaits interactive validation. |
+| map.backpack | button | `visitor.storage.bagTitle` | `APerfectLittleWorldApp.swift` | Show visitor backpack in map mode | partial | `map-backpack` | Inventory and explicit legacy creation supported; visual check pending. |
+| map.newspaper | button | `news.button` | `APerfectLittleWorldApp.swift` | Show the current newspaper | partial | `map-newspaper` | Snapshot stories and advertisements; visual check pending. |
+| map.scavenger | button | `hunt.title` | `APerfectLittleWorldApp.swift` | Show hunt status | partial | `map-scavenger` | Snapshot status only; hunt actions remain Mac-only. |
 | walk.newspaper.open | button | newspaper action | `WalkNewspaperView.swift` | Open newspaper | partial | `walk-newspaper-open` | |
 | walk.newspaper.close | button | popup close | `WalkNewspaperView.swift` | Close newspaper | partial | `walk-newspaper-close` | |
-| walk.newspaper.fair_ad | state | `news.fairAd` | `WalkNewspaperView.swift` | Show the fair advertisement during fair week | missing | `walk-newspaper-fair-ad` | The advertisement invites readers to the rides and food stalls. |
+| walk.newspaper.fair_ad | state | `news.fairAd` | `WalkNewspaperView.swift` | Show the fair advertisement during fair week | partial | `map-newspaper` | Snapshot advertisement appears in web newspaper; visual check pending. |
 | walk.scavenger_hunt.open | button | scavenger hunt button | `Features/ScavengerHunt/WalkScavengerHuntViews.swift` | Open scavenger hunt UI | partial | `walk-scavenger-open` | |
 | walk.scavenger_hunt.close | button | close | `Features/ScavengerHunt/WalkScavengerHuntViews.swift` | Close scavenger hunt UI | partial | `walk-scavenger-close` | |
 | walk.commerce.close | button | popup close | `WalkCommerceViews.swift` | Close commerce dialog | partial | `walk-commerce-close` | |

@@ -12,7 +12,7 @@ struct FairSessionTests {
         let host = GameHost(root: root)
         let game = try host.createGame(name: "Fair")
         let opened = try host.openGame(id: game.id, requestedSessionID: nil)
-        #expect(opened.fairPresentation.daysUntilFair == WorldCalendar.daysUntilFair(day: opened.snapshot.day))
+        #expect(opened.fairPresentation.daysUntilFair == opened.snapshot.fair?.daysUntilNextEdition)
         #expect(opened.fairPresentation.beforeFirstFair == true)
         #expect(opened.fairPresentation.admissionPrice == 100)
         #expect(opened.fairPresentation.souvenirPriceMinimum == 0)
@@ -50,6 +50,16 @@ struct FairSessionTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.fairOpenMinute
+        while world.people.filter({ !$0.isDead }).count < Balance.fairMinimumResidents {
+            var resident = world.people[0]
+            resident.id = world.nextID
+            world.nextID += 1
+            resident.homeID = nil
+            resident.position = nil
+            resident.journey = nil
+            resident.job = nil
+            world.people.append(resident)
+        }
         for index in world.houses.indices {
             world.houses[index].budget = 1_000
             world.houses[index].food = 1_000

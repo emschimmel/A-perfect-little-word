@@ -80,20 +80,30 @@ struct FairTab: View {
     let workers: [WorkerView]
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
+    @State private var productErrors: [FairFoodStallSide: String] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let fair {
                 fairPanel {
-                    HStack(alignment: .center, spacing: 14) {
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
                         Label(preferences.text("fair.tab.wallet"), systemImage: "building.columns.fill")
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(AppLocalization.format("queen.card.coins", language: preferences.language, fair.wallet))
                             .monospacedDigit()
                             .frame(maxWidth: .infinity, alignment: .center)
-                        Text(FairCountdownPresentation.text(day: day, language: preferences.language))
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(FairCountdownPresentation.text(day: day, daysUntil: fair.daysUntilNextEdition,
+                                                                language: preferences.language))
+                            if let residents = fair.residentCount, let minimum = fair.minimumResidents,
+                               residents < minimum {
+                                Text(AppLocalization.format("fair.residents.tooFew", language: preferences.language,
+                                                            residents, minimum))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .font(.headline)
                 }
@@ -113,36 +123,25 @@ struct FairTab: View {
                     }
                 }
 
-                let stallIDs = FairStallPresentation.stallIDs(stalls: fair.foodStalls,
-                                                              statistics: fair.statistics)
                 Text(preferences.text("fair.stalls.title")).font(.headline)
-                if fair.foodStalls?.isEmpty == true, let names = fair.stallNames {
-                    ForEach(FairFoodStallSide.allCases, id: \.self) { side in
-                        fairPanel {
-                            stallEditableName(side: side, names: names)
-                            Label(preferences.text("fair.stall.planned"), systemImage: "fork.knife")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                if stallIDs.isEmpty {
-                    if fair.foodStalls == nil {
-                        unavailable()
-                    } else if fair.stallNames == nil {
-                        Text(preferences.text("fair.stall.notYet")).foregroundStyle(.secondary)
-                    }
-                } else {
-                    ForEach(stallIDs, id: \.self) { id in
-                        let stall = fair.foodStalls?.first { $0.stallID == id }
-                        fairPanel {
-                            if let side = stall?.side, let names = fair.stallNames {
-                                stallEditableName(side: side, names: names)
-                            } else {
-                                Text(stallName(id, stalls: fair.foodStalls)).font(.headline)
-                            }
-                            LazyVGrid(columns: fairItemColumns, alignment: .leading, spacing: 8) {
+                ForEach(FairStallPresentation.visibleSides(stalls: fair.foodStalls), id: \.self) { side in
+                    let stall = fair.foodStalls?.first { $0.side == side }
+                    fairPanel {
+                        stallEditableName(side: side, names: fair.stallNames)
+                        LazyVGrid(columns: fairItemColumns, alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Label(preferences.text("fair.stall.type"), systemImage: "fork.knife")
-                                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                                stallProduct(side: side, fair: fair)
+                                if fair.isFairWeek, let isOpen = stall?.isOpen {
+                                    if isOpen {
+                                        Text(preferences.text("fair.stall.open")).foregroundStyle(.green)
+                                    } else {
+                                        Text(preferences.text("market.status.closed")).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            if let stall {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(preferences.text("nav.workers"))
                                         .font(.caption.bold()).foregroundStyle(.secondary)
@@ -152,11 +151,11 @@ struct FairTab: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(preferences.text("fair.stall.portions")).font(.subheadline)
                                     statisticRow(preferences.text("fair.stats.total"),
-                                                 value: FairStallPresentation.totalSales(id: id, statistics: fair.statistics))
+                                                 value: FairStallPresentation.totalSales(id: stall.stallID, statistics: fair.statistics))
                                     if let statistics = fair.statistics {
                                         ForEach(statistics.editions, id: \.startDay) { edition in
                                             statisticRow(editionTitle(edition.startDay),
-                                                         value: edition.foodStalls.first { $0.stallID == id }?.sales)
+                                                         value: edition.foodStalls.first { $0.stallID == stall.stallID }?.sales)
                                         }
                                     }
                                 }
@@ -217,12 +216,42 @@ struct FairTab: View {
         Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .topLeading), count: 3)
     }
 
-    private func stallEditableName(side: FairFoodStallSide, names: FairStallNames) -> some View {
-        EditableTableName(name: names[side] ?? preferences.text(stallDefaultKey(side)),
-                          enabled: controller.canRenameVillage, cancelButtonOnly: true) {
+    private func stallEditableName(side: FairFoodStallSide, names: FairStallNames?) -> some View {
+        EditableTableName(name: names?[side] ?? preferences.text(stallDefaultKey(side)),
+                          enabled: names != nil && controller.canRenameVillage, cancelButtonOnly: true) {
             controller.renameFairStall($0, side: side).message
         }
         .font(.headline)
+    }
+
+    @ViewBuilder private func stallProduct(side: FairFoodStallSide, fair: FairView) -> some View {
+        if let product = fair.stallProducts?.first(where: { $0.side == side })?.product {
+            HStack {
+                Text(preferences.text("fair.stall.product"))
+                Menu {
+                    ForEach(FairFoodProduct.allCases, id: \.self) { choice in
+                        Button {
+                            switch controller.setFairFoodStallProduct(side: side, product: choice) {
+                            case .success: productErrors[side] = nil
+                            case .saveFailed: productErrors[side] = "storage.saveError"
+                            case .unavailable: productErrors[side] = "change.error.rejected"
+                            }
+                        } label: {
+                            Text("\(FairFoodProductPresentation.icon(choice)) \(preferences.text(FairFoodProductPresentation.key(choice)))")
+                        }
+                    }
+                } label: {
+                    Text("\(FairFoodProductPresentation.icon(product)) \(preferences.text(FairFoodProductPresentation.key(product)))")
+                }
+                .disabled(!controller.canEditFairPrices)
+            }
+            if let error = productErrors[side] { Text(preferences.text(error)).foregroundStyle(.red) }
+        } else {
+            HStack {
+                Text(preferences.text("fair.stall.product"))
+                unavailable()
+            }
+        }
     }
 
     @ViewBuilder private func stallStaff(_ stall: FairFoodStallView?) -> some View {
@@ -247,7 +276,13 @@ struct FairTab: View {
         fairPanel(fillHeight: fillHeight) {
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow(alignment: .firstTextBaseline) {
-                    Text(preferences.text("fair.tab.prices")).font(.headline)
+                    HStack(spacing: 5) {
+                        Image(systemName: "gift.fill").accessibilityHidden(true)
+                        EditableTableName(name: fair.souvenirStallName ?? preferences.text("fair.souvenir.stall"),
+                                          enabled: controller.canRenameVillage, cancelButtonOnly: true) {
+                            controller.renameFairSouvenirStall($0).message
+                        }
+                    }.font(.headline)
                     Text(preferences.text("fair.item.price"))
                         .font(.caption).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,7 +298,8 @@ struct FairTab: View {
                                 Text(preferences.text(FairSouvenirPresentation.nameKey(kind)))
                             }
                             .frame(minWidth: 120, alignment: .leading)
-                            FairPriceEditor(kind: kind, price: prices[kind], controller: controller)
+                            FairPriceEditor(labelKey: FairSouvenirPresentation.nameKey(kind), price: prices[kind],
+                                            controller: controller) { controller.setFairSouvenirPrice($0, for: kind) }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             salesValue(FairStatisticsPresentation.souvenirCount(
                                 fair.souvenirSales, kind: kind, currentEdition: true, day: day
@@ -305,18 +341,22 @@ struct FairTab: View {
         fairPanel(fillHeight: fillHeight) {
             Text(preferences.text("fair.visitors.title")).font(.headline)
             Label(preferences.text("fair.visitors.count"), systemImage: "person.2.fill")
+            statisticRow(preferences.text("fair.visitors.now"), value: fair.parkVisitorsNow, bullet: true)
+                .padding(.leading, 48)
             statisticRow(preferences.text(fair.isFairWeek || fair.editionStartDays.isEmpty
                                          ? "fair.visit.thisFair" : "fair.visit.lastFair"),
-                         value: FairStatisticsPresentation.countBeforeFirstEdition(day: day))
-                .padding(.leading, 20)
+                         value: fair.parkVisitorsThisEdition ?? FairStatisticsPresentation.countBeforeFirstEdition(day: day), bullet: true)
+                .padding(.leading, 48)
             statisticRow(preferences.text("fair.visit.total"),
-                         value: FairStatisticsPresentation.countBeforeFirstEdition(day: day))
-                .padding(.leading, 20)
+                         value: fair.parkVisitorsTotal ?? FairStatisticsPresentation.countBeforeFirstEdition(day: day), bullet: true)
+                .padding(.leading, 48)
             HStack {
                 Label(preferences.text("fair.entry.price"), systemImage: "banknote.fill")
                 Spacer(minLength: 8)
-                if let price = controller.fairAdmissionPrice {
-                    Text("\(price)").monospacedDigit()
+                if let price = fair.admissionPrice, let minimum = fair.admissionPriceMinimum,
+                   let maximum = fair.admissionPriceMaximum, minimum <= maximum {
+                    FairPriceEditor(labelKey: "fair.entry.price", price: price, range: minimum...maximum,
+                                    controller: controller) { controller.setFairAdmissionPrice($0) }
                 } else {
                     unavailable()
                 }
@@ -336,8 +376,9 @@ struct FairTab: View {
         Text(preferences.text("fair.stats.countUnknown")).foregroundStyle(.secondary)
     }
 
-    private func statisticRow(_ label: String, value: Int?) -> some View {
-        HStack {
+    private func statisticRow(_ label: String, value: Int?, bullet: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            if bullet { Text("–").foregroundStyle(.secondary).accessibilityHidden(true) }
             Text(label)
             Spacer(minLength: 8)
             if let value {
@@ -360,13 +401,6 @@ struct FairTab: View {
         }
     }
 
-    private func stallName(_ id: ID, stalls: [FairFoodStallView]?) -> String {
-        guard let side = stalls?.first(where: { $0.stallID == id })?.side else {
-            return AppLocalization.format("fair.stats.stall", language: preferences.language, id)
-        }
-        return preferences.text(stallDefaultKey(side))
-    }
-
     private func stallDefaultKey(_ side: FairFoodStallSide) -> String {
         switch side {
         case .west: "fair.stall.red"
@@ -376,8 +410,8 @@ struct FairTab: View {
 }
 
 enum FairCountdownPresentation {
-    static func text(day: Int, language: Preferences.Language) -> String {
-        guard let days = WorldCalendar.daysUntilFair(day: day) else {
+    static func text(day: Int, daysUntil: Int? = nil, language: Preferences.Language) -> String {
+        guard let days = daysUntil ?? WorldCalendar.daysUntilFair(day: day) else {
             return AppLocalization.string("fair.stats.countUnknown", language: language)
         }
         if days == 0 { return AppLocalization.string("fair.next.thisWeek", language: language) }
@@ -386,7 +420,33 @@ enum FairCountdownPresentation {
     }
 }
 
+enum FairFoodProductPresentation {
+    static func key(_ product: FairFoodProduct) -> String {
+        switch product {
+        case .popcorn: "fair.food.popcorn"
+        case .chickenSkewers: "fair.food.skewers"
+        case .iceCream: "fair.food.iceCream"
+        case .fries: "fair.food.fries"
+        }
+    }
+
+    static func icon(_ product: FairFoodProduct) -> String {
+        switch product {
+        case .popcorn: "🍿"
+        case .chickenSkewers: "🍢"
+        case .iceCream: "🍦"
+        case .fries: "🍟"
+        }
+    }
+}
+
 enum FairStallPresentation {
+    static func visibleSides(stalls: [FairFoodStallView]?) -> [FairFoodStallSide] {
+        FairFoodStallSide.allCases.filter { side in
+            side == .west || stalls?.first(where: { $0.side == side })?.isOpen == true
+        }
+    }
+
     enum Staffing: Equatable {
         case unavailable, unstaffed, replacement, resident(ID)
     }
@@ -436,9 +496,11 @@ private enum FairSouvenirPresentation {
 }
 
 private struct FairPriceEditor: View {
-    let kind: FairSouvenirKind
+    let labelKey: String
     let price: Int
+    var range: ClosedRange<Int>? = nil
     @ObservedObject var controller: EngineController
+    let commit: (Int) -> EngineController.FairPriceEditResult
     @EnvironmentObject private var preferences: Preferences
     @State private var draft = ""
     @State private var errorKey: String?
@@ -450,7 +512,7 @@ private struct FairPriceEditor: View {
             HStack(spacing: 8) {
                 if editing {
                     HStack(spacing: 8) {
-                        TextField(preferences.text(FairSouvenirPresentation.nameKey(kind)), text: $draft)
+                        TextField(preferences.text(labelKey), text: $draft)
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 90)
@@ -495,11 +557,12 @@ private struct FairPriceEditor: View {
     }
 
     private func save() {
-        guard let value = Int(draft.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+        guard let value = Int(draft.trimmingCharacters(in: .whitespacesAndNewlines)),
+              range?.contains(value) ?? true else {
             errorKey = "fair.price.invalid"
             return
         }
-        switch controller.setFairSouvenirPrice(value, for: kind) {
+        switch commit(value) {
         case .success:
             errorKey = nil
             editing = false

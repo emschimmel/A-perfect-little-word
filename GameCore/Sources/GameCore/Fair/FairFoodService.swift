@@ -15,7 +15,7 @@ extension GameEngine {
     /// after-dinner portion is a snack, not another household dinner.
     func serveFairResidentFood(ids: [ID], side: FairFoodStallSide) -> Bool {
         guard !world.gameOver, world.failure == nil,
-              WorldCalendar.isFairOpen(day: world.day, minute: world.minute),
+              world.isFairOpen, world.isFairStallOpen(side),
               case let .reserved(site) = fairSiteAvailability(),
               let position = site.residentStallPath(for: side)?.last,
               !ids.isEmpty, Set(ids).count == ids.count,
@@ -48,7 +48,7 @@ extension GameEngine {
         -> Result<Void, FairFoodServiceError> {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
-        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute) else {
+        guard world.isFairOpen, world.isFairStallOpen(side) else {
             return .failure(.fairClosed)
         }
         guard world.fairState?.localVisitorAdmissionDay == world.day else {
@@ -69,7 +69,7 @@ extension GameEngine {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         guard day == world.day else { return .failure(.staleRequest) }
-        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute) else { return .failure(.fairClosed) }
+        guard world.isFairOpen, world.isFairStallOpen(side) else { return .failure(.fairClosed) }
         guard current.hasRemoteAdmission(playerID: playerID, day: day) else { return .failure(.admissionRequired) }
         guard case .reserved = fairSiteAvailability() else { return .failure(.siteUnavailable) }
 
@@ -93,7 +93,7 @@ extension GameEngine {
 
     private func settleFairFoodPortions(count: Int, side: FairFoodStallSide)
         -> Result<Void, FairFoodServiceError> {
-        guard count > 0, var fair = world.fairState, var stalls = fair.foodStalls,
+        guard count > 0, world.isFairStallOpen(side), var fair = world.fairState, var stalls = fair.foodStalls,
               stalls.isValid, let stallIndex = stalls.stalls.firstIndex(where: { $0.side == side }),
               Balance.fairFoodStaffPayment >= 0, fair.wallet >= 0,
               world.queenSpent >= 0, world.queenSpentToday >= 0 else { return .failure(.invalidState) }

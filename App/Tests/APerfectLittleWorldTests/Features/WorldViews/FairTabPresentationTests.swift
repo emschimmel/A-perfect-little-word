@@ -96,6 +96,19 @@ struct FairTabPresentationTests {
         #expect(missingHistory[0].visits == nil)
     }
 
+    @Test func secondStallOnlyAppearsWhenOpen() throws {
+        let decoder = JSONDecoder()
+        func stalls(_ open: String) throws -> [FairFoodStallView] {
+            try decoder.decode([FairFoodStallView].self, from: Data("""
+            [{"side":"east","stallID":4,"staffID":5,"staffWages":0,"isStaffed":false,"isOpen":\(open)}]
+            """.utf8))
+        }
+        #expect(FairStallPresentation.visibleSides(stalls: nil) == [.west])
+        #expect(FairStallPresentation.visibleSides(stalls: try stalls("null")) == [.west])
+        #expect(FairStallPresentation.visibleSides(stalls: try stalls("false")) == [.west])
+        #expect(FairStallPresentation.visibleSides(stalls: try stalls("true")) == [.west, .east])
+    }
+
     @Test func stallCountsKeepUnknownHistoryDistinctFromZero() throws {
         let decoder = JSONDecoder()
         let stalls = try decoder.decode([FairFoodStallView].self, from: Data("""
@@ -115,7 +128,7 @@ struct FairTabPresentationTests {
     @Test @MainActor func fairLayoutLabelsResolveInEveryLanguage() {
         let keys = ["fair.item.sold", "fair.visitors.title", "fair.visitors.count",
                     "fair.stalls.title", "fair.stall.portions", "fair.stall.replacement",
-                    "fair.stall.notYet", "fair.stall.type", "fair.entry.price",
+                    "fair.stall.notYet", "fair.stall.type", "fair.entry.price", "fair.souvenir.stall",
                     "fair.stall.planned", "fair.item.sinceTracking",
                     "fair.stats.current", "fair.stats.last", "fair.item.price", "fair.item.thisFair",
                     "fair.item.lastFair", "fair.item.totalSold", "fair.visit.thisFair",

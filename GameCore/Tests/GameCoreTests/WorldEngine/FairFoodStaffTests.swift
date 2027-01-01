@@ -9,6 +9,7 @@ struct FairFoodStaffTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.dinnerEndMinute + 1
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         let employee = engine.world.people[0].id
         let homeID = try #require(engine.world.people[0].homeID)

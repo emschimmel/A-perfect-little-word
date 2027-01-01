@@ -11,6 +11,7 @@ struct FairResidentMovementBoundaryTests {
         var world = World(seed: 2)
         world.day = day
         world.minute = minute
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         let person = try #require(engine.world.people.indices.first)
         let home = try #require(engine.world.houses.first { $0.id == engine.world.people[person].homeID })

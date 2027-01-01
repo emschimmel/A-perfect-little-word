@@ -36,6 +36,8 @@ struct WalkHouseStorageView: View {
     let contextIsValid: () -> Bool
     let onReaction: (MoodView, Int?) -> Void
     let dismiss: () -> Void
+    /// Shown as the sheet's own content instead of an overlay card (Houses tab).
+    var embedded = false
     @EnvironmentObject private var preferences: Preferences
     @State private var selected: StockItem?
     @State private var selectedFood: FoodKind?
@@ -87,7 +89,7 @@ struct WalkHouseStorageView: View {
                     backpack.contains(where: { matchesFood($0, kind: kind) }))
         }
         ZStack {
-            Color.black.opacity(0.35).ignoresSafeArea()
+            if !embedded { Color.black.opacity(0.35).ignoresSafeArea() }
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Label(text(session.opensFridge ? "walk.storage.fridge" : "walk.storage.chest"),
@@ -230,8 +232,9 @@ struct WalkHouseStorageView: View {
             }
             .padding(20)
             .frame(width: 460)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(radius: 12)
+            .background(embedded ? AnyShapeStyle(Color.clear) : AnyShapeStyle(.regularMaterial),
+                        in: RoundedRectangle(cornerRadius: 12))
+            .shadow(radius: embedded ? 0 : 12)
         }
         .onChange(of: controller.persistenceError) { previous, current in
             if previous != nil, current == nil, saveFailed {

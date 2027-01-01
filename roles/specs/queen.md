@@ -1,6 +1,8 @@
 # Queen (proposal)
 
-Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398/D-493).
+Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398/D-493, D-935–D-936).
+
+D-936 adds a saved player steering focus (`none`, `moreResidents`, `buildFarms`, `learnMore`), defaulting to `none`. It is presentation/state only until its gameplay effects are decided (`TODO(design)`). D-935 makes neutral the visible mood of a living person without an active boost or penalty; deceased residents remain moodless.
 
 ## Rules
 - Queen lives in the main building and cannot die (draft).

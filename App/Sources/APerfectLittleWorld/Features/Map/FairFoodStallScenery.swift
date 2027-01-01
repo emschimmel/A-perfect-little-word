@@ -44,19 +44,8 @@ enum FairFoodStallScenery {
             box(group, "stallCanopyStripe:\(index)", 0.15, 0.015, depth,
                 -0.57 + Float(index) * 0.38, 1.415, 0, "#f6e8cb")
         }
-        // Fixed display props, not a projection of portions or inventory.
-        let pot = SCNNode(geometry: SCNCylinder(radius: 0.13, height: 0.12))
-        pot.name = "stallDisplayPot"
-        pot.geometry?.firstMaterial?.diffuse.contents = Palette.color("#626d6c")
-        pot.position = SCNVector3(-0.3, 0.70, 0)
-        group.addChildNode(pot)
-        for index in 0..<2 {
-            let bread = SCNNode(geometry: SCNSphere(radius: 0.11))
-            bread.name = "stallDisplayBread:\(index)"
-            bread.geometry?.firstMaterial?.diffuse.contents = Palette.color("#dca65c")
-            bread.scale = SCNVector3(1.3, 0.65, 0.8)
-            bread.position = SCNVector3(0.18 + Float(index) * 0.26, 0.70, 0)
-            group.addChildNode(bread)
+        if let product = snapshot.fair?.stallProducts?.first(where: { $0.side == appearance.side })?.product {
+            addProduct(product, to: group)
         }
         if let staff = snapshot.fair?.foodStalls?.first(where: {
             $0.side == appearance.side && $0.isStaffed && $0.staffing?.residentID == nil
@@ -73,6 +62,44 @@ enum FairFoodStallScenery {
             box(attendant, "fairAttendantHat", 0.30, 0.10, 0.28, 0, 1.10, 0.10, appearance.canopy)
         }
         return group
+    }
+
+    private static func addProduct(_ product: FairFoodProduct, to stall: SCNNode) {
+        let display = SCNNode()
+        display.name = "stallProduct:\(product.rawValue)"
+        stall.addChildNode(display)
+
+        func shape(_ name: String, _ geometry: SCNGeometry, _ x: Float, _ y: Float, _ z: Float, _ color: String) {
+            geometry.firstMaterial?.diffuse.contents = Palette.color(color)
+            let node = SCNNode(geometry: geometry)
+            node.name = name
+            node.position = SCNVector3(x, y, z)
+            display.addChildNode(node)
+        }
+
+        for x: Float in [-0.38, 0, 0.38] {
+            switch product {
+            case .popcorn:
+                box(display, "popcornBox", 0.23, 0.18, 0.20, x, 0.73, 0, "#db4b40")
+                for dx: Float in [-0.07, 0, 0.07] {
+                    shape("popcorn", SCNSphere(radius: 0.055), x + dx, 0.85, 0, "#fff1bd")
+                }
+            case .chickenSkewers:
+                box(display, "skewerStick", 0.30, 0.025, 0.025, x, 0.70, 0, "#d5b27b")
+                for dx: Float in [-0.09, 0, 0.09] {
+                    shape("skewerChicken", SCNSphere(radius: 0.065), x + dx, 0.73, 0, "#b46a38")
+                }
+            case .iceCream:
+                shape("iceCreamCone", SCNCone(topRadius: 0.09, bottomRadius: 0.015, height: 0.20),
+                      x, 0.75, 0, "#d9a362")
+                shape("iceCreamScoop", SCNSphere(radius: 0.09), x, 0.89, 0, "#f5b5c5")
+            case .fries:
+                box(display, "friesBox", 0.22, 0.15, 0.18, x, 0.72, 0, "#c83e32")
+                for dx: Float in [-0.07, 0, 0.07] {
+                    box(display, "fry", 0.035, 0.16, 0.035, x + dx, 0.86, 0, "#efcb61")
+                }
+            }
+        }
     }
 
     private static func box(_ parent: SCNNode, _ name: String,

@@ -23,7 +23,11 @@ enum WalkConversationSource {
 
     func permits(_ id: ID, snapshot: WorldSnapshot, generation: Int,
                  walking: Bool, buildingID: ID?, marketID: ID?, castleRoom: CastleRoom?) -> Bool {
-        guard walking, !snapshot.isGameOver else { return false }
+        guard !snapshot.isGameOver else { return false }
+        if case .telephone(let call) = self, call.booth == nil {
+            return call.participantID == nil && call.canCall(id, in: snapshot, generation: generation)
+        }
+        guard walking else { return false }
         switch self {
         case .telephone(let call):
             return buildingID == nil && marketID == nil && castleRoom == nil &&

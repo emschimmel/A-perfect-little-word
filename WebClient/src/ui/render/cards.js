@@ -3,7 +3,7 @@ import { el } from '../dom.js';
 import { state } from '../../state.js';
 import {
   activityName, buildingIcons, buildingStatusName, buildingTypeName, castleRoomKeys, esc, farmTypeKeys, farmTypeName,
-  fmtDecimal, fmtNum, fmtPercent, queenActivityName, resourceIcons, resourceKeys, skillIcons, skillName, strictnessName, t,
+  fmtDecimal, fmtNum, fmtPercent, queenActivityName, resourceIcons, resourceKeys, skillIcons, skillName, strictnessName, strictnessInfo, strictnessShortInfo, strictnessLevels, t,
 } from '../format.js';
 
 const OPEN_ICON = '↗';
@@ -83,6 +83,13 @@ function workplaceText(w, s) {
   const type = buildingTypeName(b.type);
   const name = w.workplaceName ?? b.name;
   return !name || name === type ? type : `${name} (${type})`;
+}
+
+function isStudying(w, s) {
+  const school = s.school;
+  if (!school || (school.teacherIDs || []).some((id) => String(id) === String(w.id))) return false;
+  if ((school.pupilIDs || []).some((id) => String(id) === String(w.id))) return true;
+  return String(w.workplaceID) === String(school.buildingID) && w.age != null;
 }
 
 function homeText(w, s) {
@@ -174,7 +181,7 @@ function workerCard(w, s) {
       </div>
       <div class="stack">
         ${line(t('resident.home.label'), homeText(w, s) ?? t('resident.home.none'))}
-        ${line(t('resident.workplace.label'), workplaceText(w, s) ?? t('resident.work.none'))}
+        ${line(t(isStudying(w, s) ? 'resident.school.label' : 'resident.workplace.label'), workplaceText(w, s) ?? t('resident.work.none'))}
       </div>
     </div>
   </div>`;
@@ -262,13 +269,58 @@ function houseCats(h, s) {
   }).join('');
 }
 
+function riskShares(formula) {
+  if (!formula || formula.scale <= 0) return null;
+  const weights = [formula.generalWeight, formula.householdWeight, formula.queenWeight];
+  if (weights.some((weight) => !Number.isFinite(weight) || weight < 0) ||
+      weights.reduce((sum, weight) => sum + weight, 0) !== formula.scale) return null;
+  const exact = weights.map((weight) => weight * 100 / formula.scale);
+  const rounded = exact.map(Math.floor);
+  const order = [0, 1, 2].sort((a, b) => (exact[b] - rounded[b]) - (exact[a] - rounded[a]) || a - b);
+  const remaining = 100 - rounded.reduce((sum, value) => sum + value, 0);
+  if (remaining < 0 || remaining > weights.length) return null;
+  for (const index of order.slice(0, remaining)) rounded[index]++;
+  return { village: rounded[0], household: rounded[1], queen: rounded[2] };
+}
+
+function riskBar(shares) {
+  return `<span class="risk-bar"><span class="village" style="width:${shares.village}%"></span><span class="household" style="width:${shares.household}%"></span><span class="queen" style="width:${shares.queen}%"></span></span>`;
+}
+
+const riskDot = (kind) => `<span class="risk-dot ${kind}"></span>`;
+
+function riskFormula(formula) {
+  const shares = riskShares(formula);
+  if (!shares) return '';
+  const row = (kind, key) => `<div class="row-head small">${riskDot(kind)}${esc(t(key))}<span class="spacer"></span><span class="mono">${shares[kind]}%</span></div>`;
+  return `<div class="risk-breakdown" data-testid="risk-formula-line">
+    ${row('village', 'risk.formula.village')}
+    ${row('household', 'risk.formula.household')}
+    ${row('queen', 'risk.formula.queen')}
+    ${riskBar(shares)}
+  </div>`;
+}
+
+function riskTable(s) {
+  const shares = riskShares(s.riskFormula);
+  if (!shares) return `<div class="subtle">${esc(unavailable())}</div>`;
+  const rows = (s.houses || []).map((house) => `<tr><td>${esc(house.name)}</td>
+    <td class="mono">${shares.village}%</td><td class="mono">${shares.household}%</td>
+    <td class="mono">${shares.queen}%</td><td>${riskBar(shares)}</td></tr>`).join('');
+  return `<table class="risk-table" data-testid="risk-formula-table"><thead><tr>
+    <th>${esc(t('risk.formula.house'))}</th><th>${riskDot('village')}${esc(t('risk.formula.village'))}</th>
+    <th>${riskDot('household')}${esc(t('risk.formula.household'))}</th><th>${riskDot('queen')}${esc(t('risk.formula.queen'))}</th>
+    <th>${esc(t('risk.formula.bar'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 function houseCard(h, s) {
   const residents = (h.residentIDs || []).map((id, i) => {
     const p = (s.workers || []).find((w) => String(w.id) === String(id));
     const name = p?.name ?? (h.residentNames || [])[i] ?? '—';
     const pregnant = p?.isPregnant ? `<span class="subtle small">${esc(t('resident.pregnancy.status'))}</span>` : '';
     const follow = p && !p.isDead ? openButton('worker', id, t('ui.goToNamed', p.name)) : '';
-    return `<div class="row-head">${residentIcon(p)} ${esc(name)} ${pregnant}<span class="spacer"></span>${follow}</div>`;
+    const editable = p && !p.isDead ? editableName('worker', id, name) : esc(name);
+    return `<div class="row-head">${residentIcon(p)} ${editable} ${pregnant}<span class="spacer"></span>${follow}</div>`;
   }).join('');
   const stock = (h.inventory || []).map((i) => `<div class="row-head"><span>${resourceIcons[i.resource] || ''}</span> ${esc(resourceKeys[i.resource] ? t(resourceKeys[i.resource]) : i.resource)}<span class="spacer"></span><span class="mono">${i.amount}</span></div>`).join('');
   const catCount = h.catCount ?? (s.animals || []).filter((a) => a.kind === 'cat' && String(a.homeID) === String(h.id)).length;
@@ -295,13 +347,18 @@ function houseCard(h, s) {
         ${line(t('house.card.duration'), durationText(houseDuration(h)))}
         ${caption(t('house.card.riskSetting'))}
         ${riskSlider('house-risk', h.riskLevel, `data-house-id="${h.id}"`, 'house-risk')}
-        ${line(t('house.card.risk'), fmtDecimal(h.effectiveRisk ?? 0))}
+        ${caption(t('risk.formula.title'))}
+        ${riskFormula(s.riskFormula)}
       </div>
+      <div></div>
+      <div class="row-head wrap"><button class="btn" data-testid="house-storage" data-action="house-storage" data-house-id="${h.id}" data-storage="chest" ${!h.visitorHouseStock ? 'disabled' : ''}><span class="btn-icon">🧰</span> ${esc(t('walk.storage.chest'))}</button>
+        <button class="btn" data-testid="house-storage" data-action="house-storage" data-house-id="${h.id}" data-storage="fridge" ${!h.visitorHouseStock ? 'disabled' : ''}><span class="btn-icon">❄️</span> ${esc(t('walk.storage.fridge'))}</button></div>
+      <div class="row-head"><span class="subtle small">${catCount} / 5</span>
+        <button class="btn" data-action="add-cat" data-house-id="${h.id}" data-testid="house-add-cat" title="${esc(t('cat.add.freeHint'))}" ${catCount >= 5 ? 'disabled' : ''}>🐈‍⬛ ${esc(t('action.addCat'))}</button></div>
+      <div></div>
     </div>
     <div class="grid2 house-foot">
       <div title="${esc(t('house.output.dailyHint'))}">📦 ${esc(t('house.output.today'))}: ${esc(productionText(h.collectedToday))}</div>
-      <div class="row-head"><span class="subtle small">${catCount} / 5</span>
-        <button class="btn" data-action="add-cat" data-house-id="${h.id}" data-testid="house-add-cat" title="${esc(t('cat.add.freeHint'))}" ${catCount >= 5 ? 'disabled' : ''}>${esc(t('action.addCat'))}</button></div>
     </div>
     <details class="birth" data-house-id="${h.id}" ${open ? 'open' : ''}>
       <summary><span>🧑‍🍼</span> <strong>${esc(t('house.birth.title'))}</strong> <span class="subtle">${esc(birthSummary(h))}</span></summary>
@@ -393,9 +450,8 @@ function renderFarms(s) {
     ${farms.length ? farms.map(farmCard).join('') : `<div class="subtle">${esc(t('farms.list.empty'))}</div>`}
     <h3>${esc(t('meadow.list.title'))}</h3>
     ${meadows.length ? meadows.map((m) => `<div class="card" data-kind="meadow" data-id="${m.id}">
-      <div class="row-head"><span>🐎</span> <strong>${esc(m.name)}</strong><span class="spacer"></span>${openButton('meadow', m.id, t('action.openBuilding'))}</div>
-      ${line(t('meadow.list.horses'), (m.horseNames || []).length)}
-      ${(m.horseIDs || []).length ? `<div class="chips">${(m.horseIDs || []).map((id, i) => `<span class="chip">🐴 ${editableName('horse', id, (m.horseNames || [])[i] ?? '—')}</span>`).join('')}</div>` : ''}
+      <div class="row-head"><span>🐎</span> <strong>${editableName('building', m.id, m.name)}</strong><span class="spacer"></span>${openButton('meadow', m.id, t('action.openBuilding'))}</div>
+      ${(m.horseIDs || []).length ? `<div class="chips">${(m.horseIDs || []).map((id, i) => `<span class="chip meadow-horse">🐎 ${editableName('horse', id, (m.horseNames || [])[i] ?? '—')}</span>`).join('')}</div>` : ''}
     </div>`).join('') : `<div class="subtle">${esc(t('meadow.list.empty'))}</div>`}`;
 }
 
@@ -465,10 +521,11 @@ function coopCard(coop, s, first) {
       ${coopGroup(id, chicks, 'coop.chicks.empty')}
     </div>
     <div class="row-head coop-add">
-      <button class="btn" data-action="add-coop-rooster" data-coop-id="${id}" data-testid="coop-add-rooster" ${roosters.length ? 'disabled' : ''}>${esc(t('action.addRooster'))}</button>
-      <button class="btn" data-action="add-coop-hen" data-coop-id="${id}" data-testid="coop-add-hen">${esc(t('action.addHen'))}</button>
-      <select data-action="add-coop-chick" data-coop-id="${id}" data-testid="coop-add-chick" title="${esc(t('coop.chick.motherHint'))}" ${mothers.length ? '' : 'disabled'}>
-        <option value="">${esc(t('action.addChick'))}</option>
+      <button class="btn" data-action="add-coop-rooster" data-coop-id="${id}" data-testid="coop-add-rooster" ${roosters.length ? 'disabled' : ''}>🐓<span class="sex-m">♂</span> ${esc(t('action.addRooster'))}</button>
+      <button class="btn" data-action="add-coop-hen" data-coop-id="${id}" data-testid="coop-add-hen">🐔<span class="sex-f">♀</span> ${esc(t('action.addHen'))}</button>
+      <label class="coop-add-label${mothers.length ? '' : ' subtle'}" for="coop-add-chick-${id}">🐤 ${esc(t('action.addChick'))}:</label>
+      <select id="coop-add-chick-${id}" data-action="add-coop-chick" data-coop-id="${id}" data-testid="coop-add-chick" title="${esc(t('coop.chick.motherHint'))}" ${mothers.length ? '' : 'disabled'}>
+        <option value="">${esc(t('coop.chick.pickMother'))}</option>
         ${mothers.map((m) => {
           const dup = mothers.filter((x) => x.name === m.name).length > 1;
           return `<option value="${m.id}">${esc(t('coop.add.mother'))}: ${esc(dup ? `${m.name} (#${m.id})` : m.name)}</option>`;
@@ -489,7 +546,7 @@ function renderCoops(s) {
 // MARK: castle
 
 function renderCastle(s) {
-  if (!el.castleCards) return;
+  if (!el.castleCards || document.activeElement?.matches('[data-action="castle-strictness"]')) return;
   const q = s.queen || {};
   const c = s.castle || {};
   const jester = c.jester;
@@ -513,7 +570,14 @@ function renderCastle(s) {
         ${line(t('queen.money.spentToday'), coins(q.spentToday))}
         ${line(t('queen.card.food'), q.food ?? unavailable())}
       </div>
-    </div>`;
+    </div>
+    <div class="card stack"><strong>${esc(t('queen.focus.title'))}</strong>
+      <label class="strictness-compact" title="${esc(strictnessInfo(q.strictness))}"><span>${esc(t('settings.strictness.label'))}</span>
+        <input type="range" min="0" max="6" step="1" value="${Math.max(0, strictnessLevels.indexOf(q.strictness))}" data-testid="castle-strictness" data-action="castle-strictness" aria-label="${esc(t('settings.strictness.label'))}" ${s.isGameOver ? 'disabled' : ''}>
+        <span class="subtle small">${esc(strictnessName(q.strictness))}: ${esc(strictnessShortInfo(q.strictness))}</span></label>
+      <div class="queen-focus">
+      ${[['none','queen.focus.none','⚪'],['moreResidents','queen.focus.residents','👨‍👩‍👧'],['buildFarms','queen.focus.farms','🌾'],['learnMore','queen.focus.learning','📚']].map(([value,key,icon]) => `<button class="btn ${q.focus === value ? 'focus-selected' : ''}" aria-pressed="${q.focus === value}" data-testid="castle-focus" data-action="queen-focus" data-focus="${value}" ${s.isGameOver ? 'disabled' : ''}>${icon} ${esc(t(key))}</button>`).join('')}</div></div>
+    <div class="card stack"><strong>${esc(t('risk.formula.title'))}</strong>${riskTable(s)}</div>`;
 }
 
 export function renderCards(s) {

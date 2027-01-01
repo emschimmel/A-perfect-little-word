@@ -1,6 +1,27 @@
 import Foundation
 import Shared
 
+/// Player-selected presentational product for a fair food stall (D-933).
+public enum FairFoodProduct: String, Codable, CaseIterable, Sendable {
+    case popcorn, chickenSkewers, iceCream, fries
+}
+
+struct FairFoodStallProducts: Codable, Sendable {
+    var west: FairFoodProduct = .popcorn
+    var east: FairFoodProduct = .fries
+
+    subscript(side: FairFoodStallSide) -> FairFoodProduct {
+        get { side == .west ? west : east }
+        set { if side == .west { west = newValue } else { east = newValue } }
+    }
+}
+
+struct FairEditionDecision: Codable, Sendable {
+    let startDay: Int
+    let held: Bool
+    let residentCount: Int?
+}
+
 /// The initial assortment (D-885).
 public enum FairSouvenirKind: String, Codable, CaseIterable, Hashable, Sendable {
     case balloon, cuddlyToy, partyHat
@@ -10,12 +31,20 @@ public enum FairSouvenirPriceError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, invalidPrice
 }
 
+public enum FairAdmissionPriceError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, invalidPrice
+}
+
 public enum FairAttractionNameError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, invalidName
 }
 
 public enum FairStallNameError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, invalidName
+}
+
+public enum FairFoodProductError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed
 }
 
 public struct FairStallNames: Codable, Equatable, Sendable {
@@ -260,6 +289,35 @@ public struct FairSouvenirPrices: Codable, Equatable, Sendable {
     }
 }
 
+/// D-939: nil denotes history that cannot be reconstructed.
+struct FairParkVisitorCounts: Codable, Sendable {
+    var editionStartDay: Int?
+    var edition: Int?
+    var total: Int? = 0
+
+    mutating func beginEdition(_ start: Int) {
+        editionStartDay = start
+        edition = 0
+    }
+
+    mutating func record(_ count: Int) -> Bool {
+        guard count >= 0 else { return false }
+        let nextEdition = edition.map { $0.addingReportingOverflow(count) }
+        let nextTotal = total.map { $0.addingReportingOverflow(count) }
+        guard nextEdition?.overflow != true, nextTotal?.overflow != true else { return false }
+        edition = nextEdition?.partialValue
+        total = nextTotal?.partialValue
+        return true
+    }
+
+    func isValid(latestEdition: Int?) -> Bool {
+        (edition.map { $0 >= 0 } ?? true) && (total.map { $0 >= 0 } ?? true) &&
+            ((edition == nil && editionStartDay == nil) ||
+             (edition != nil && editionStartDay == latestEdition && latestEdition != nil)) &&
+            (edition == nil || total == nil || edition! <= total!)
+    }
+}
+
 /// The fair wallet persists independently of its annual editions (D-874/D-875).
 struct FairState: Codable, Sendable {
     var wallet: Int = 0
@@ -272,8 +330,15 @@ struct FairState: Codable, Sendable {
     var foodStalls: FairFoodStalls?
     var attractionNames = FairAttractionNames()
     var stallNames = FairStallNames()
+    /// A nil custom name uses the localized default (D-940).
+    var souvenirStallName: String?
     var souvenirPrices = FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
+    var admissionPrice = Balance.fairAdmissionPrice
+    var parkVisitorCounts = FairParkVisitorCounts()
     var souvenirSales = FairSouvenirSales(allTimeKnown: true)
+    var stallProducts = FairFoodStallProducts()
+    var editionDecisions: [FairEditionDecision] = []
+    var secondStallOpenedDay: Int?
     var localVisitorAdmissionDay: Int?
     private var remoteVisitorAdmissions: [FairRemoteVisitorAdmission] = []
     private var remoteAdmissionReceipts: [FairRemoteAdmissionReceipt] = []
@@ -286,10 +351,11 @@ struct FairState: Codable, Sendable {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
+        case wallet, editionStartDays, souvenirPrices, admissionPrice, localVisitorAdmissionDay, remoteVisitorAdmissions
         case remoteAdmissionReceipts, remoteFoodReceipts, remoteRideReceipts, remoteRideFinishReceipts
         case remoteRejectedActions, remoteRideReservation
         case editionStatistics, sitePlan, attractionIDs, attractionNames, foodStalls, stallNames, souvenirSales
+        case stallProducts, editionDecisions, secondStallOpenedDay, parkVisitorCounts, souvenirStallName
     }
 
     init(from decoder: Decoder) throws {
@@ -299,6 +365,19 @@ struct FairState: Codable, Sendable {
         souvenirPrices = container.contains(.souvenirPrices)
             ? try container.decode(FairSouvenirPrices.self, forKey: .souvenirPrices)
             : FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
+        admissionPrice = try container.decodeIfPresent(Int.self, forKey: .admissionPrice) ?? Balance.fairAdmissionPrice
+        // Existing fair configuration permits any non-negative initial price.
+        // Preserve such saves; player-set prices are still bounded by D-938.
+        guard admissionPrice >= 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .admissionPrice, in: container,
+                debugDescription: "Fair admission price cannot be negative.")
+        }
+        parkVisitorCounts = try container.decodeIfPresent(FairParkVisitorCounts.self, forKey: .parkVisitorCounts)
+            ?? FairParkVisitorCounts(total: nil)
+        guard parkVisitorCounts.isValid(latestEdition: editionStartDays.last) else {
+            throw DecodingError.dataCorruptedError(forKey: .parkVisitorCounts, in: container,
+                debugDescription: "Invalid fair park visitor counts.")
+        }
         souvenirSales = container.contains(.souvenirSales)
             ? try container.decode(FairSouvenirSales.self, forKey: .souvenirSales)
             : FairSouvenirSales(allTimeKnown: false)
@@ -337,6 +416,16 @@ struct FairState: Codable, Sendable {
               zip(editionStartDays, editionStartDays.dropFirst()).allSatisfy({ $0.0 < $0.1 }) else {
             throw DecodingError.dataCorruptedError(forKey: .editionStartDays, in: container,
                 debugDescription: "Fair edition start days must be positive, unique and sorted.")
+        }
+        stallProducts = try container.decodeIfPresent(FairFoodStallProducts.self, forKey: .stallProducts) ?? FairFoodStallProducts()
+        editionDecisions = try container.decodeIfPresent([FairEditionDecision].self, forKey: .editionDecisions) ?? editionStartDays.map { FairEditionDecision(startDay: $0, held: true, residentCount: nil) }
+        secondStallOpenedDay = try container.decodeIfPresent(Int.self, forKey: .secondStallOpenedDay)
+        guard editionDecisions.allSatisfy({ $0.startDay > 0 && ($0.residentCount.map { $0 >= 0 } ?? true) }),
+              zip(editionDecisions, editionDecisions.dropFirst()).allSatisfy({ $0.startDay < $1.startDay }),
+              Set(editionDecisions.filter(\.held).map(\.startDay)).isSubset(of: Set(editionStartDays)),
+              secondStallOpenedDay.map({ $0 > 0 }) ?? true else {
+            throw DecodingError.dataCorruptedError(forKey: .editionDecisions, in: container,
+                debugDescription: "Fair edition decisions and stall opening day must be valid.")
         }
         if let edition = souvenirSales.edition, edition.startDay != editionStartDays.last {
             throw DecodingError.dataCorruptedError(forKey: .souvenirSales, in: container,
@@ -393,6 +482,14 @@ struct FairState: Codable, Sendable {
         guard stallNames.isValid() else {
             throw DecodingError.dataCorruptedError(forKey: .stallNames, in: container,
                 debugDescription: "Fair stall names must be non-empty and within the name limit.")
+        }
+        souvenirStallName = try container.decodeIfPresent(String.self, forKey: .souvenirStallName)
+        guard souvenirStallName.map({
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                $0.count <= Balance.nameMaximumLength
+        }) ?? true else {
+            throw DecodingError.dataCorruptedError(forKey: .souvenirStallName, in: container,
+                debugDescription: "Fair souvenir stall name must be non-empty and within the name limit.")
         }
         let playerIDs = remoteVisitorAdmissions.map(\.playerID)
         guard localVisitorAdmissionDay.map({ $0 > 0 }) ?? true,
@@ -453,6 +550,18 @@ struct FairState: Codable, Sendable {
         }
     }
 
+    func decision(for startDay: Int) -> FairEditionDecision? { editionDecisions.first { $0.startDay == startDay } }
+
+    // D-931: persist the opening-week population decision once, not as a live threshold.
+    mutating func decideEdition(startDay: Int, residentCount: Int) {
+        guard decision(for: startDay) == nil else { return }
+        let held = residentCount >= Balance.fairMinimumResidents
+        editionDecisions.append(FairEditionDecision(startDay: startDay, held: held, residentCount: residentCount))
+        editionDecisions.sort { $0.startDay < $1.startDay }
+    }
+
+    mutating func openSecondStall(day: Int) { secondStallOpenedDay = day }
+
     mutating func beginEditionIfNeeded(day: Int) {
         guard let start = WorldCalendar.fairEditionStartDay(day: day),
               !editionStartDays.contains(start) else { return }
@@ -461,6 +570,7 @@ struct FairState: Codable, Sendable {
         editionStatistics.append(FairEditionStatistics(startDay: start))
         editionStatistics.sort { $0.startDay < $1.startDay }
         souvenirSales.beginEdition(startDay: start)
+        parkVisitorCounts.beginEdition(start)
     }
 
     private static func statisticsTotalsAreValid(_ editions: [FairEditionStatistics]) -> Bool {
@@ -630,8 +740,8 @@ struct FairState: Codable, Sendable {
                 return .success(.alreadyPaid)
             }
         }
-        let (newWallet, overflow) = wallet.addingReportingOverflow(Balance.fairAdmissionPrice)
-        guard !overflow else { return .failure(.walletOverflow) }
+        let (newWallet, overflow) = wallet.addingReportingOverflow(admissionPrice)
+        guard !overflow, parkVisitorCounts.record(1) else { return .failure(.walletOverflow) }
         wallet = newWallet
         switch visitor {
         case .local:
@@ -688,7 +798,7 @@ extension GameEngine {
         guard !world.gameOver else { return .failure(.gameOver) }
         guard world.failure == nil else { return .failure(.simulationFailed) }
         if case let .remote(_, _, day) = visitor, day != world.day { return .failure(.staleRequest) }
-        guard WorldCalendar.isFairOpen(day: world.day, minute: world.minute) else {
+        guard world.isFairOpen else {
             return .failure(.fairClosed)
         }
         var fair = world.fairState ?? FairState()
@@ -702,8 +812,23 @@ extension GameEngine {
         world.fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
     }
 
-    /// The configured admission price used by fair entry.
-    public var fairAdmissionPrice: Int { Balance.fairAdmissionPrice }
+    /// The saved admission price, or the configured default for an old game.
+    public var fairAdmissionPrice: Int { world.fairState?.admissionPrice ?? Balance.fairAdmissionPrice }
+
+    public var fairAdmissionPriceRange: ClosedRange<Int> {
+        Balance.fairAdmissionPriceMinimum...Balance.fairAdmissionPriceMaximum
+    }
+
+    /// Affects subsequent admissions only (D-938).
+    @discardableResult
+    public func setFairAdmissionPrice(_ price: Int) -> Result<Void, FairAdmissionPriceError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard fairAdmissionPriceRange.contains(price) else { return .failure(.invalidPrice) }
+        if world.fairState == nil { world.fairState = FairState() }
+        world.fairState?.admissionPrice = price
+        return .success(())
+    }
 
     public var fairSouvenirPriceRange: ClosedRange<Int> { FairSouvenirPriceLimits.range }
 
@@ -739,6 +864,26 @@ extension GameEngine {
         return .success(())
     }
 
+    /// The souvenir stall name is presentation only (D-940).
+    public func setFairSouvenirStallName(_ name: String) -> Result<Void, FairStallNameError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard validName(name) else { return .failure(.invalidName) }
+        guard world.fairState != nil else { return .failure(.simulationFailed) }
+        world.fairState?.souvenirStallName = name
+        return .success(())
+    }
+
+    /// Saved, presentational product choice; it does not change food behavior (D-933).
+    public func setFairFoodStallProduct(side: FairFoodStallSide, product: FairFoodProduct)
+        -> Result<Void, FairFoodProductError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        if world.fairState == nil { world.fairState = FairState() }
+        world.fairState?.stallProducts[side] = product
+        return .success(())
+    }
+
     /// Initialize old saves without fabricating past editions. Mid-fair saves
     /// acquire the current edition exactly once; their opening wallet is zero.
     func reconcileFairCalendar() {
@@ -746,12 +891,21 @@ extension GameEngine {
         if missingFairState {
             var fair = FairState()
             fair.souvenirSales = FairSouvenirSales(allTimeKnown: false)
+            fair.parkVisitorCounts = FairParkVisitorCounts(total: nil)
             world.fairState = fair
         }
         let day = world.day
+        if let start = WorldCalendar.fairEditionStartDay(day: day),
+           world.fairState?.decision(for: start) == nil {
+            let residentCount = world.livingResidentCount
+            world.fairState?.decideEdition(startDay: start, residentCount: residentCount)
+        }
+        guard world.fairEditionStartDay != nil else { return }
         world.fairState?.beginEditionIfNeeded(day: day)
         if missingFairState, WorldCalendar.fairEditionStartDay(day: day) != nil {
             world.fairState?.souvenirSales.discardUnknownEdition()
+            world.fairState?.parkVisitorCounts.edition = nil
+            world.fairState?.parkVisitorCounts.editionStartDay = nil
         }
         guard let edition = WorldCalendar.fairEditionStartDay(day: day),
               var fair = world.fairState, world.failure == nil else { return }

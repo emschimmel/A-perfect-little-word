@@ -27,6 +27,20 @@ struct DetailPresentationTests {
                 "Volwassen vrouwen: 1; volwassen man: Ja")
     }
 
+    @Test func pupilsStudyAtSchoolWhileTeachersWorkThere() throws {
+        let snapshot = MockWorldSnapshot.make()
+        let school = try #require(snapshot.school)
+        let teacher = try #require(snapshot.workers.first { school.teacherIDs.contains($0.id) })
+        let pupil = try #require(snapshot.workers.first { school.pupilIDs.contains($0.id) })
+        #expect(DetailPresentation.workplaceLabelKey(pupil, in: snapshot) == "resident.school.label")
+        #expect(DetailPresentation.workplaceLabelKey(teacher, in: snapshot) == "resident.workplace.label")
+        for language in Preferences.Language.allCases {
+            let label = AppLocalization.string("resident.school.label", language: language)
+            #expect(label != "resident.school.label" && !label.isEmpty)
+        }
+        #expect(AppLocalization.string("resident.school.label", language: .nl) == "Studeert in")
+    }
+
     @Test func namesFollowAssignedOrderAndKeepUnknownIDs() {
         let snapshot = MockWorldSnapshot.make()
         #expect(DetailPresentation.workerNames([4, 1, 999], in: snapshot) == ["Lina", "Tom", "#999"])

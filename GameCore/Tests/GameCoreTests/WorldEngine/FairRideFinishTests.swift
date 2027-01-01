@@ -11,6 +11,7 @@ struct FairRideFinishTests {
         hostWorld.day = 3 * Balance.daysPerSeason + 1
         hostWorld.minute = Balance.fairOpenMinute
         let source = GameEngine(world: sourceWorld)
+        addFairEligibleResidents(&hostWorld)
         let host = GameEngine(world: hostWorld)
         let admission = RemoteFairActionRequest(requestID: UUID(), sourceID: "guest",
             destinationID: "host", day: hostWorld.day, action: .admission)
@@ -50,6 +51,8 @@ struct FairRideFinishTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.fairOpenMinute
+        addFairEligibleResidents(&world)
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         let start = UUID(), finishID = UUID(), next = UUID()
         _ = try engine.recordRemoteFairVisitorAdmission(playerID: "a", requestID: UUID(), day: world.day).get()
@@ -84,6 +87,8 @@ struct FairRideFinishTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.fairOpenMinute
+        addFairEligibleResidents(&world)
+        addFairEligibleResidents(&world)
         let engine = GameEngine(world: world)
         let start = UUID()
         _ = try engine.recordRemoteFairVisitorAdmission(playerID: "a", requestID: UUID(), day: world.day).get()
@@ -105,6 +110,7 @@ struct FairRideFinishTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.fairOpenMinute
+        addFairEligibleResidents(&world)
         let host = GameEngine(world: world)
         let startID = UUID()
         _ = try host.recordRemoteFairVisitorAdmission(playerID: "a", requestID: UUID(), day: world.day).get()
@@ -131,6 +137,7 @@ struct FairRideFinishTests {
         var world = World(seed: 2)
         world.day = 61
         world.minute = Balance.fairOpenMinute
+        addFairEligibleResidents(&world)
         let source = GameEngine(world: world)
         let start = RemoteFairActionRequest(requestID: UUID(), sourceID: "a", destinationID: "host",
                                             day: world.day, action: .ride(.carousel))
@@ -150,6 +157,7 @@ struct FairRideFinishTests {
         var world = World(seed: 2)
         world.day = 61
         world.minute = Balance.fairOpenMinute
+        addFairEligibleResidents(&world)
         let source = GameEngine(world: world)
         let start = RemoteFairActionRequest(requestID: UUID(), sourceID: "a", destinationID: "host",
                                             day: world.day, action: .ride(.carousel))
@@ -174,6 +182,7 @@ struct FairRideFinishTests {
         var world = World(seed: 2)
         world.day = 3 * Balance.daysPerSeason + 1
         world.minute = Balance.fairOpenMinute
+        addFairEligibleResidents(&world)
         for index in world.houses.indices {
             world.houses[index].budget = 1_000
             world.houses[index].food = 1_000

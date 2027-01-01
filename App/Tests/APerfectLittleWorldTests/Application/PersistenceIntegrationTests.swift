@@ -21,6 +21,20 @@ import Persistence
         #expect(restored.snapshot.fair?.stallNames?[.east] == nil)
     }
 
+    @MainActor @Test func fairAdmissionPriceAndSouvenirNameSurviveRelaunch() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let first = EngineController(seed: 123, saveRoot: dir)
+        #expect(first.setFairAdmissionPrice(250) == .success)
+        #expect(first.setFairAdmissionPrice(-1) == .invalidPrice)
+        #expect(first.setFairAdmissionPrice(1001) == .invalidPrice)
+        #expect(first.renameFairSouvenirStall("Gifts") == .success)
+        #expect(first.renameFairSouvenirStall("  ") == .emptyName)
+        #expect(first.renameFairSouvenirStall(String(repeating: "x", count: 21)) == .nameTooLong)
+        let restored = EngineController(seed: 999, saveRoot: dir)
+        #expect(restored.snapshot.fair?.admissionPrice == 250)
+        #expect(restored.snapshot.fair?.souvenirStallName == "Gifts")
+    }
+
     @MainActor @Test func roundTripPauseAndExactWorld() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = EngineController(seed: 123, saveRoot: dir)
@@ -356,7 +370,7 @@ import Persistence
     @MainActor @Test func v11AnimalsAndWorldRoundTripAndContinue() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = EngineController(seed: 123, saveRoot: dir)
-        #expect(first.snapshot.schemaVersion == 94)
+        #expect(first.snapshot.schemaVersion == 96)
         #expect(first.snapshot.houses.allSatisfy { house in
             house.inventory.first { $0.resource == .food }?.amount == 80
         })
@@ -373,7 +387,7 @@ import Persistence
         let roundTrip = try JSONSerialization.jsonObject(with: encoder.encode(world)) as? NSDictionary
         #expect(original == roundTrip)
         let restored = EngineController(seed: 999, saveRoot: dir)
-        #expect(restored.snapshot.schemaVersion == 94)
+        #expect(restored.snapshot.schemaVersion == 96)
         #expect(restored.snapshot.animals == expected)
         first.advanceElapsed(5); restored.advanceElapsed(5)
         #expect(first.snapshot.animals == restored.snapshot.animals)

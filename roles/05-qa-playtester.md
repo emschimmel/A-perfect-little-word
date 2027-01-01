@@ -405,6 +405,9 @@
   width. Rename workers, buildings, queen, chickens and cats; cancel outside
   and with Escape, save and reload, and confirm the worker follow action remains
   separate. Confirm hen/rooster names for new birds and preserve old names.
+- In the farm tab, rename a horse using the same editor behaviour as a cat and
+  check the wider field at minimum window width. In the houses tab, rename a
+  living resident and verify the follow action, validation and saved name.
 - At minimum and wide window sizes, inspect every tab without horizontal
   scrolling, including long names and house/coop actions. Check adult, child
   and baby resident icons, and navigate to residents indoors and outdoors.

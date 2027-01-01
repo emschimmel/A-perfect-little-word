@@ -64,6 +64,7 @@
 "fair.visit.total" = "Totale";
 "fair.visitors.title" = "Statistiche visitatori";
 "fair.visitors.count" = "Visitatori del parco";
+"fair.souvenir.stall" = "Bancarella di souvenir";
 "fair.stalls.title" = "Chioschi";
 "fair.stall.portions" = "Porzioni servite";
 "fair.stall.replacement" = "Sostituto (nome sconosciuto)";
@@ -631,6 +632,7 @@
 "table.title.workers" = "Lavoratori";
 "resident.detail.workplace" = "Posto di lavoro";
 "resident.workplace.label" = "Lavora presso";
+"resident.school.label" = "Studia a";
 "action.clear" = "Cancella";
 "chat.settings.clear" = "Cancella selezione";
 "house.room.living" = "Soggiorno";
@@ -1338,6 +1340,7 @@
 "action.addHen" = "Aggiungi gallina";
 "action.addChick" = "Aggiungi pulcino";
 "coop.chick.motherHint" = "Scegli una gallina presente come madre.";
+"coop.chick.pickMother" = "Scegli la madre…";
 "chicken.error.edit" = "Modificare le galline non è disponibile al momento.";
 "animal.error.editSave" = "L'animale è stato modificato, ma il salvataggio non è riuscito.";
 "animal.error.missing" = "L'animale non esiste più.";
@@ -1557,3 +1560,30 @@
 "web.loading" = "Caricamento…";
 "web.detail.empty" = "Seleziona qualcosa sulla mappa o in una scheda.";
 "web.game.none" = "Apri una partita dalle Impostazioni.";
+
+"worker.action.phone" = "Chiama il residente";
+"fair.residents.tooFew" = "Troppo pochi abitanti per la fiera: %lld su %lld";
+"fair.stall.product" = "Vende";
+"fair.stall.opensAbove" = "Chiuso – apre con più di %lld visitatori";
+"fair.stall.open" = "Aperto";
+"fair.visitors.now" = "Ora nel parco";
+"fair.food.popcorn" = "Popcorn";
+"fair.food.skewers" = "Spiedini di pollo";
+"fair.food.iceCream" = "Gelati";
+"fair.food.fries" = "Patatine";
+"queen.focus.title" = "Indirizzo della regina";
+"queen.focus.none" = "Nessuno";
+"queen.focus.residents" = "Più abitanti";
+"queen.focus.farms" = "Costruisci fattorie";
+"queen.focus.learning" = "Più apprendimento";
+"risk.formula.title" = "Impatto per nucleo";
+"risk.formula.bar" = "Formula";
+"risk.formula.line" = "Villaggio %lld × %lld%% + nucleo %lld × %lld%% + regina 0 × %lld%% = %@";
+"risk.formula.caption" = "0% = prudente, 100% = rischio massimo: più figli, meno attenzione a cibo e denaro. La ripartizione cambia con la severità della regina.";
+"risk.formula.weights" = "Rischio della casa = villaggio %lld%% + famiglia %lld%% + regina %lld%%. Ogni parte conta quanto è impostato il suo cursore; la parte della regina resta sempre vuota e attenua il rischio.";
+"risk.formula.house" = "Casa";
+"risk.formula.village" = "Villaggio";
+"risk.formula.household" = "Nucleo";
+"risk.formula.queen" = "Regina";
+"risk.formula.effective" = "Rischio";
+"risk.formula.share" = "%lld%% su %lld%%";

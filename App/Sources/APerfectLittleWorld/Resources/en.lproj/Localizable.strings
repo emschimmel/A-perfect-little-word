@@ -64,6 +64,7 @@
 "fair.visit.total" = "Total";
 "fair.visitors.title" = "Visitor statistics";
 "fair.visitors.count" = "Park visitors";
+"fair.souvenir.stall" = "Souvenir stall";
 "fair.stalls.title" = "Food stalls";
 "fair.stall.portions" = "Portions served";
 "fair.stall.replacement" = "Replacement (name unknown)";
@@ -638,6 +639,7 @@
 "table.title.workers" = "Workers";
 "resident.detail.workplace" = "Workplace";
 "resident.workplace.label" = "Works in";
+"resident.school.label" = "Studies at";
 "action.clear" = "Clear";
 "chat.settings.clear" = "Clear selection";
 "house.room.living" = "Living room";
@@ -1338,6 +1340,7 @@
 "action.addHen" = "Add hen";
 "action.addChick" = "Add chick";
 "coop.chick.motherHint" = "Choose a present hen as the mother.";
+"coop.chick.pickMother" = "Choose mother…";
 "chicken.error.edit" = "Editing chickens is currently unavailable.";
 "animal.error.editSave" = "The animal was changed, but saving failed.";
 "animal.error.missing" = "The animal no longer exists.";
@@ -1557,3 +1560,30 @@
 "web.loading" = "Loading…";
 "web.detail.empty" = "Select something on the map or in a tab.";
 "web.game.none" = "Open a game from Settings.";
+
+"worker.action.phone" = "Call resident";
+"fair.residents.tooFew" = "Too few residents for the fair: %lld of %lld";
+"fair.stall.product" = "Sells";
+"fair.stall.opensAbove" = "Closed – opens above %lld park visitors";
+"fair.stall.open" = "Open";
+"fair.visitors.now" = "In the park now";
+"fair.food.popcorn" = "Popcorn";
+"fair.food.skewers" = "Chicken skewers";
+"fair.food.iceCream" = "Ice cream";
+"fair.food.fries" = "Fries";
+"queen.focus.title" = "Queen's focus";
+"queen.focus.none" = "None";
+"queen.focus.residents" = "More residents";
+"queen.focus.farms" = "Build farms";
+"queen.focus.learning" = "More learning";
+"risk.formula.title" = "Impact per household";
+"risk.formula.bar" = "Formula";
+"risk.formula.line" = "Village %lld × %lld%% + household %lld × %lld%% + queen 0 × %lld%% = %@";
+"risk.formula.caption" = "0% = cautious, 100% = maximum risk: more children, less care about food and money. The split changes with the queen's strictness.";
+"risk.formula.weights" = "House risk = village %lld%% + household %lld%% + queen %lld%%. Each part counts as far as its slider is set; the queen's part always stays empty, damping the risk.";
+"risk.formula.house" = "House";
+"risk.formula.village" = "Village";
+"risk.formula.household" = "Household";
+"risk.formula.queen" = "Queen";
+"risk.formula.effective" = "Risk";
+"risk.formula.share" = "%lld%% of %lld%%";

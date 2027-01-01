@@ -1,6 +1,6 @@
 # UI Feasibility Check
 
-**Date:** 5 December 2026
+**Date:** 1 January 2027
 **Scope:** `04-front-end-developer.md` and `shared/data-contract.md` against
 SwiftUI on the two target Macs (macOS 14+).
 **Method:** typecheck and link a prototype view using the same types, tables,
@@ -8,6 +8,14 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
+
+## Contract v96 (fair admission and park visitors)
+
+GameCore projects the saved admission price, edit bounds, optional per-edition and all-time park visitor counts, and the optional custom souvenir-stall name (D-940). Nil means unknown. App/web controls, LAN protocol adoption, and interactive validation remain open.
+
+## Contract v95 (fair eligibility, stalls, queen focus, and risk formula)
+
+The snapshot reports whether the annual fair is held, population and threshold, a countdown that skips a declined edition, current park occupancy, east-stall opening threshold/state, and saved product choice per stall. It also exposes queen focus (`none` by default, display-only until its effect is decided), living neutral mood, and the D-417 risk weights selected by strictness. LAN protocol 47 requires v95. App and web interactive validation remain open.
 
 ## Contract v94 (fair souvenir edition counts)
 

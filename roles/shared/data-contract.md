@@ -1,14 +1,18 @@
 # Engine ↔ UI Data Contract
 
-**Version 94 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 96 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v96 change (D-938–D-940):** `fair.admissionPrice`, `admissionPriceMinimum` and `admissionPriceMaximum` project the saved admission price and editable range. `parkVisitorsThisEdition` and `parkVisitorsTotal` count first admissions per person and fair day, including free admission but excluding staff on duty; nil means unknown history. A new complete edition starts at zero; legacy totals remain unknown. `fair.souvenirStallName` is the separately saved custom name, or nil for the localized default; naming does not change souvenir behavior. Earlier snapshots may omit these fields. LAN protocol and App/web adoption remain pending; protocol 47 has not been bumped.
+
+**v95 change (D-931–D-937):** `fair.residentCount`, `fair.minimumResidents`, and `fair.daysUntilNextEdition` report eligibility and a countdown that skips declined years. `fair.parkVisitorsNow` and `fair.secondStallVisitorThreshold` describe current site occupancy; each `fair.foodStalls[]` has `isOpen`, and `fair.stallProducts[]` records the selected presentational product per side. A skipped year is not a fair week and has no edition start. Living residents and the queen project a non-nil mood. `queen.focus` saves `none`, `moreResidents`, `buildFarms`, or `learnMore`, but has no simulation effect yet. Top-level `riskFormula` exposes `generalWeight`, `householdWeight`, `queenWeight`, and `scale` from D-417. v95 requires these new snapshot fields; older snapshots remain readable with defaults/unknown values. LAN protocol 47 requires v95; v94 snapshots remain readable.
 
 **v94 change (D-930):** `fair.souvenirSales.edition` optionally contains the
 most recent edition's start day and sales by kind. It is absent before the first
 edition or when an older save cannot reconstruct that edition. New editions
 start at zero. Incomplete all-time sales remain unknown to consumers. LAN
-protocol 46 requires v94; v93 snapshots remain readable.
+The historical v94 contract was required by LAN protocol 46.
 
 **v93 change (D-928/D-929):** `fair.stallNames` stores optional player names
 for the west and east food stalls, including before the first edition.
@@ -1262,7 +1266,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 94 for newly produced snapshots
+    public var schemaVersion: Int       // == 95 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x

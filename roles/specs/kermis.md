@@ -1,6 +1,6 @@
 # Kermis
 
-Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914–D-930). The spring calendar,
+Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914–D-933; D-931/D-932/D-933 implemented in GameCore). The spring calendar,
 opening-state projection and persistent fair wallet are implemented. Calendar
 values load from `Shared/Sources/Shared/Resources/game-config.yml`;
 the currently bundled partial rule set applies only the fair values at startup.
@@ -200,6 +200,12 @@ connected, the fair can still serve Walk visitors; residents require their
 own valid route. Existing saved sites are retained. Grid access alone does
 not prove Walk-scene or railway-crossing safety.
 
+## Latest decisions (D-931–D-933, D-942–D-943)
+
+- **D-931:** A fair edition is decided at the start of fair week from the number of living adults and children. Fewer than the configured minimum skips the entire edition; the held/skipped choice and count are saved. A skipped week is not a fair week and the engine countdown advances to the next spring.
+- **D-932:** Only the west stall serves by default. The east stall opens after site occupancy exceeds the configured threshold and stays open for that fair day; the saved opening day resets its state on subsequent days. Closed stalls cannot serve or pay staff.
+- **D-933/D-942/D-943:** Each stall saves a presentational `FairFoodProduct` choice. A new game's initial products are chosen using its seed; existing games retain their saved choices, and older saves without products retain their legacy defaults. A player's choice persists and is not overwritten when a stall opens. The in-game stall display reflects its product. Choices do not alter meal value, demand, staffing, or free service. The second stall is not shown in the fair tab while it is closed; D-932 still controls when it opens.
+
 ## Goal
 
 Once per game year, hold a one-week spring fair that does not overlap the
@@ -362,7 +368,7 @@ formulas, or external runtime services are required.
 | K-10 | A child attends with an adult escort | The child and escort receive their respective additional learning and work bonuses the following day |
 | K-11 | A resident eats at the fair | The food may replace that resident's mandatory meal; attendance without eating does not |
 | K-12 | A guest pays admission and an employee serves food | Admission is credited to the fair wallet and the employee's payment comes from that wallet |
-| K-13 | Open the fair statistics tab | Each attraction's visit count, each food stall's sales count and the wallet balance are shown |
+| K-13 | Open the fair statistics tab | Each attraction's visit count, each visible food stall's sales count and the wallet balance are shown |
 | K-14 | The fair wallet cannot fully pay an employee | The queen covers the shortfall so the employee can be paid |
 | K-15 | A household considers admission | Affordability uses its existing effective risk without adding or changing risk settings |
 | K-16 | The first fair starts | Its wallet contains zero coins before the first transaction |
@@ -395,3 +401,5 @@ formulas, or external runtime services are required.
 | K-43 | A remote fair food request completes | Walk reports the matching served or rejected result without overwriting admission or ride replies; another food request waits for the pending reply |
 | K-44 | A remote admission request completes | Walk reports acceptance or rejection; a stale position or blocked entrance does not silently admit the visitor, and repeated clicks do not create another request |
 | K-45 | An escort dies on the way to, at, or returning from the fair, then the game reloads | The child goes home alone without stopping the simulation |
+| K-46 | The second stall is closed, then opens after the visitor threshold | Its tab card is absent while closed and appears when open; its chosen product remains unchanged |
+| K-47 | Choose each food-stall product, save and reload | App and web stall scenery show the selected product; the choice persists and food service remains unchanged |

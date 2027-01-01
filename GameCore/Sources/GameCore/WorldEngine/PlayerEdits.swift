@@ -41,10 +41,15 @@ extension GameEngine {
         return false
     }
 
-    /// Renames a house, workplace, or the main building (D-58/D-64/D-224).
+    /// Renames a house, workplace, horse meadow, or the main building (D-58/D-64/D-224).
     @discardableResult
     public func renameBuilding(id: ID, name: String) -> Bool {
         guard validName(name) else { return false }
+        if var meadows = world.meadows, let i = meadows.firstIndex(where: { $0.id == id }) {
+            meadows[i].name = name
+            world.meadows = meadows
+            return true
+        }
         if world.main.id == id { world.main.name = name }
         else if let i = world.houses.firstIndex(where: { $0.id == id }) { world.houses[i].name = name }
         else if let i = world.buildings.firstIndex(where: { $0.id == id }) { world.buildings[i].name = name }
