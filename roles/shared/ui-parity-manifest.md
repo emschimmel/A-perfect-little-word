@@ -46,7 +46,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | topbar.settings | button | `settings.toolbar.label` | `ContentView` / `SettingsSheet` | Open settings sheet/dialog | partial | `btn-settings` | |
 | topbar.multiplayer.indicator | state | `settings.multi.indicator` | `ContentView` | Shows multiplayer/LAN indicator when active | partial | `indicator-multiplayer` | Web mode shows localized LAN session-lock indicator (`settings.multi.indicator` / `web.multiplayerUnavailableShort`); no Mac multiplayer UI parity. |
 | topbar.save_retry | button | `storage.retrySave` | `ContentView` | Retry save after save error | partial | `btn-save-retry` | Visible on save failure state. |
-| topbar.notifications | state | event notifications | `Features/WorldViews/NotificationStack.swift` | Shows dismissible event notifications | partial | `notifications` | WebClient renders live snapshot/event notices; localized labels; no Mac event-center parity. |
+| topbar.notifications | state | event notifications | `Features/WorldViews/NotificationStack.swift` | Shows dismissible event notifications | partial | `notifications` | WebClient polls the stored event log and notifies new events for subscribed types with the effective severity; localized labels. |
 | notifications.dismiss_event | button | `×` | `Features/WorldViews/NotificationStack.swift` | Dismiss single event notification | partial | `notification-dismiss` | WebClient renders dismiss button on real notification element with `data-testid` + localized `action.dismissNotice` aria-label (build+parity-id verified 2026-12-29). |
 | notifications.dismiss_stack | button | `×` | `Features/WorldViews/NotificationStack.swift` | Dismiss notification stack | partial | `notification-dismiss-stack` | WebClient has dismiss-all button with `data-testid` + i18n aria-label (build verified 2026-12-29). |
 | village.name.rename | field/action | editable village name | `ContentView` (`EditableTableName`) | Rename village when allowed | partial | `village-rename` | Uses `controller.renameVillage`. |
@@ -77,12 +77,12 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | map.building.snow | state | n/a | `Features/Map/SceneBuilder.swift` | Show snow on configured building roofs at their current height | partial | `map-building-snow` | Mac presentation awaits interactive validation. |
 | map.castle.crocodiles | state | decorative moat crocodiles | `Features/Map/SceneBuilder.swift`, `VisualMovement.swift` | Animate crocodiles within the castle moat | missing | `map-castle-crocodiles` | Mac presentation awaits interactive validation; no swimming hazard is implied. |
 | map.zoom | slider | `map.mapZoom` | `ContentView` | Zoom map in/out | partial | `map-zoom` | |
-| map.street_view | toggle | `Street view` | `ContentView` | Toggle low-angle/street view mode | partial | `map-street-view` | WebClient uses `label.streetView` key (localized); no Mac street-view camera parity proven. |
+| map.street_view | toggle | `map.control.streetView` | `ContentView` | Toggle low-angle/street view mode | partial | `map-street-view` | Mac label was hardcoded; now `map.control.streetView` in all locales. Web toggle button in Mac order with `map.hint.lowAngle` tooltip and `map.hint.panZoom`/`map.hint.rotatePan` hint line; reset also leaves street view. Camera feel awaits interactive review. |
 | map.walk_around.enter | button | `map.walkAround` | `ContentView` | Enter walk-around mode | partial | `map-walk-around` | |
-| map.rotate.left | button | `map.rotate.left` | `ContentView` (`mapButton`) | Rotate map left | partial | `map-rotate-left` | |
-| map.rotate.right | button | `map.rotate.right` | `ContentView` (`mapButton`) | Rotate map right | partial | `map-rotate-right` | |
+| map.rotate.left | button | `map.rotate.left` | `ContentView` (`mapButton`) | Rotate map left | partial | `map-rotate-left` | Web step is 1/10 turn, as on the Mac. |
+| map.rotate.right | button | `map.rotate.right` | `ContentView` (`mapButton`) | Rotate map right | partial | `map-rotate-right` | Web step is 1/10 turn, as on the Mac. |
 | map.reset | button | `map.reset` | `ContentView` (`mapButton`) | Reset map orientation/view | partial | `map-reset` | |
-| map.close_popup | button | `map.close` / `action.close` | `ContentView` | Close map popup/meadow picker overlay | partial | `map-close` | Meadow overview uses the standard red close button; visual verification remains open. |
+| map.close_popup | button | `map.close` / `action.close` | `ContentView` | Close map popup/meadow picker overlay | partial | `detail-close` | Meadow overview uses the standard red close button; visual verification remains open. The extra web toolbar close button (not on the Mac) was removed; the detail panel close remains. |
 | map.select.entity | action | select house/building/person/animal | `MapScene` / `ContentView` | Select map entity and open details/focus | partial | `map-select-entity` | |
 | map.focus.entity | action | focus/go-to | `VillageTables` / detail controls | Focus map/camera on selected entity | partial | `map-focus-entity` | |
 | map.follow.worker.stop | button | `action.stop` | `ContentView` | Stop following worker on map | partial | `map-follow-worker-stop` | Visible only while following worker. |
@@ -166,7 +166,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 |---|---|---|---|---|---|---|---|
 | events.filter.severity | picker | `Severity filter` | `VillageTables.swift` | Filter events by severity | partial | `events-filter-severity` | |
 | events.filter.type | picker | `Event type` | `VillageTables.swift` | Filter events by type | partial | `events-filter-type` | WebClient options/list labels now rendered via existing `event.kind.*` locale keys (engine-type mapping in WebClient); real select has `data-testid` (build+parity-id verified 2026-12-30). |
-| events.load_more | button | `Load more` | `VillageTables.swift` | Load more event rows | partial | `events-load-more` | |
+| events.load_more | button | `Load more` | `VillageTables.swift` | Load more event rows | partial | `events-load-more` | WebServer now stores engine events after every advance/command in the App's `GameEventView` format, so web history and App saves share one event log. |
 | events.goto_building | button | `Ga naar gebouw` | `VillageTables.swift` | Navigate from event to related building/house | partial | `events-goto-building` | |
 | events.table.day | column | `events.table.day` | `VillageTables.swift` | Event day column | partial | `events-col-day` | |
 | events.table.time | column | `Tijd` | `VillageTables.swift` | Event time column | partial | `events-col-time` | |
@@ -179,7 +179,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 
 | id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
-| settings.title | state | `settings.sheet.title` | `SettingsSheet` | Settings title shown | partial | `settings-title` | |
+| settings.title | state | `settings.sheet.title` | `SettingsSheet` | Settings title shown | partial | `settings-title` | Web settings use the Mac sidebar sections (saved games, general, game, player, notifications, multiplayer); player profile editing stays Mac-only (`web.macOnly`). |
 | settings.close | button | close button | `SettingsSheet` (`PopupCloseButton`) | Close settings | partial | `settings-close` | |
 | settings.style | picker | `Beeldstijl` | `SettingsSheet` | Change visual style | partial | `settings-style` | |
 | settings.language | picker | `Taal` | `SettingsSheet` | Change UI language | partial | `settings-language` | Web local per browser/device. |

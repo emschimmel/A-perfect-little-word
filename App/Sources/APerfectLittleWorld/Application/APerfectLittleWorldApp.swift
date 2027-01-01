@@ -3755,7 +3755,7 @@ struct ContentView: View {
                 .frame(width: 120)
                 .accessibilityLabel(preferences.text("map.mapZoom"))
                 .accessibilityValue(String(format: "%.1f×", MapSceneView.initialZoom / mapZoom))
-                Toggle("Street view", isOn: $mapLowAngle)
+                Toggle(preferences.text("map.control.streetView"), isOn: $mapLowAngle)
                     .toggleStyle(.button)
                     .help(preferences.text("map.control.lowAngleHint"))
                 Button(preferences.text("map.walkAround")) {

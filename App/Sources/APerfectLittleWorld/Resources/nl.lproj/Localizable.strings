@@ -1426,6 +1426,7 @@
 "map.reset" = "Herstel kaart";
 "map.hint.rotatePan" = "Sleep om te draaien · Shift-sleep of pijltjes om te bewegen";
 "map.hint.panZoom" = "Sleep of gebruik pijltjes om te bewegen · knijp om te zoomen";
+"map.control.streetView" = "Straatbeeld";
 "map.craft.stopFailed" = "Ambachtelijke actie stoppen is mislukt: %@.";
 "map.phone.booth" = "Telefooncel";
 "map.phone.chooseAdult" = "Kies een levende volwassen inwoner om te bellen.";
@@ -1551,3 +1552,8 @@
 "market.total.coins" = "%lld munten";
 "castle.treasury.coins" = "%lld munten";
 "castle.finance.coins" = "%lld munten";
+"web.error.action" = "Actie mislukt: %@";
+"web.macOnly" = "Alleen beschikbaar in de Mac-app.";
+"web.loading" = "Laden…";
+"web.detail.empty" = "Selecteer iets op de kaart of in een tabblad.";
+"web.game.none" = "Open een spel via Instellingen.";

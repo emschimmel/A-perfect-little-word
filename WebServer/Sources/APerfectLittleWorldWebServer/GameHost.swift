@@ -69,6 +69,7 @@ struct WebEvent: Codable, Sendable {
     var severity: String
     var text: String
     var subjectIDs: [Int64]
+    var facts: [EventFact] = []
 }
 
 struct WebEventPage: Codable, Sendable {
@@ -205,6 +206,7 @@ final class GameHost: @unchecked Sendable {
     private let queue = DispatchQueue(label: "local.aplw.webhost")
     private var sessions: [String: ActiveSession] = [:] // sessionID -> session
     private var sessionByGame: [String: String] = [:] // gameID -> sessionID
+    private var storedEventIDs: [String: Set<Int64>] = [:] // gameID -> engine event IDs already in the store
     let lockTimeoutSeconds: Int
 
     init(root: URL = GameStore.defaultRoot(), lockTimeoutSeconds: Int = 300) {
@@ -299,6 +301,7 @@ final class GameHost: @unchecked Sendable {
                                                 isPaused: saved.isPaused, speed: saved.speed,
                                                 pendingMinutes: saved.pendingMinutes)
             sessionByGame[id] = sessionID
+            storedEventIDs[id] = try Self.scanStoredEventIDs(store)
             let summary = try currentSummary(id: id)
             return OpenGameResponse(game: summary, sessionID: sessionID, engine: engine, lockTimeoutSeconds: lockTimeoutSeconds)
         }
@@ -344,7 +347,8 @@ final class GameHost: @unchecked Sendable {
             return WebEventPage(
                 events: page.events.map {
                     WebEvent(id: $0.id, day: $0.day, minuteOfDay: $0.minuteOfDay, type: $0.type,
-                             severity: $0.severity, text: $0.text, subjectIDs: $0.subjectIDs)
+                             severity: $0.severity, text: $0.text, subjectIDs: $0.subjectIDs,
+                             facts: Self.decodeFacts($0.facts))
                 },
                 nextCursorDay: page.nextCursor?.day,
                 nextCursorMinuteOfDay: page.nextCursor?.minuteOfDay,
@@ -553,7 +557,41 @@ final class GameHost: @unchecked Sendable {
         return session
     }
 
+    /// Stores events emitted since the previous advance, in the App's format (D-204).
+    private func recordNewEvents(session: ActiveSession) throws {
+        var known = storedEventIDs[session.gameID] ?? []
+        defer { storedEventIDs[session.gameID] = known }
+        for event in session.engine.snapshot.newEvents where !known.contains(event.id) {
+            let data = try JSONEncoder().encode(event)
+            _ = try session.store.append(event: StoredEvent(day: event.day, minuteOfDay: event.minuteOfDay,
+                                                            type: event.kind.rawValue,
+                                                            severity: event.defaultSeverity.rawValue,
+                                                            subjectIDs: event.facts.compactMap(\.entityID),
+                                                            facts: data))
+            known.insert(event.id)
+        }
+    }
+
+    private static func scanStoredEventIDs(_ store: GameStore) throws -> Set<Int64> {
+        var ids: Set<Int64> = []
+        var cursor: EventCursor?
+        repeat {
+            let page = try store.events(matching: EventQuery(pageSize: 200, cursor: cursor))
+            for record in page.events {
+                if let event = try? JSONDecoder().decode(GameEventView.self, from: record.facts) { ids.insert(event.id) }
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return ids
+    }
+
+    static func decodeFacts(_ data: Data) -> [EventFact] {
+        if let event = try? JSONDecoder().decode(GameEventView.self, from: data) { return event.facts }
+        return (try? JSONDecoder().decode([EventFact].self, from: data)) ?? []
+    }
+
     private func persist(session: ActiveSession, now: Date) throws {
+        try recordNewEvents(session: session)
         let state = try session.engine.world.webSaveState()
         let saved = SavedGame(
             day: state.day,

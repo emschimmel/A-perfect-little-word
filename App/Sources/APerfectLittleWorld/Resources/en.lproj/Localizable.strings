@@ -1426,6 +1426,7 @@
 "map.reset" = "Reset map";
 "map.hint.rotatePan" = "Drag to turn · Shift-drag or arrow keys to pan";
 "map.hint.panZoom" = "Drag or use arrow keys to pan · pinch to zoom";
+"map.control.streetView" = "Street view";
 "map.craft.stopFailed" = "Could not stop crafting: %@.";
 "map.phone.booth" = "Telephone booth";
 "map.phone.chooseAdult" = "Choose a living adult resident to call.";
@@ -1551,3 +1552,8 @@
 "market.total.coins" = "%lld coins";
 "castle.treasury.coins" = "%lld coins";
 "castle.finance.coins" = "%lld coins";
+"web.error.action" = "Action failed: %@";
+"web.macOnly" = "Only available in the Mac app.";
+"web.loading" = "Loading…";
+"web.detail.empty" = "Select something on the map or in a tab.";
+"web.game.none" = "Open a game from Settings.";

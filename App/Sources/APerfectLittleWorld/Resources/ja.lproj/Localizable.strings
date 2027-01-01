@@ -1426,6 +1426,7 @@
 "map.reset" = "地図をリセット";
 "map.hint.rotatePan" = "ドラッグで回転 · Shift+ドラッグまたは矢印キーで移動";
 "map.hint.panZoom" = "ドラッグまたは矢印キーで移動 · ピンチでズーム";
+"map.control.streetView" = "ストリートビュー";
 "map.craft.stopFailed" = "製作を停止できませんでした：%@。";
 "map.phone.booth" = "電話ボックス";
 "map.phone.chooseAdult" = "電話をかける成人の住民を選んでください。";
@@ -1551,3 +1552,8 @@
 "market.total.coins" = "%lld コイン";
 "castle.treasury.coins" = "%lld コイン";
 "castle.finance.coins" = "%lld コイン";
+"web.error.action" = "操作に失敗しました: %@";
+"web.macOnly" = "Macアプリでのみ利用できます。";
+"web.loading" = "読み込み中…";
+"web.detail.empty" = "マップまたはタブで項目を選択してください。";
+"web.game.none" = "設定からゲームを開いてください。";

@@ -12,12 +12,12 @@
 | 🟡 Spec/afspraken (LAN-only, geen cloud, eigen spel per apparaat) | Deels | 0.5–1 uur | Kern staat in `roles/specs/lan-web-frontend.md` (D-908/D-909). Open details blijven techniek/UX (lock-implementatie, API, web-3D stack, save-pad Linux). | Nee |
 | 🟡 Server MVP (`WebServer/`, poort 8700) | Deels | 1–2 uur | `swift build --package-path WebServer` compileert. API: games list/create/open/close/rename/delete + snapshot + heartbeat + advance + settings; exclusieve lock + 5 min timeout. Nog niet door jou gevalideerd in lopende server. | Nee |
 | 🟡 Server hardening MVP | Deels | 2–4 uur | SIGINT/SIGTERM-safe save, 404 voor ontbrekende save/game, events endpoint, WS timeout/push, port-fallback (probeert volgende poorten), `/api/status` observability. Nog niet op Linux gevalideerd. | Nee |
-| 🟡 Web UI gamebeheer compleet | Deels | 3–6 uur | Lijst met lock-status, nieuw/open/hernoem/verwijder met bevestiging, sessie-herstel, heartbeat, snapshot-refresh, events-paneel. Nog niet in browser gevalideerd. | Nee |
+| 🟡 Web UI gamebeheer compleet | Deels | 0.5–1 uur | Lijst met lock-status, nieuw/open/hernoem/verwijder met bevestiging, sessie-herstel, heartbeat, snapshot-refresh, events-paneel. Nog niet in browser gevalideerd. | Nee |
 | 🟡 Simulatiebediening in web (play/pause/speed/tick) | Deels | 4–8 uur | API + UI-knoppen (+1 min/+1 uur/+1 dag, pauze/snelheid), continue tick-loop, WS-sync met HTTP fallback. Nog niet in browser gevalideerd. | Nee |
 | 🟡 Snapshot/command protocol (LAN API/WebSocket) | Deels | 2–4 uur | `/api/v1` alias, health/status met `apiVersion/schemaVersion`, HTTP+WS commands, events cursor (day/minute/id) + limit. Nog open: formeel versiebeleid op brekende wijzigingen; niet gevalideerd. | Nee |
 | 🟡 Web 3D kaart v1 (snapshot-weergave) | Deels | 1–3 dagen | Basis gelegd: aparte `map3d.js`, snapshot-render voor roads/buildings/houses/workers/animals/gatherables + camera controls. Echte 3D-pariteit/assets/interactie ontbreken (laatst). | Nee |
-| ⬜ Web interacties/map-acties/pariteit | Open | 3–7 dagen | Klik/selectie, contextacties, tabellen/panelen; doel is dezelfde speelbare functionaliteit als macOS (D-908). | Nee |
-| 🟡 Web instellingen (taal/geluid/risico/strengheid) | Deels | 1–2 dagen | Taal + geluid per browser/device; strengheid per spel via API/WS. Overige macOS-specifieke instellingen nog niet volledig gespiegeld; niet gevalideerd. | Nee |
+| ⬜ Web interacties/map-acties/pariteit | Open | 1–2 dagen | Klik/selectie, contextacties, tabellen/panelen; doel is dezelfde speelbare functionaliteit als macOS (D-908). | Nee |
+| 🟡 Web instellingen (taal/geluid/risico/strengheid) | Deels | 1–2 uur | Taal + geluid per browser/device; strengheid per spel via API/WS. Overige macOS-specifieke instellingen nog niet volledig gespiegeld; niet gevalideerd. | Nee |
 | ⬜ Linux deploy-check (poort 8700/nginx/Swift) | Open | 1–3 uur | Start server op `http://<LAN-IP>:8700/`; nginx reverse proxy/static serving afstemmen. Swift install/check op Linux. | Nee |
 
 ## Spelregels, economie en techniek

@@ -344,7 +344,7 @@ export function createMap3D(canvas) {
     for (const g of gatherables.slice(0, 1200)) {
       const p = wpos(g); if (!p) continue;
       const kind = g.kind || '';
-      const pick = { kind: 'gatherable', id: g.id, label: kind || t('web.resource') };
+      const pick = { kind: 'gatherable', id: g.id, label: kind || t('web.field.type') };
       if (kind === 'tree') {
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.35,6), new THREE.MeshStandardMaterial({color:0x7a5433}));
         trunk.position.set(p.x,0.175,p.z); root.add(trunk); mark(trunk,pick.kind,pick.id,pick.label);
@@ -374,7 +374,7 @@ export function createMap3D(canvas) {
       body.scale.set(1.2, 0.8, 1.5);
       body.position.set(p.x, kind==='mouse'?0.08:0.14, p.z);
       root.add(body);
-      mark(body, 'animal', a.id, a.name || kind || t('web.animals'));
+      mark(body, 'animal', a.id, a.name || kind || t('coop.animals.title'));
     }
     const queen = snapshot.queen;
     if (queen && (queen.position || castle?.position)) {
@@ -395,7 +395,7 @@ export function createMap3D(canvas) {
       body.position.y = 0.25; g.add(body);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8), new THREE.MeshStandardMaterial({color:0xf2d2b6}));
       head.position.y = 0.46; g.add(head);
-      root.add(g); [body,head].forEach(m=>mark(m,'castle', castle?.id ?? 1, snapshot.jester?.name || t('worker.title')));
+      root.add(g); [body,head].forEach(m=>mark(m,'castle', castle?.id ?? 1, snapshot.jester?.name || t('person.kind.adult')));
     }
     for (const w of workers.slice(0, 600)) {
       const p = wpos(w); if (!p) continue;
@@ -407,7 +407,7 @@ export function createMap3D(canvas) {
       const head = new THREE.Mesh(new THREE.SphereGeometry(isChild?0.075:0.09, 8, 8), new THREE.MeshStandardMaterial({ color: 0xf2d2b6 }));
       head.position.y = isChild ? 0.42 : 0.56; g.add(head);
       root.add(g);
-      const pick = { kind: 'worker', id: w.id, label: w.name || `${t('worker.title')} ${w.id}` };
+      const pick = { kind: 'worker', id: w.id, label: w.name || `${t('person.kind.adult')} ${w.id}` };
       mark(body,pick.kind,pick.id,pick.label); mark(head,pick.kind,pick.id,pick.label);
       if (Array.isArray(w.route) && w.route.length) {
         const pts = [new THREE.Vector3(p.x, 0.06, p.z), ...w.route.slice(0, 60).map(pt => { const q=toWorld(pt); return new THREE.Vector3(q.x, 0.06, q.z); })];
@@ -483,7 +483,7 @@ export function createMap3D(canvas) {
       base.position.y=0.45; g.add(base);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(2.5,0.18,1.8), new THREE.MeshStandardMaterial({color:0x7f93a8}));
       roof.position.y=1.0; g.add(roof);
-      root.add(g); mark(base,'station',station.id,t('web.station')); mark(roof,'station',station.id,t('web.station'));
+      root.add(g); mark(base,'station',station.id,t('station.train.name')); mark(roof,'station',station.id,t('station.train.name'));
     }
     if (hotel?.position) {
       const p = toWorld(hotel.position); const x = p.x; const z = p.z;
@@ -497,7 +497,7 @@ export function createMap3D(canvas) {
     if (bus?.position) {
       const p = toWorld(bus.position);
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.1,0.55,0.6), new THREE.MeshStandardMaterial({color:0xd9b24c}));
-      body.position.set(p.x,0.35,p.z); body.rotation.y = 0.2; root.add(body); mark(body,'bus',1,t('web.bus'));
+      body.position.set(p.x,0.35,p.z); body.rotation.y = 0.2; root.add(body); mark(body,'bus',1,t('bus.route.station'));
       for (const dx of [-0.35,0.35]) for (const dz of [-0.32,0.32]) {
         const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,0.08,10), new THREE.MeshStandardMaterial({color:0x333333}));
         wheel.rotation.x = Math.PI/2; wheel.position.set(p.x+dx,0.12,p.z+dz); root.add(wheel);

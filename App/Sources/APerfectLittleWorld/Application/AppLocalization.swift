@@ -1284,6 +1284,8 @@ enum AppLocalization {
         "web.field.appearance", "web.field.type", "hotel.remote.guests",
         "web.action.save", "web.action.focus", "web.farm.apply",
         "web.farm.updated", "web.farm.failed", "web.meadow.updated", "web.meadow.failed",
+        "map.control.streetView", "web.loading", "web.game.none", "web.macOnly",
+        "web.detail.empty", "web.error.action",
         "nav.fair", "table.title.fair", "fair.tab.wallet", "fair.tab.rides",
         "fair.tab.prices", "fair.tab.stats", "fair.tab.unavailable",
         "fair.stats.editions", "fair.stats.edition", "fair.stats.total",

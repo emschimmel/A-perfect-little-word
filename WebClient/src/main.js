@@ -4,18 +4,26 @@ import { i18n } from './i18n.js';
 import { createMap3D } from './map3d.js';
 import { state, gameConfig } from './state.js';
 import { el } from './ui/dom.js';
-import { t, fmtTime, seasonName, esc } from './ui/format.js';
+import { t, fmtTime, seasonName, esc, buildingTypeName, strictnessLevels, strictnessName, strictnessInfo } from './ui/format.js';
 import { renderAll } from './ui/render/tables.js';
-import { renderEvents, isEventSubscribed } from './ui/render/events.js';
+import { renderEvents, isEventSubscribed, EVENT_KINDS, typeLabel, eventSummary, effectiveSeverity } from './ui/render/events.js';
 import { renderDetails } from './ui/render/details.js';
+import { expandedBirth, expandedSkills } from './ui/render/cards.js';
 import { sendCommand } from './ui/actions.js';
 
-const ui = { notices: [], notifications: [], follow: null };
+const ui = { notices: [], notifications: [], follow: null, settingsSection: 'games' };
+const SEASON_ICONS = { spring: '🌱', summer: '☀️', autumn: '🍂', winter: '❄️' };
+const WEATHER_ICONS = { sunny: '☀️', rain: '🌧️', snow: '🌨️', storm: '⛈️', heatwave: '🔥' };
+const SEVERITIES = ['low', 'normal', 'high', 'critical'];
 
-function setStatus(message, data) {
-  const text = typeof message === 'string' ? message : JSON.stringify(message, null, 2);
-  el.status.textContent = data ? `${text}\n${JSON.stringify(data, null, 2)}` : text;
-  pushNotice(typeof message === 'string' ? message : t('status.updated'));
+function setStatus(message) {
+  if (!message) return;
+  if (el.status) el.status.textContent = message;
+  pushNotice(message);
+}
+
+function reportError(err) {
+  setStatus(t('web.error.action', err?.message ?? String(err)));
 }
 
 function pushNotice(text) {
@@ -51,16 +59,20 @@ function pushNotification(text, severity = 'normal') {
 
 function renderNotifications() {
   if (!el.notifications) return;
+  const root = document.getElementById('notifications');
+  if (root) root.style.display = ui.notifications.length ? '' : 'none';
   el.notifications.innerHTML = '';
   ui.notifications.forEach((n) => {
     const row = document.createElement('div');
-    row.className = `notification ${n.severity}`;
+    row.className = `notification sev-${n.severity}`;
     row.dataset.testid = 'notification-item';
     const text = document.createElement('span');
     text.textContent = n.text;
-    const closeWrap = document.createElement('span');
-    closeWrap.innerHTML = `<button class="secondary small-btn" data-testid="notification-dismiss" aria-label="${esc(t('action.dismissNotice'))}">${esc(t('web.symbolDismiss'))}</button>`;
-    const close = closeWrap.firstElementChild;
+    const close = document.createElement('button');
+    close.className = 'icon-btn';
+    close.dataset.testid = 'notification-dismiss';
+    close.setAttribute('aria-label', t('notifications.dismissOne'));
+    close.textContent = '✕';
     close.onclick = () => { ui.notifications = ui.notifications.filter((x) => x.id !== n.id); renderNotifications(); };
     row.append(text, close);
     el.notifications.append(row);
@@ -75,104 +87,84 @@ function saveSession() {
 }
 
 function setActiveControls(enabled) {
-  for (const node of [el.close, el.refreshSnapshot, el.advance1, el.advance60, el.advanceDay, el.speed, el.togglePause]) {
-    node.disabled = !enabled;
+  for (const node of [el.speed, el.togglePause, ...document.querySelectorAll('.btn.speed[data-speed]')]) {
+    if (node) node.disabled = !enabled;
   }
 }
 
-function updateTabMenuLabel() {
-  const active = document.querySelector('.tab[data-tab].active [data-i18n]');
-  const label = document.getElementById('menu-toggle-label');
-  if (label) label.textContent = `☰ ${active?.textContent?.trim() || t('nav.map')}`;
+function activateTab(target) {
+  const tabs = [...document.querySelectorAll('.tab[data-tab]')];
+  const panels = [...document.querySelectorAll('.tab-panel[id]')];
+  for (const tEl of tabs) tEl.classList.toggle('active', tEl.dataset.tab === target);
+  for (const p of panels) {
+    const on = p.id === `tab-${target}`;
+    p.classList.toggle('active', on);
+    p.classList.toggle('hidden', !on);
+  }
+  if (target === 'map') requestAnimationFrame(() => { resize(); });
+  if (target !== 'map' && walkMode) exitWalkMode();
 }
 
 function setupTabs() {
-  const tabs = [...document.querySelectorAll('.tab[data-tab]')];
-  const panels = [...document.querySelectorAll('.tab-panel[id]')];
-  const menu = document.getElementById('menu');
-  const toggle = document.getElementById('menu-toggle');
-  if (toggle && menu) {
-    toggle.onclick = () => {
-      const open = menu.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    };
+  for (const tab of document.querySelectorAll('.tab[data-tab]')) {
+    tab.addEventListener('click', (e) => { e.preventDefault(); activateTab(tab.dataset.tab); });
   }
-  if (!tabs.length || !panels.length) { updateTabMenuLabel(); return; }
-  const activate = (target) => {
-    for (const tEl of tabs) tEl.classList.toggle('active', tEl.dataset.tab === target);
-    for (const p of panels) {
-      const on = p.id === `tab-${target}`;
-      p.classList.toggle('active', on);
-      p.classList.toggle('hidden', !on);
-    }
-    updateTabMenuLabel();
-    if (menu && toggle && window.matchMedia('(max-width: 979px)').matches) {
-      menu.classList.remove('open');
-      toggle.setAttribute('aria-expanded', 'false');
-    }
-    if (target === 'map') requestAnimationFrame(() => { resize(); });
-    if (target !== 'map' && walkMode) exitWalkMode();
-  };
-  for (const tab of tabs) {
-    tab.addEventListener('click', (e) => {
-      e.preventDefault();
-      activate(tab.dataset.tab);
-    });
-  }
-  const active = tabs.find((t) => t.classList.contains('active'))?.dataset.tab || tabs[0]?.dataset.tab;
-  if (active) activate(active);
-  updateTabMenuLabel();
+  activateTab(document.querySelector('.tab.active[data-tab]')?.dataset.tab || 'map');
+}
+
+// MARK: settings modal
+
+function openSettings(section) {
+  if (section) ui.settingsSection = section;
+  if (el.settingsPanel) el.settingsPanel.style.display = 'flex';
+  renderSettingsSection();
+}
+
+function closeSettings() {
+  if (!state.activeGameID) return;
+  if (el.settingsPanel) el.settingsPanel.style.display = 'none';
+}
+
+function renderSettingsSection() {
+  document.querySelectorAll('[data-settings-section]').forEach((b) => b.classList.toggle('selected', b.dataset.settingsSection === ui.settingsSection));
+  document.querySelectorAll('.settings-content [data-section]').forEach((s) => { s.hidden = s.dataset.section !== ui.settingsSection; });
+  const close = el.settingsClose;
+  if (close) close.disabled = !state.activeGameID;
+}
+
+function localDate(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return t('detail.value.unavailable');
+  return date.toLocaleString(state.language, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function renderGames() {
+  if (!el.games) return;
   el.games.innerHTML = '';
   if (!state.games.length) {
-    el.games.innerHTML = `<div class="subtle">${t('status.noGames')}</div>`;
+    el.games.innerHTML = `<div class="subtle">${esc(t('games.list.empty'))}</div>`;
     return;
   }
   for (const game of state.games) {
+    const active = game.id === state.activeGameID;
     const node = document.createElement('div');
-    node.className = 'game';
-    node.setAttribute('data-testid', "game-select");
-    const name = document.createElement('div');
-    name.className = 'game-name';
-    name.textContent = game.name;
-    const meta = document.createElement('div');
-    meta.className = 'game-meta';
-    meta.setAttribute('data-testid', "game-lock-state");
-    const locked = game.locked ? ` · ${t('web.locked')}` : '';
-    const over = game.isGameOver ? ` · ${t('event.kind.gameOver')}` : '';
-    meta.textContent = `${t('label.day')} ${game.day} · ${game.population} ${t('nav.workers').toLowerCase()} · ${game.difficulty}${locked}${over}`;
-    const actions = document.createElement('div');
-    actions.className = 'game-actions';
-
-    const openBtn = document.createElement('button');
-    openBtn.className = 'secondary';
-    openBtn.setAttribute('data-testid', "game-continue");
-    openBtn.textContent = game.isGameOver ? t('games.action.viewVillage') : t('games.action.continue', t('action.open'));
-    openBtn.onclick = () => openGame(game.id);
-
-    const recoverBtn = document.createElement('button');
-    recoverBtn.className = 'secondary';
-    recoverBtn.setAttribute('data-testid', "game-recover");
-    recoverBtn.textContent = t('games.action.recover');
-    recoverBtn.hidden = !game.needsRecovery;
-    recoverBtn.onclick = () => openGame(game.id);
-
-    const renameBtn = document.createElement('button');
-    renameBtn.className = 'secondary';
-    renameBtn.setAttribute('data-testid', "game-rename");
-    renameBtn.textContent = t('action.rename');
-    renameBtn.onclick = () => renameGame(game);
-
-    const deleteBtn = document.createElement('button');
-    deleteBtn.className = 'danger';
-    deleteBtn.setAttribute('data-testid', "game-delete");
-    deleteBtn.textContent = t('action.delete');
-    deleteBtn.onclick = () => deleteGame(game);
-
-    actions.append(openBtn, recoverBtn, renameBtn, deleteBtn);
-    node.append(name, meta, actions);
+    node.className = `game${active ? ' active' : ''}`;
+    node.dataset.testid = 'game-select';
+    const status = t(game.isGameOver ? 'games.status.finished' : 'games.status.inProgress');
+    const difficulty = t(`difficulty.${game.difficulty}`);
+    node.innerHTML = `<div class="game-info">
+        <div><strong class="game-name">${esc(game.name)}</strong>${active ? ` <span class="subtle small">${esc(t('games.list.active'))}</span>` : ''}${game.locked && !active ? ' <span title="LAN">🔒</span>' : ''}</div>
+        <div class="subtle small" data-testid="game-lock-state">${esc(t('games.summary.day'))} ${game.day} · ${esc(t('games.summary.population'))}: ${game.population} · ${esc(seasonName(game.season))} · ${esc(status)} · ${esc(t('games.summary.difficulty'))}: ${esc(difficulty)}</div>
+        <div class="subtle small">${esc(t('games.summary.created'))}: ${esc(localDate(game.createdAt))} · ${esc(t('games.summary.lastPlayed'))}: ${esc(localDate(game.lastPlayedAt))}</div>
+      </div>
+      <div class="game-actions">
+        <button class="btn" data-game-action="open" data-testid="game-continue">${esc(t(game.isGameOver ? 'games.action.viewVillage' : 'games.action.continue'))}</button>
+        <button class="btn" data-game-action="rename" data-testid="game-rename">${esc(t('action.rename'))}</button>
+        <button class="btn" data-game-action="delete" data-testid="game-delete">${esc(t('action.delete'))}</button>
+      </div>`;
+    node.querySelector('[data-game-action="open"]').onclick = () => openGame(game.id);
+    node.querySelector('[data-game-action="rename"]').onclick = () => renameGame(game);
+    node.querySelector('[data-game-action="delete"]').onclick = () => deleteGame(game);
     el.games.append(node);
   }
 }
@@ -182,44 +174,162 @@ async function loadGames() {
   renderGames();
 }
 
-async function createGame() {
-  const name = (el.newGameName.value || '').trim();
-  const difficulty = el.newGameDifficulty.value || gameConfig?.global?.app?.default_difficulty || 'laag';
+async function createGame(difficulty) {
+  if (state.activeGameID && !confirm(`${t('games.new.confirm')}\n${t('games.new.saveCurrent')}`)) return;
   try {
-    const game = await api.createGame({ name: name || undefined, difficulty });
-    el.newGameName.value = '';
+    const game = await api.createGame({ difficulty });
     await loadGames();
-    setStatus(t('status.created'), game);
+    if (game?.id) await openGame(game.id);
   } catch (err) {
-    setStatus(`${t('status.createFailed')}: ${err.message}`);
+    setStatus(`${t('storage.createGameError')}: ${err.message}`);
   }
 }
 
 async function renameGame(game) {
-  const next = prompt(t('prompt.renameGame'), game.name);
-  if (next === null) return;
-  const name = next.trim();
+  const next = prompt(t('village.rename.input'), game.name);
+  const name = next?.trim();
   if (!name) return;
   try {
     await api.renameGame(game.id, name);
     await loadGames();
-    setStatus(t('status.renamed'), { id: game.id, name });
   } catch (err) {
-    setStatus(`${t('status.renameFailed')}: ${err.message}`);
+    reportError(err);
   }
 }
 
 async function deleteGame(game) {
-  if (!confirm(`${t('confirm.deleteGame')} (${game.name})`)) return;
+  if (!confirm(`${t('games.delete.confirm')}\n${game.name}`)) return;
   try {
+    if (state.activeGameID === game.id) await closeGame();
     await api.deleteGame(game.id);
-    if (state.activeGameID === game.id) clearActiveState();
     await loadGames();
-    setStatus(t('status.deleted'));
   } catch (err) {
-    setStatus(`${t('status.deleteFailed')}: ${err.message}`);
+    setStatus(`${t('storage.deleteGameError')}: ${err.message}`);
   }
 }
+
+function setupNewGameMenu() {
+  const select = el.newGameDifficulty;
+  if (!select) return;
+  const difficulties = Object.keys(gameConfig?.difficulties || {}).filter((k) => k !== 'default');
+  select.innerHTML = `<option value="">${esc(t('games.new.menu'))}</option>` +
+    (difficulties.length ? difficulties : ['laag', 'middel', 'hoog']).map((d) => `<option value="${esc(d)}">${esc(t(`difficulty.${d}`))}</option>`).join('');
+  select.value = '';
+  select.onchange = () => {
+    const difficulty = select.value;
+    select.value = '';
+    if (difficulty) void createGame(difficulty);
+  };
+}
+
+function renderGameSettings() {
+  const s = state.snapshot;
+  if (!s) return;
+  if (el.settingsImmigration) el.settingsImmigration.checked = s.immigrationEnabled !== false;
+  if (el.settingsHunt) el.settingsHunt.checked = !!s.scavengerHuntEnabled;
+  const next = document.getElementById('immigration-next');
+  if (next) {
+    const nextDay = s.immigrationNextArrivalDay;
+    if (s.immigrationEnabled !== false && nextDay != null && nextDay >= s.day && s.day > 0) {
+      const difference = nextDay - s.day;
+      const remainingHours = Math.ceil((1 - Math.min(1, Math.max(0, s.dayProgress ?? 0))) * 24);
+      const days = difference === 0 ? 0 : difference - (remainingHours === 24 ? 0 : 1);
+      const hours = difference === 0 || remainingHours === 24 ? 0 : remainingHours;
+      next.textContent = t('immigration.nextArrival', [days, hours]);
+      next.hidden = false;
+    } else {
+      next.textContent = '';
+      next.hidden = true;
+    }
+  }
+  const level = s.queen?.strictness ?? 'friendly';
+  const label = document.getElementById('strictness-label');
+  if (label) label.textContent = `${t('settings.strictness.label')}: ${strictnessName(level)}`;
+  if (el.strictnessSlider && document.activeElement !== el.strictnessSlider) el.strictnessSlider.value = String(Math.max(0, strictnessLevels.indexOf(level)));
+  const info = document.getElementById('strictness-info');
+  if (info) info.textContent = strictnessInfo(level);
+  const general = s.generalRiskLevel ?? 0;
+  if (el.settingsGeneralRisk && document.activeElement !== el.settingsGeneralRisk) el.settingsGeneralRisk.value = String(general);
+  const generalInfo = document.getElementById('general-risk-info');
+  if (generalInfo) generalInfo.textContent = t('risk.village.explanation', [Math.round((general / 6) * 100)]);
+  if (el.houseRisks && !el.houseRisks.contains(document.activeElement)) {
+    el.houseRisks.innerHTML = (s.houses || []).map((h) => `<div class="stack-tight">
+        <label for="settings-house-risk-${h.id}">${esc(t('settings.risk.household'))}: ${esc(h.name)}</label>
+        <input type="range" id="settings-house-risk-${h.id}" class="wide-slider" min="0" max="6" step="1" value="${Number(h.riskLevel) || 0}" data-action="house-risk" data-house-id="${h.id}">
+        <p class="subtle small">${esc(t('risk.house.explanation', [Math.round(((Number(h.riskLevel) || 0) / 6) * 100)]))}</p>
+      </div>`).join('');
+  }
+}
+
+function saveEventPrefs() {
+  localStorage.setItem('aplw.eventDisabled', JSON.stringify([...(state.eventPrefs.disabled || [])]));
+  localStorage.setItem('aplw.eventSeverity', JSON.stringify(state.eventPrefs.severity || {}));
+}
+
+function rerenderEvents() {
+  renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value || '', hasMore: !!state.eventsCursor });
+}
+
+function renderEventPrefs() {
+  const root = document.getElementById('event-prefs');
+  if (!root) return;
+  root.innerHTML = EVENT_KINDS.map((type) => `<div class="event-pref-row">
+      <label class="check-label"><input type="checkbox" data-event-pref="${type}" ${isEventSubscribed(type) ? 'checked' : ''}> ${esc(typeLabel(type))}</label>
+      <select data-event-severity="${type}" data-testid="settings-event-severity" aria-label="${esc(t('settings.event.severity'))}">
+        <option value="">${esc(t('events.severity.default'))}</option>
+        ${SEVERITIES.map((sev) => `<option value="${sev}" ${state.eventPrefs.severity[type] === sev ? 'selected' : ''}>${esc(t(`event.severity.${sev}`))}</option>`).join('')}
+      </select>
+    </div>`).join('');
+}
+
+function wireSettings() {
+  document.querySelectorAll('[data-settings-section]').forEach((b) => {
+    b.onclick = () => { ui.settingsSection = b.dataset.settingsSection; renderSettingsSection(); };
+  });
+  if (el.settingsOpen) el.settingsOpen.onclick = () => openSettings();
+  if (el.settingsClose) el.settingsClose.onclick = () => closeSettings();
+  el.settingsPanel?.addEventListener('click', (e) => { if (e.target === el.settingsPanel) closeSettings(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && el.settingsPanel?.style.display !== 'none') closeSettings();
+  });
+  const sound = document.getElementById('sound-toggle');
+  if (sound) {
+    sound.checked = (localStorage.getItem('aplw.sound') || 'on') === 'on';
+    sound.onchange = () => localStorage.setItem('aplw.sound', sound.checked ? 'on' : 'off');
+  }
+  if (el.settingsHunt) el.settingsHunt.onchange = () => runCommand({ type: 'setScavengerHuntEnabled', enabled: el.settingsHunt.checked });
+  if (el.settingsImmigration) el.settingsImmigration.onchange = () => runCommand({ type: 'setImmigrationEnabled', enabled: el.settingsImmigration.checked });
+  if (el.strictnessSlider) el.strictnessSlider.onchange = () => setStrictness(strictnessLevels[Number(el.strictnessSlider.value)] ?? 'friendly');
+  if (el.settingsGeneralRisk) el.settingsGeneralRisk.onchange = () => runCommand({ type: 'setGeneralRisk', level: Number(el.settingsGeneralRisk.value) });
+  const prefs = document.getElementById('event-prefs');
+  prefs?.addEventListener('change', (e) => {
+    const cb = e.target.closest('[data-event-pref]');
+    const sel = e.target.closest('[data-event-severity]');
+    if (cb) {
+      if (cb.checked) state.eventPrefs.disabled.delete(cb.dataset.eventPref); else state.eventPrefs.disabled.add(cb.dataset.eventPref);
+    } else if (sel) {
+      if (sel.value) state.eventPrefs.severity[sel.dataset.eventSeverity] = sel.value; else delete state.eventPrefs.severity[sel.dataset.eventSeverity];
+    } else return;
+    saveEventPrefs();
+    rerenderEvents();
+  });
+}
+
+async function setStrictness(level) {
+  if (!state.activeGameID || !state.sessionID) return;
+  try {
+    if (!wsSend({ type: 'strictness', level })) {
+      const res = await fetch(`/api/games/${state.activeGameID}/strictness`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionID: state.sessionID, level }) });
+      const msg = await res.json();
+      if (!res.ok) throw new Error(msg.error || res.statusText);
+      if (msg.snapshot) applySnapshot(msg);
+    }
+  } catch (err) {
+    reportError(err);
+  }
+}
+
+// MARK: session / socket
 
 function stopHeartbeat() {
   if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
@@ -263,43 +373,92 @@ function connectSocket() {
     try {
       const msg = JSON.parse(event.data);
       if (msg.snapshot) applySnapshot(msg);
-      else if (msg.error) setStatus(`${t('web.wsError')}: ${msg.error}`);
+      else if (msg.error) setStatus(t('web.error.action', msg.error));
     } catch {}
   };
   ws.onclose = () => { if (state.ws === ws) state.ws = null; if (state.wsWanted) scheduleWsReconnect(); };
   ws.onerror = () => { try { ws.close(); } catch {} };
 }
 
-function applySnapshot(responseOrSnapshot, game = null) {
+// MARK: top bar
+
+function capitalized(text) {
+  return text ? text.charAt(0).toLocaleUpperCase(state.language) + text.slice(1) : text;
+}
+
+function renderTopBar(s) {
+  if (!s) {
+    if (el.villageName && !el.villageName.querySelector('input')) el.villageName.textContent = '—';
+    if (el.topSubtitle) el.topSubtitle.textContent = t('web.game.none');
+    for (const node of [el.topSeason, el.topSeasonIcon, el.topWeather, el.topWeatherIcon, el.topTemp]) if (node) node.textContent = '';
+    if (el.topClock) el.topClock.textContent = '--:--';
+    return;
+  }
+  if (el.villageName && !el.villageName.querySelector('input')) {
+    el.villageName.textContent = s.villageName ?? '—';
+    el.villageName.dataset.rename = 'village';
+    el.villageName.tabIndex = 0;
+    el.villageName.title = t('action.rename');
+  }
+  if (el.topSubtitle) el.topSubtitle.textContent = `${t('clock.day.label')} ${s.day} · ${capitalized(t('simulation.mode.live'))}${s.isGameOver ? ` · ${t('games.status.finished')}` : ''}`;
+  const season = s.season || {};
+  if (el.topSeasonIcon) el.topSeasonIcon.textContent = SEASON_ICONS[season.season] || '';
+  if (el.topSeason) el.topSeason.textContent = `${seasonName(season.season)} · ${t('season.day.label')} ${season.dayInSeason ?? '—'}`;
+  if (el.topWeatherIcon) el.topWeatherIcon.textContent = WEATHER_ICONS[season.weather] || '';
+  if (el.topWeather) el.topWeather.textContent = season.weather ? t(`weather.${season.weather}`) : '';
+  if (el.topTemp) el.topTemp.textContent = season.temperatureCelsius != null ? `${season.temperatureCelsius} °C` : '';
+  if (el.topClock) el.topClock.textContent = fmtTime(s.dayProgress);
+  renderSpeed();
+}
+
+function renderSpeed() {
+  if (el.togglePause) {
+    el.togglePause.textContent = state.isPaused ? '▶' : '⏸';
+    const label = t(state.isPaused ? 'action.resume' : 'action.pause');
+    el.togglePause.title = label;
+    el.togglePause.setAttribute('aria-label', label);
+  }
+  if (el.speed && document.activeElement !== el.speed) el.speed.value = String(state.speed);
+  if (el.speedValue) el.speedValue.textContent = `${Math.round(state.speed)}×`;
+  document.querySelectorAll('.btn.speed[data-speed]').forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === state.speed));
+}
+
+function applySnapshot(responseOrSnapshot) {
   const snapshot = responseOrSnapshot.snapshot ?? responseOrSnapshot;
-  if (responseOrSnapshot.snapshot) state.fairPresentation = responseOrSnapshot.fairPresentation ?? null;
+  if (responseOrSnapshot.snapshot) state.fairPresentation = responseOrSnapshot.fairPresentation ?? state.fairPresentation;
   state.snapshot = snapshot;
-  const name = game?.name || snapshot.villageName || t('web.villageFallback');
-  const time = fmtTime(snapshot.dayProgress);
-  if (state.activeGameID) el.active.textContent = `${name} (${t('label.day')} ${snapshot.day} ${time})`;
-  el.title.textContent = name;
-  el.meta.textContent = `${t('label.day')} ${snapshot.day} ${time} · ${seasonName(snapshot.season)} · ${t('nav.workers')}: ${snapshot.workers?.length ?? 0} · ${t('web.schema')} ${snapshot.schemaVersion ?? '-'}`;
-  if (typeof snapshot.isPaused === 'boolean') {
-    state.isPaused = snapshot.isPaused;
-    el.togglePause.textContent = state.isPaused ? t('label.resume') : t('label.pause');
-  }
-  if (typeof snapshot.speed === 'number' && Number.isFinite(snapshot.speed)) {
-    state.speed = snapshot.speed;
-    if (el.speed) el.speed.value = String(snapshot.speed);
-  }
-  const strict = snapshot.queen?.strictness;
-  if (strict && el.strictness) el.strictness.value = strict;
-  if (el.generalRisk && typeof snapshot.generalRiskLevel === 'number') el.generalRisk.value = String(snapshot.generalRiskLevel);
-  if (el.settingsGeneralRisk && typeof snapshot.generalRiskLevel === 'number') el.settingsGeneralRisk.value = String(snapshot.generalRiskLevel);
-  if (el.topbarMultiplayer) el.topbarMultiplayer.textContent = state.activeGameID ? t('settings.multi.indicator') : t('web.multiplayerUnavailableShort');
-  if (snapshot.isGameOver) {
-    el.meta.textContent = `${el.meta.textContent} · ${t('event.kind.gameOver')}`;
-  }
+  if (typeof snapshot.isPaused === 'boolean') state.isPaused = snapshot.isPaused;
+  if (typeof snapshot.speed === 'number' && Number.isFinite(snapshot.speed)) state.speed = snapshot.speed;
+  renderTopBar(snapshot);
+  renderGameSettings();
   map3d.renderSnapshot(snapshot, state.selection);
-  renderAll(snapshot, state.workerFilter);
+  renderAll(snapshot);
   renderDetails(snapshot, state.selection);
   syncSelectionHighlight();
   updateFollow();
+  maybeRefreshEvents();
+}
+
+let lastEventsFetch = 0;
+const knownEventIDs = new Set();
+let eventsPrimed = false;
+function maybeRefreshEvents() {
+  const now = Date.now();
+  if (now - lastEventsFetch < 5000) return;
+  lastEventsFetch = now;
+  void refreshEvents();
+}
+
+function notifyNewEvents(events) {
+  for (const ev of events) {
+    if (knownEventIDs.has(ev.id)) continue;
+    knownEventIDs.add(ev.id);
+    if (!eventsPrimed) continue;
+    const kind = ev.kind ?? ev.type;
+    if (!isEventSubscribed(kind)) continue;
+    pushNotification(`${typeLabel(kind)} — ${eventSummary(ev)}`, effectiveSeverity(ev));
+  }
+  eventsPrimed = true;
 }
 
 function clearActiveState() {
@@ -310,22 +469,21 @@ function clearActiveState() {
   state.snapshot = null;
   state.fairPresentation = null;
   state.selection = null;
+  state.events = [];
+  state.eventsCursor = null;
+  knownEventIDs.clear();
+  eventsPrimed = false;
   ui.follow = null;
   if (walkMode) exitWalkMode();
   saveSession();
   setActiveControls(false);
-  el.active.textContent = t('status.noActiveGame');
-  el.title.textContent = t('web.villageOverview');
-  el.meta.textContent = t('web.openToLoadSnapshot');
-  if (el.topbarMultiplayer) el.topbarMultiplayer.textContent = t('web.multiplayerUnavailableShort');
+  renderTopBar(null);
   map3d.clear();
-  renderAll({}, state.workerFilter);
+  renderAll({});
   renderDetails(null, null);
   renderEvents([]);
-  const msg = `<li class="subtle">${t('web.openToSeeEvents')}</li>`;
-  if (el.events) el.events.innerHTML = msg;
-  if (el.eventsMain) el.eventsMain.innerHTML = msg;
   updateFollow();
+  openSettings('games');
 }
 
 function startHeartbeat() {
@@ -350,9 +508,9 @@ function startTickLoop() {
         applySnapshot(response);
       }
     } catch (err) {
-      setStatus(`${t('web.status.simFailed')}: ${err.message}`);
+      setStatus(t('simulation.stopped', err.message));
       state.isPaused = true;
-      el.togglePause.textContent = t('label.resume');
+      renderSpeed();
     } finally {
       state.ticking = false;
     }
@@ -361,81 +519,66 @@ function startTickLoop() {
 
 async function openGame(id) {
   try {
+    if (state.activeGameID && state.activeGameID !== id) await closeGame({ reopenSettings: false });
     const response = await api.openGame(id, { sessionID: state.sessionID || undefined });
     state.sessionID = response.sessionID;
     state.activeGameID = response.game.id;
     saveSession();
     setActiveControls(true);
-    applySnapshot(response, response.game);
+    knownEventIDs.clear();
+    eventsPrimed = false;
+    lastEventsFetch = 0;
+    applySnapshot(response);
     startHeartbeat();
     startTickLoop();
     connectSocket();
     await loadGames();
-    await refreshEvents();
-    setStatus(t('status.opened'), { sessionID: state.sessionID, gameID: state.activeGameID });
+    renderSettingsSection();
+    closeSettings();
   } catch (err) {
-    setStatus(`${t('status.openFailed')}: ${err.message}`);
-    await loadGames();
+    setStatus(`${t('storage.loadGameFailed')}: ${err.message}`);
+    await loadGames().catch(() => {});
   }
 }
 
-async function refreshSnapshot() {
-  if (!state.activeGameID || !state.sessionID) return;
-  try {
-    const response = await api.snapshot(state.activeGameID, state.sessionID);
-    applySnapshot(response);
-    setStatus(t('web.status.snapshotRefreshed'));
-  } catch (err) {
-    setStatus(`${t('web.status.refreshFailed')}: ${err.message}`);
-  }
-}
-
-async function closeGame() {
+async function closeGame({ reopenSettings = true } = {}) {
   if (!state.activeGameID || !state.sessionID) return;
   try {
     if (!wsSend({ type: 'close' })) await api.closeGame(state.activeGameID, state.sessionID);
-    setStatus(t('status.closed'));
   } catch (err) {
-    setStatus(`${t('status.closeFailed')}: ${err.message}`);
+    reportError(err);
   }
-  clearActiveState();
-  await loadGames();
-}
-
-async function advance(minutes) {
-  if (!state.activeGameID || !state.sessionID) return;
-  try {
-    if (wsSend({ type: 'advance', minutes })) { setStatus(t('web.simMinutesWs').replace('%d', String(minutes))); return; }
-    const response = await api.advance(state.activeGameID, state.sessionID, minutes);
-    applySnapshot(response);
-    setStatus(t('web.simMinutes').replace('%d', String(minutes)));
-  } catch (err) {
-    setStatus(`${t('status.actionFailed')}: ${err.message}`);
+  if (reopenSettings) clearActiveState();
+  else {
+    stopHeartbeat(); stopTickLoop(); closeSocket();
+    state.activeGameID = '';
+    saveSession();
   }
 }
 
 async function pushSettings() {
+  renderSpeed();
   if (!state.activeGameID || !state.sessionID) return;
   try {
     if (wsSend({ type: 'settings', isPaused: state.isPaused, speed: state.speed })) return;
     const response = await api.settings(state.activeGameID, state.sessionID, { isPaused: state.isPaused, speed: state.speed });
     applySnapshot(response);
   } catch (err) {
-    setStatus(`${t('web.status.settingsFailed')}: ${err.message}`);
+    reportError(err);
   }
 }
 
+let eventsLoading = false;
 async function refreshEvents(opts = {}) {
   if (!state.activeGameID || !state.sessionID) {
     state.events = [];
     state.eventsCursor = null;
     renderEvents([]);
-    const msg = `<li class="subtle">${t('web.openToSeeEvents')}</li>`;
-    if (el.events) el.events.innerHTML = msg;
-    if (el.eventsMain) el.eventsMain.innerHTML = msg;
     return;
   }
   const append = !!opts.append;
+  if (eventsLoading && !append) return;
+  eventsLoading = true;
   try {
     const params = { limit: 100 };
     if (append && state.eventsCursor) {
@@ -445,24 +588,16 @@ async function refreshEvents(opts = {}) {
     }
     const page = await api.events(state.activeGameID, state.sessionID, params);
     const incoming = Array.isArray(page?.events) ? page.events : [];
+    if (!append) notifyNewEvents(incoming);
     state.events = append ? [...state.events, ...incoming] : incoming;
     state.eventsCursor = (page?.nextCursorID != null)
       ? { day: page.nextCursorDay, minuteOfDay: page.nextCursorMinuteOfDay, id: page.nextCursorID }
       : null;
-    renderEvents(state.events, {
-      severity: el.eventSeverity?.value || '',
-      type: el.eventType?.value?.trim() || '',
-      hasMore: !!state.eventsCursor,
-      loadingMore: false
-    });
+    rerenderEvents();
   } catch (err) {
-    const msg = `<li class="subtle">${t('web.status.eventsFailed')} ${err.message}</li>`;
-    if (!append) {
-      if (el.events) el.events.innerHTML = msg;
-      if (el.eventsMain) el.eventsMain.innerHTML = msg;
-    } else {
-      setStatus(`${t('web.status.eventsFailed')} ${err.message}`);
-    }
+    setStatus(`${t('storage.eventsLoadError')}: ${err.message}`);
+  } finally {
+    eventsLoading = false;
     if (el.eventsLoadMore) el.eventsLoadMore.disabled = false;
   }
 }
@@ -473,8 +608,21 @@ map3d.setOnCameraChange(() => {
     const next = String(Math.round(map3d.getZoomDistance()));
     if (el.mapZoom.value !== next) el.mapZoom.value = next;
   }
-  if (el.mapStreetView) el.mapStreetView.checked = map3d.isStreetView();
+  syncStreetViewControl();
 });
+
+function syncStreetViewControl() {
+  const on = map3d.isStreetView();
+  if (el.mapStreetView) {
+    el.mapStreetView.checked = on;
+    el.mapStreetView.closest('.toggle-btn')?.classList.toggle('selected', on);
+  }
+  const hint = document.getElementById('map-hint');
+  if (hint) {
+    hint.dataset.i18n = on ? 'map.hint.rotatePan' : 'map.hint.panZoom';
+    hint.textContent = t(hint.dataset.i18n);
+  }
+}
 
 
 function focusSelection() {
@@ -519,7 +667,7 @@ function updateFollow() {
   if (follow.kind === 'queen') {
     const p = state.snapshot.castle?.position;
     if (p && typeof p.x === 'number') map3d.focusOn(p.x, p.y);
-    el.mapFollowText.textContent = `${t('follow.label')}: ${state.snapshot.queen?.name || t('building.type.castle')}`;
+    el.mapFollowText.textContent = `${t('follow.label')}: ${state.snapshot.queen?.name || buildingTypeName('castle')}`;
     el.mapFollowBanner.classList.remove('hidden');
     el.mapFollowBanner.setAttribute('data-testid','map-following-queen');
     if (el.mapFollowStop) el.mapFollowStop.classList.add('hidden');
@@ -527,22 +675,6 @@ function updateFollow() {
     return;
   }
   el.mapFollowBanner.classList.add('hidden');
-}
-function clearSelection() {
-  state.selection = null;
-  if (el.mapSelectionBadge) { el.mapSelectionBadge.classList.add('hidden'); el.mapSelectionBadge.textContent = ''; }
-  renderDetails(state.snapshot, null);
-  syncSelectionHighlight();
-  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
-}
-
-function selectEntity(kind, id, name = '') {
-  if (!kind || id == null) { clearSelection(); return; }
-  state.selection = { kind, id };
-  renderDetails(state.snapshot, state.selection);
-  syncSelectionHighlight();
-  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
-  if (name) pushNotice(`${t(`web.kind.${kind}`, kind)}: ${name.startsWith('building.type.') || name.startsWith('nav.') ? t(name) : name}`);
 }
 
 map3d.setOnPick((hit) => {
@@ -559,24 +691,24 @@ let walkLastTs = 0;
 
 function walkNearbyEntity() {
   if (!walkMode || !state.snapshot) return null;
-  const t = map3d.controlsTarget;
-  if (!t) return null;
+  const target = map3d.controlsTarget;
+  if (!target) return null;
   const toW = (p) => ({ x: (Number(p?.x) || 0) * 2, z: (Number(p?.y) || 0) * 2 });
   const candidates = [];
   const add = (kind, id, name, pos) => {
     if (!pos) return;
     const w = toW(pos);
-    const d = Math.hypot(w.x - t.x, w.z - t.z);
+    const d = Math.hypot(w.x - target.x, w.z - target.z);
     candidates.push({ kind, id, name, d });
   };
-  for (const b of (state.snapshot.buildings || [])) add('building', b.id, b.name || `building.type.${b.type||'unknown'}`, b.gridPosition ?? b.position);
-  for (const h of (state.snapshot.houses || [])) add('house', h.id, h.name || 'nav.houses', h.gridPosition ?? h.position);
-  for (const c of (state.snapshot.coops || [])) add('coop', c.buildingID ?? c.id, c.name || 'building.type.coop', c.gridPosition ?? c.position);
-  for (const m of (state.snapshot.meadows || [])) add('meadow', m.id, m.name || 'web.meadow', m.gridPosition ?? m.position);
-  if (state.snapshot.castle?.position) add('castle', state.snapshot.castle.id ?? 1, state.snapshot.castle.name || 'building.type.castle', state.snapshot.castle.position);
-  if (state.snapshot.trainStation?.position) add('station', state.snapshot.trainStation.id ?? 'station', 'web.station', state.snapshot.trainStation.position);
-  if (state.snapshot.hotel?.position) add('hotel', 'hotel', 'web.hotel', state.snapshot.hotel.position);
-  if (state.snapshot.busService?.position) add('bus', 1, 'web.bus', state.snapshot.busService.position);
+  for (const b of (state.snapshot.buildings || [])) add('building', b.id, b.name || buildingTypeName(b.type), b.gridPosition ?? b.position);
+  for (const h of (state.snapshot.houses || [])) add('house', h.id, h.name || t('nav.houses'), h.gridPosition ?? h.position);
+  for (const c of (state.snapshot.coops || [])) add('coop', c.buildingID ?? c.id, c.name || buildingTypeName('chickenCoop'), c.gridPosition ?? c.position);
+  for (const m of (state.snapshot.meadows || [])) add('meadow', m.id, m.name || t('meadow.detail.title'), m.gridPosition ?? m.position);
+  if (state.snapshot.castle?.position) add('castle', state.snapshot.castle.id ?? 1, state.snapshot.castle.name || buildingTypeName('castle'), state.snapshot.castle.position);
+  if (state.snapshot.trainStation?.position) add('station', state.snapshot.trainStation.id ?? 'station', t('station.train.name'), state.snapshot.trainStation.position);
+  if (state.snapshot.hotel?.position) add('hotel', 'hotel', t('hotel.name'), state.snapshot.hotel.position);
+  if (state.snapshot.busService?.position) add('bus', 1, t('bus.route.station'), state.snapshot.busService.position);
   candidates.sort((a,b)=>a.d-b.d);
   return candidates[0] || null;
 }
@@ -587,11 +719,11 @@ function updateWalkHud() {
   el.walkHud.classList.remove('hidden');
   const near = walkNearbyEntity();
   if (!near || near.d > 10) {
-    el.walkHud.textContent = `${t('map.walkAround')} — WASD/Arrows: ${t('map.pan', 'move')} · Q/E: ${t('map.rotate')} · Esc: ${t('action.close')}`;
+    el.walkHud.textContent = `${t('map.walkAround')} — WASD · Q/E · Esc: ${t('action.close')}`;
     return;
   }
-  const name = near.name.startsWith('building.type.') || near.name.startsWith('nav.') ? t(near.name) : near.name;
-  el.walkHud.textContent = `${name} (${near.d.toFixed(1)}m) — Enter: ${t('action.open')} · Esc: ${t('action.close')}`;
+  const name = near.name;
+  el.walkHud.textContent = `${name} (${near.d.toFixed(1)}m) — Enter: ${t('detail.fallback.title')} · Esc: ${t('action.close')}`;
 }
 
 function syncWalkAvatar() {
@@ -678,47 +810,6 @@ function animate(ts = 0) {
   map3d.frame();
 }
 
-function selectionLabel(sel) {
-  if (!sel || !state.snapshot) return '';
-  const s = state.snapshot;
-  const lists = { worker: s.workers || [], building: s.buildings || [], house: s.houses || [], animal: s.animals || [], gatherable: s.gatherables || [], meadow: s.meadows || [], coop: (s.coops||[]).map(c=>({id:c.buildingID ?? c.id, name:c.name})) };
-  let obj = (lists[sel.kind] || []).find((x) => String(x.id) === String(sel.id));
-  if (sel.kind === 'castle') obj = s.castle;
-  if (sel.kind === 'station') obj = s.trainStation ? { id: s.trainStation.id, name: t('web.station') } : null;
-  if (sel.kind === 'bus') obj = s.busService ? { id: 1, name: t('web.bus') } : null;
-  if (sel.kind === 'hotel') obj = s.hotel ? { id: 'hotel', name: t('hotel.name') } : null;
-  return obj?.name || obj?.kind || String(sel.id);
-}
-
-function updateSelectionBadge() {
-  if (!el.mapSelectionBadge) return;
-  const sel = state.selection;
-  if (!sel) {
-    el.mapSelectionBadge.classList.add('hidden');
-    el.mapSelectionBadge.textContent = '';
-    return;
-  }
-  const kindLabel = t(`web.kind.${sel.kind}`, sel.kind);
-  el.mapSelectionBadge.textContent = `${t('web.selectionKind')}: ${kindLabel} · ${selectionLabel(sel)}`;
-  el.mapSelectionBadge.classList.remove('hidden');
-}
-
-function syncSelectionHighlight() {
-  document.querySelectorAll('tr[data-kind][data-id]').forEach((tr) => {
-    const on = state.selection && tr.dataset.kind === state.selection.kind && String(tr.dataset.id) === String(state.selection.id);
-    tr.classList.toggle('selected', !!on);
-  });
-  updateSelectionBadge();
-}
-
-function selectFromRow(target) {
-  const tr = target?.closest?.('tr[data-kind][data-id]');
-  if (!tr) return;
-  state.selection = { kind: tr.dataset.kind, id: tr.dataset.id };
-  renderDetails(state.snapshot, state.selection);
-  syncSelectionHighlight();
-  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
-}
 
 function closeFairEditor(form) {
   form.reset();
@@ -752,268 +843,162 @@ async function saveFairEditor(form) {
   } else if (type === 'stall') {
     command = { type: 'renameFairStall', kind, name: value };
   } else {
-    setStatus(t('status.actionFailed'));
     return;
   }
   const submit = form.querySelector('button[type="submit"]');
   if (submit) submit.disabled = true;
   try {
-    if (!state.activeGameID || !state.sessionID) throw new Error(t('status.noActiveGame'));
+    if (!state.activeGameID || !state.sessionID) throw new Error(t('web.game.none'));
     const gameID = state.activeGameID;
     const sessionID = state.sessionID;
     const response = await api.command(gameID, sessionID, command);
     if (state.activeGameID !== gameID || state.sessionID !== sessionID) return;
     closeFairEditor(form);
     if (response?.snapshot) applySnapshot(response);
-    setStatus(t('status.updated'));
   } catch (error) {
-    setStatus(`${t(type === 'price' ? 'fair.price.saveFailed' : 'status.actionFailed')}: ${error.message}`);
+    setStatus(type === 'price' ? `${t('fair.price.saveFailed')}: ${error.message}` : t('web.error.action', error.message));
   } finally {
     if (submit) submit.disabled = false;
   }
 }
 
-async function runCommand(command, okMessage, errorKey = 'status.actionFailed') {
+function clearSelection() {
+  state.selection = null;
+  renderDetails(state.snapshot, null);
+  syncSelectionHighlight();
+  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
+}
+
+function selectEntity(kind, id) {
+  if (!kind || id == null) { clearSelection(); return; }
+  state.selection = { kind, id };
+  renderDetails(state.snapshot, state.selection);
+  syncSelectionHighlight();
+  requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
+}
+
+function selectionLabel(sel) {
+  if (!sel || !state.snapshot) return '';
+  const s = state.snapshot;
+  const lists = { worker: s.workers || [], building: s.buildings || [], house: s.houses || [], animal: s.animals || [], gatherable: s.gatherables || [], meadow: s.meadows || [], coop: (s.coops || []).map((c) => ({ id: c.buildingID ?? c.id, name: c.name })) };
+  let obj = (lists[sel.kind] || []).find((x) => String(x.id) === String(sel.id));
+  if (sel.kind === 'castle') obj = s.castle;
+  if (sel.kind === 'station') obj = s.trainStation ? { name: t('station.train.name') } : null;
+  if (sel.kind === 'bus') obj = s.busService ? { name: t('bus.route.station') } : null;
+  if (sel.kind === 'hotel') obj = s.hotel ? { name: t('hotel.name') } : null;
+  if (sel.kind === 'building' && obj && !obj.name) return buildingTypeName(obj.type);
+  return obj?.name || String(sel.id);
+}
+
+function updateSelectionBadge() {
+  if (!el.mapSelectionBadge) return;
+  const sel = state.selection;
+  if (!sel) {
+    el.mapSelectionBadge.classList.add('hidden');
+    el.mapSelectionBadge.textContent = '';
+    return;
+  }
+  el.mapSelectionBadge.textContent = selectionLabel(sel);
+  el.mapSelectionBadge.classList.remove('hidden');
+}
+
+function syncSelectionHighlight() {
+  document.querySelectorAll('.card[data-kind][data-id]').forEach((node) => {
+    const on = state.selection && node.dataset.kind === state.selection.kind && String(node.dataset.id) === String(state.selection.id);
+    node.classList.toggle('selected', !!on);
+  });
+  updateSelectionBadge();
+}
+
+map3d.setOnPick((hit) => {
+  if (!hit?.kind || hit.id == null) { clearSelection(); return; }
+  selectEntity(hit.kind, hit.id);
+});
+
+async function runCommand(command) {
   try {
     const res = await sendCommand(command);
     if (res?.snapshot) applySnapshot(res);
-    if (okMessage) setStatus(okMessage);
+    return true;
   } catch (err) {
-    setStatus(`${t(errorKey)}: ${err.message}`);
+    reportError(err);
+    return false;
   }
 }
 
-function wireTableSelection() {
-  for (const body of [el.peopleBody, el.buildingsBody, el.housesBody, el.farmsBody, el.meadowsBody, el.coopsBody]) {
-    if (!body) continue;
-    body.addEventListener('click', (e) => selectFromRow(e.target));
+function rerenderCards() {
+  if (!state.snapshot) return;
+  renderAll(state.snapshot);
+  syncSelectionHighlight();
+}
+
+function showOnMap(kind, id, follow = null) {
+  selectEntity(kind, id);
+  ui.follow = follow;
+  activateTab('map');
+  focusSelection();
+  updateFollow();
+}
+
+// MARK: inline rename
+
+function renameCommand(node, name) {
+  const id = Number(node.dataset.id);
+  switch (node.dataset.rename) {
+    case 'village': return { type: 'renameVillage', name };
+    case 'queen': return { type: 'renameQueen', name };
+    case 'worker': return { type: 'renameWorker', id, name };
+    case 'house':
+    case 'building': return { type: 'renameBuilding', id, name };
+    case 'cat': return { type: 'renameCat', id, name };
+    case 'horse': return { type: 'renameMeadowHorse', id, name };
+    case 'coop-animal': return { type: 'renameCoopAnimal', coopID: Number(node.dataset.coopId), animalID: id, name };
+    default: return null;
   }
 }
 
-function wireDetailsActions() {
-  if (!el.details) return;
-  el.details.addEventListener('click', async (e) => {
-    const btn = e.target?.closest?.('button');
-    if (!btn || !state.selection || !state.snapshot) return;
-    const sel = state.selection;
-    try {
-      if (btn.id === 'rename-worker-btn') {
-        const name = document.getElementById('rename-worker-name')?.value?.trim();
-        if (!name) return;
-        await runCommand({ type: 'renameWorker', id: Number(sel.id), name }, t('status.renamed'));
-      } else if (btn.id === 'rename-building-btn') {
-        const name = document.getElementById('rename-building-name')?.value?.trim();
-        if (!name) return;
-        const building = state.snapshot.buildings?.find((b) => String(b.id) === String(sel.id));
-        const isFarm = building?.type === 'farmPlants' || building?.type === 'farmAnimals';
-        await runCommand({ type: 'renameBuilding', id: Number(sel.id), name },
-          t(isFarm ? 'web.farm.updated' : 'status.renamed'), isFarm ? 'web.farm.failed' : 'status.actionFailed');
-      } else if (btn.id === 'apply-appearance-btn') {
-        const targetID = sel.kind === 'castle' ? Number(state.snapshot?.castle?.id) : Number(sel.id);
-        if (!Number.isFinite(targetID)) return;
-        const wall = document.getElementById('appearance-wall')?.value;
-        const roof = document.getElementById('appearance-roof')?.value ?? null;
-        const layoutRaw = document.getElementById('appearance-layout')?.value;
-        const skinRaw = document.getElementById('appearance-skin')?.value;
-        const payload = { type: 'setBuildingAppearance', id: targetID, wall, roof, layout: layoutRaw == null ? null : Number(layoutRaw) };
-        if (skinRaw != null) payload.houseSkin = Number(skinRaw);
-        const building = state.snapshot.buildings?.find((b) => String(b.id) === String(sel.id));
-        const isFarm = building?.type === 'farmPlants' || building?.type === 'farmAnimals';
-        await runCommand(payload, t(isFarm ? 'web.farm.updated' : 'status.updated'),
-          isFarm ? 'web.farm.failed' : 'status.actionFailed');
-      } else if (btn.id === 'house-risk-btn') {
-        const level = Number(document.getElementById('house-risk-select')?.value ?? 0);
-        await runCommand({ type: 'setHouseRisk', houseID: Number(sel.id), level }, t('status.strictnessUpdated'));
-      } else if (btn.id === 'open-bridge-btn') {
-        await runCommand({ type: 'openCastleBridge' }, t('status.updated'));
-      } else if (btn.id === 'add-cat-btn' && sel.kind === 'house') {
-        await runCommand({ type: 'addCat', houseID: Number(sel.id) }, t('status.updated'));
-      } else if (btn.id === 'set-farm-type-btn' && sel.kind === 'building') {
-        const farmType = document.getElementById('farm-type-select')?.value;
-        if (farmType) await runCommand({ type: 'setFarmType', id: Number(sel.id), farmType }, t('web.farm.updated'), 'web.farm.failed');
-      } else if (btn.id === 'focus-selection-btn') {
-        if (sel.kind === 'worker') {
-          ui.follow = { kind: 'worker', id: sel.id };
-          updateFollow();
-        }
-        focusSelection();
-        const tab = document.querySelector('.tab[data-tab="map"]');
-        tab?.click();
-      } else if (btn.id === 'add-coop-animal-btn') {
-        const coopID = Number(btn.dataset.coopId);
-        const kind = document.getElementById('add-coop-animal-kind')?.value || 'hen';
-        const motherRaw = document.getElementById('add-coop-mother-id')?.value?.trim();
-        const motherID = motherRaw ? Number(motherRaw) : null;
-        await runCommand({ type: 'addCoopAnimal', coopID, kind, motherID }, t('web.coop.updated'), 'web.coop.failed');
-      }
-    } catch (err) {
-      setStatus(`${t('status.actionFailed')}: ${err.message}`);
-    }
-  });
-}
-
-const EVENT_TYPES = ['gameOver','villagerDeath','queenIntervention','starvationWarning','childAtRisk','buildingCollapse','homelessness','birth','adulthood','adoption','move','starvationRecovery','skillLevelUp','buildingCompleted','buildingUpgradeCompleted','constructionAbandoned','marketOpened','gatheringChest','mouseFoodLoss','catCatchesMouse','mouseAppearsOrDies','buildingWorkStarted','marketTrade','jobOrStudyAssignment','catAssignedOrRehomed','coopLifecycle','slippedOnIce','immigrationArrival','pregnancyStarted','busInstructionFailed','busJourneyFailed','feastStarted'];
-const EVENT_TYPE_KEY = {
-  villagerDeath: 'event.kind.death',
-  queenIntervention: 'event.kind.intervention',
-  starvationWarning: 'event.kind.hungerWarning',
-  buildingCollapse: 'event.kind.collapse',
-  starvationRecovery: 'event.kind.hungerRecovery',
-  buildingCompleted: 'event.kind.buildingDone',
-  buildingUpgradeCompleted: 'event.kind.upgradeDone',
-  constructionAbandoned: 'event.kind.abandoned',
-  gatheringChest: 'event.kind.chest',
-  catCatchesMouse: 'event.kind.catHunt',
-  mouseAppearsOrDies: 'event.kind.mouseLifecycle',
-  buildingWorkStarted: 'event.kind.workStarted',
-  jobOrStudyAssignment: 'event.kind.assignment',
-  catAssignedOrRehomed: 'event.kind.catAssignment',
-  slippedOnIce: 'event.kind.iceSlip',
-  immigrationArrival: 'event.kind.immigration',
-  pregnancyStarted: 'event.kind.pregnancy',
-  busInstructionFailed: 'event.kind.busOrderFailed',
-  busJourneyFailed: 'event.kind.busTripFailed'
-};
-function eventTypeLabel(type) {
-  return t(EVENT_TYPE_KEY[type] || `event.kind.${type}`, type);
-}
-
-function renderEventTypeFilter() {
-  if (!el.eventType) return;
-  const current = el.eventType.value || '';
-  el.eventType.innerHTML = '';
-  const all = document.createElement('option');
-  all.value = '';
-  all.id = 'opt-type-all';
-  all.textContent = t('web.all');
-  el.eventType.append(all);
-  for (const type of EVENT_TYPES) {
-    const opt = document.createElement('option');
-    opt.value = type;
-    opt.textContent = eventTypeLabel(type);
-    el.eventType.append(opt);
-  }
-  el.eventType.value = current;
-}
-
-function saveEventPrefs() {
-  localStorage.setItem('aplw.eventDisabled', JSON.stringify([...(state.eventPrefs.disabled || [])]));
-  localStorage.setItem('aplw.eventSeverity', JSON.stringify(state.eventPrefs.severity || {}));
-}
-
-function renderEventPrefs() {
-  const root = document.getElementById('event-prefs');
-  if (!root) return;
-  root.innerHTML = '';
-  for (const type of EVENT_TYPES) {
-    const row = document.createElement('div');
-    row.className = 'event-pref-row';
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = isEventSubscribed(type);
-    cb.onchange = () => {
-      if (cb.checked) state.eventPrefs.disabled.delete(type); else state.eventPrefs.disabled.add(type);
-      saveEventPrefs();
-      renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '', hasMore: !!state.eventsCursor });
-    };
-    const label = document.createElement('label');
-    label.className = 'subtle';
-    label.style.display = 'flex';
-    label.style.gap = '6px';
-    label.style.alignItems = 'center';
-    const name = document.createElement('span');
-    name.textContent = eventTypeLabel(type);
-    name.style.flex = '1';
-    label.append(cb, name);
-    const sel = document.createElement('select');
-    sel.dataset.testid = 'settings-event-severity';
-    sel.style.width = 'auto';
-    sel.style.marginTop = '0';
-    const opts = [['', t('events.severity.default')], ['low','low'], ['normal','normal'], ['high','high'], ['critical','critical']];
-    for (const [v, txt] of opts) {
-      const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.append(o);
-    }
-    sel.value = state.eventPrefs.severity[type] || '';
-    sel.onchange = () => {
-      if (sel.value) state.eventPrefs.severity[type] = sel.value; else delete state.eventPrefs.severity[type];
-      saveEventPrefs();
-      renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '', hasMore: !!state.eventsCursor });
-    };
-    row.append(label, sel);
-    root.append(row);
-  }
-}
-
-function wireControls() {
-  if (el.mapReset) el.mapReset.onclick = () => { map3d.resetCamera(); if (el.mapZoom) el.mapZoom.value = String(Math.round(map3d.getZoomDistance())); };
-  if (el.mapFocus) el.mapFocus.onclick = () => {
-    if (!focusSelection()) setStatus(t('web.noSelection', t('status.noActiveGame')));
+function beginRename(node) {
+  if (!state.activeGameID || node.querySelector('input')) return;
+  const original = node.textContent.trim();
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'rename-input';
+  input.value = original;
+  input.maxLength = 40;
+  input.setAttribute('aria-label', t('rename.input.name'));
+  node.textContent = '';
+  node.append(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    const name = input.value.trim();
+    node.textContent = original;
+    if (!save || name === original) return;
+    if (!name) { setStatus(t('rename.error.invalid')); return; }
+    const command = renameCommand(node, name);
+    if (!command) return;
+    node.textContent = name;
+    if (!(await runCommand(command))) node.textContent = original;
   };
-  if (el.mapRotateLeft) el.mapRotateLeft.onclick = () => map3d.rotateBy(0.22);
-  if (el.mapRotateRight) el.mapRotateRight.onclick = () => map3d.rotateBy(-0.22);
-  if (el.mapZoom) {
-    el.mapZoom.value = String(Math.round(map3d.getZoomDistance()));
-    el.mapZoom.oninput = () => map3d.setZoomDistance(Number(el.mapZoom.value));
-  }
-  if (el.mapStreetView) el.mapStreetView.onchange = () => map3d.setStreetView(!!el.mapStreetView.checked);
-  if (el.mapFollowStop) el.mapFollowStop.onclick = () => { ui.follow = null; updateFollow(); };
-  const queenStop = document.getElementById('map-follow-queen-stop');
-  if (queenStop) queenStop.onclick = () => { ui.follow = null; updateFollow(); };
-  if (el.detailClose) el.detailClose.onclick = () => { clearSelection(); };
-  if (el.mapClose) el.mapClose.onclick = () => { ui.follow = null; clearSelection(); updateFollow(); };
-  if (el.focusQueen) el.focusQueen.onclick = () => {
-    state.selection = { kind: 'castle', id: state.snapshot?.castle?.id ?? 1 };
-    ui.follow = { kind: 'queen', id: state.snapshot?.castle?.id ?? 1 };
-    renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); focusSelection(); updateFollow();
-  };
-  if (el.focusJester) el.focusJester.onclick = () => { state.selection = { kind: 'castle', id: state.snapshot?.castle?.id ?? 1 }; renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); focusSelection(); pushNotice(t('action.findJester')); };
-  if (el.noticeDismiss) el.noticeDismiss.onclick = dismissNotice;
-  if (el.notificationsDismissAll) {
-    el.notificationsDismissAll.textContent = t('web.symbolDismiss');
-    el.notificationsDismissAll.onclick = () => { ui.notifications = []; renderNotifications(); };
-  }
-  const settingsModal = () => el.settingsPanel || document.getElementById('settings-modal');
-  if (el.settingsOpen) el.settingsOpen.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const m = settingsModal(); if (m) m.style.display = 'flex'; };
-  if (el.settingsClose) el.settingsClose.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const m = settingsModal(); if (m) m.style.display = 'none'; };
-  const sm = settingsModal();
-  if (sm) sm.addEventListener('click', (e) => { if (e.target === sm) sm.style.display = 'none'; });
-  if (el.mapWalkAround) el.mapWalkAround.onclick = () => toggleWalkMode();
-  if (el.walkBackToMap) el.walkBackToMap.onclick = () => exitWalkMode();
-  if (el.applyGeneralRisk) el.applyGeneralRisk.onclick = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk?.value ?? 0) }, t('status.updated'));
-  if (el.settingsGeneralRisk) el.settingsGeneralRisk.onchange = () => runCommand({ type: 'setGeneralRisk', level: Number(el.settingsGeneralRisk.value) }, t('status.updated'));
-  if (el.hideDeadWorkers) el.hideDeadWorkers.onchange = () => { state.workerFilter.hideDead = !!el.hideDeadWorkers.checked; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
-  if (el.workerSort) el.workerSort.onchange = () => { state.workerFilter.sort = el.workerSort.value || ''; renderAll(state.snapshot || {}, state.workerFilter); renderDetails(state.snapshot, state.selection); syncSelectionHighlight(); };
-  if (el.toggleImmigration) el.toggleImmigration.onclick = () => runCommand({ type: 'setImmigrationEnabled', enabled: !(state.snapshot?.immigrationEnabled ?? true) }, t('status.updated'));
-  if (el.toggleScavenger) el.toggleScavenger.onclick = () => runCommand({ type: 'setScavengerHuntEnabled', enabled: !(state.snapshot?.scavengerHuntEnabled ?? true) }, t('status.updated'));
-  if (el.openBridge) el.openBridge.onclick = () => runCommand({ type: 'openCastleBridge' }, t('status.updated'));
-  if (el.renameVillageBtn) el.renameVillageBtn.onclick = () => { const name = el.renameVillage?.value?.trim(); if (name) runCommand({ type: 'renameVillage', name }, t('status.renamed')); };
-  if (el.renameQueenBtn) el.renameQueenBtn.onclick = () => { const name = el.renameQueen?.value?.trim(); if (name) runCommand({ type: 'renameQueen', name }, t('status.renamed')); };
-  if (el.eventSeverity) el.eventSeverity.onchange = () => renderEvents(state.events || [], { severity: el.eventSeverity.value || '', type: el.eventType?.value?.trim() || '', hasMore: !!state.eventsCursor });
-  if (el.eventType) el.eventType.oninput = () => renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType.value?.trim() || '', hasMore: !!state.eventsCursor });
-  if (el.eventsLoadMore) el.eventsLoadMore.onclick = () => { el.eventsLoadMore.disabled = true; refreshEvents({ append: true }); };
-  if (el.refreshEvents) el.refreshEvents.onclick = () => refreshEvents();
-  if (el.refreshEventsMain) el.refreshEventsMain.onclick = () => refreshEvents();
-  if (el.addCoop) el.addCoop.onclick = () => runCommand({ type: 'addCoop' }, t('web.coop.updated'), 'web.coop.failed');
-  document.addEventListener('submit', (e) => {
-    const form = e.target?.closest?.('form[data-fair-editor]');
-    if (!form) return;
-    e.preventDefault();
-    void saveFairEditor(form);
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); void finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); void finish(false); }
   });
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    const form = e.target?.closest?.('form[data-fair-editor]');
-    if (form) { e.preventDefault(); closeFairEditor(form); }
-  });
-  document.addEventListener('click', async (e) => {
-    const activeFairEditor = el.fairPanel?.querySelector('.fair-editor:not([hidden])');
-    if (activeFairEditor && !activeFairEditor.closest('.fair-edit')?.contains(e.target)) {
-      closeFairEditor(activeFairEditor);
-    }
-    const btn = e.target?.closest?.('button[data-action]');
-    if (!btn) return;
-    const action = btn.dataset.action;
-    if (action === 'edit-fair') {
+  input.addEventListener('blur', () => { void finish(true); });
+  input.addEventListener('click', (e) => e.stopPropagation());
+}
+
+// MARK: card + document actions
+
+async function handleAction(btn) {
+  const action = btn.dataset.action;
+  const s = state.snapshot || {};
+  switch (action) {
+    case 'edit-fair': {
       const form = btn.closest('.fair-edit')?.querySelector('form[data-fair-editor]');
       if (form) {
         btn.hidden = true;
@@ -1023,261 +1008,237 @@ function wireControls() {
       }
       return;
     }
-    if (action === 'cancel-fair-edit') {
+    case 'cancel-fair-edit': {
       const form = btn.closest('form[data-fair-editor]');
       if (form) closeFairEditor(form);
       return;
     }
-    if (action === 'remove-coop') {
-      const coopID = Number(btn.dataset.coopId);
-      if (!Number.isFinite(coopID)) return;
-      if (!confirm(t('web.coop.confirmCoop'))) return;
-      await runCommand({ type: 'removeCoop', coopID }, t('web.coop.updated'), 'web.coop.failed');
-    }
-    if (action === 'event-goto-building') {
-      const targetID = Number(btn.dataset.targetId ?? btn.dataset.buildingId ?? btn.dataset.houseId);
-      if (!Number.isFinite(targetID)) return;
-      const s = state.snapshot || {};
-      if ((s.houses || []).some((h) => Number(h.id) === targetID)) state.selection = { kind: 'house', id: targetID };
-      else if ((s.buildings || []).some((b) => Number(b.id) === targetID)) state.selection = { kind: 'building', id: targetID };
-      else { setStatus(t('events.building.missing', t('web.noDetails'))); return; }
-      renderDetails(state.snapshot, state.selection);
-      syncSelectionHighlight();
-      requestAnimationFrame(() => map3d.renderSnapshot(state.snapshot || {}, state.selection));
-      focusSelection();
+    case 'open-entity': {
+      const kind = btn.dataset.kind;
+      const id = kind === 'castle' ? (s.castle?.id ?? 1) : btn.dataset.id;
+      showOnMap(kind, id, kind === 'worker' ? { kind: 'worker', id } : null);
       return;
     }
-    if (action === 'rename-cat') {
-      const catID = Number(btn.dataset.catId);
-      const input = document.querySelector(`input.cat-name-input[data-cat-id="${CSS.escape(String(catID))}"]`);
-      const name = input?.value?.trim();
-      if (!Number.isFinite(catID) || !name) return;
-      await runCommand({ type: 'renameCat', catID, name }, t('status.catRenamed'));
+    case 'find-queen': {
+      const id = s.castle?.id ?? 1;
+      showOnMap('castle', id, { kind: 'queen', id });
+      return;
     }
-    if (action === 'remove-cat') {
-      const catID = Number(btn.dataset.catId);
-      if (!Number.isFinite(catID)) return;
-      if (!confirm(t('web.deleteCatConfirm'))) return;
-      await runCommand({ type: 'removeCat', catID }, t('status.catRemoved'));
+    case 'find-jester':
+      showOnMap('castle', s.castle?.id ?? 1);
+      return;
+    case 'toggle-skills': {
+      const id = String(btn.dataset.id);
+      if (expandedSkills.has(id)) expandedSkills.delete(id); else expandedSkills.add(id);
+      rerenderCards();
+      return;
     }
-    if (action === 'rename-coop-animal') {
-      const coopID = Number(btn.dataset.coopId);
-      const animalID = Number(btn.dataset.animalId);
-      const input = document.querySelector(`input.coop-animal-name-input[data-coop-animal-id="${CSS.escape(String(animalID))}"]`);
-      const name = input?.value?.trim();
-      if (!Number.isFinite(coopID) || !Number.isFinite(animalID) || !name) return;
-      await runCommand({ type: 'renameCoopAnimal', coopID, animalID, name }, t('web.coop.updated'), 'web.coop.failed');
+    case 'add-cat':
+      await runCommand({ type: 'addCat', houseID: Number(btn.dataset.houseId) });
+      return;
+    case 'remove-cat':
+      if (!confirm(`${t('cat.confirmRemove.title', btn.dataset.catName || '')}\n${t('cat.remove.warning')}`)) return;
+      await runCommand({ type: 'removeCat', id: Number(btn.dataset.catId) });
+      return;
+    case 'remove-coop':
+      if (!confirm(t('coop.remove.help'))) return;
+      await runCommand({ type: 'removeCoop', coopID: Number(btn.dataset.coopId) });
+      return;
+    case 'remove-coop-animal':
+      if (!confirm(t('ui.removeAnimal.confirm', btn.dataset.animalName || ''))) return;
+      await runCommand({ type: 'removeCoopAnimal', coopID: Number(btn.dataset.coopId), animalID: Number(btn.dataset.animalId) });
+      return;
+    case 'add-coop-rooster':
+    case 'add-coop-hen':
+      await runCommand({ type: 'addCoopAnimal', coopID: Number(btn.dataset.coopId), kind: action === 'add-coop-hen' ? 'hen' : 'rooster', motherID: null });
+      return;
+    case 'apply-appearance': {
+      const sel = state.selection;
+      if (!sel) return;
+      const id = sel.kind === 'castle' ? Number(s.castle?.id) : Number(sel.id);
+      if (!Number.isFinite(id)) return;
+      const layoutRaw = document.getElementById('appearance-layout')?.value;
+      const skinRaw = document.getElementById('appearance-skin')?.value;
+      const payload = {
+        type: 'setBuildingAppearance', id,
+        wall: document.getElementById('appearance-wall')?.value,
+        roof: document.getElementById('appearance-roof')?.value ?? null,
+        layout: layoutRaw == null ? null : Number(layoutRaw)
+      };
+      if (skinRaw != null) payload.houseSkin = Number(skinRaw);
+      await runCommand(payload);
+      return;
     }
-    if (action === 'add-coop-hen' || action === 'add-coop-rooster') {
-      const coopID = Number(btn.dataset.coopId);
-      if (!Number.isFinite(coopID)) return;
-      const kind = action === 'add-coop-hen' ? 'hen' : 'rooster';
-      await runCommand({ type: 'addCoopAnimal', coopID, kind, motherID: null }, t('web.coop.updated'), 'web.coop.failed');
+    case 'event-goto-building': {
+      const kind = btn.dataset.targetKind;
+      const id = btn.dataset.targetId;
+      if (!kind || id == null) return;
+      showOnMap(kind, id);
+      return;
     }
-    if (action === 'rename-horse') {
-      const horseID = Number(btn.dataset.horseId);
-      const input = document.querySelector(`input.horse-name-input[data-horse-id="${CSS.escape(String(horseID))}"]`);
-      const name = input?.value?.trim();
-      if (!Number.isFinite(horseID) || !name) return;
-      await runCommand({ type: 'renameMeadowHorse', id: horseID, name }, t('web.meadow.updated'), 'web.meadow.failed');
+    default:
+  }
+}
+
+function wireDocument() {
+  document.addEventListener('submit', (e) => {
+    const form = e.target?.closest?.('form[data-fair-editor]');
+    if (!form) return;
+    e.preventDefault();
+    void saveFairEditor(form);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const form = e.target?.closest?.('form[data-fair-editor]');
+      if (form) { e.preventDefault(); closeFairEditor(form); }
+      return;
     }
-    if (action === 'remove-coop-animal') {
-      const coopID = Number(btn.dataset.coopId);
-      const animalID = Number(btn.dataset.animalId);
-      if (!Number.isFinite(coopID) || !Number.isFinite(animalID)) return;
-      if (!confirm(t('web.coop.confirmAnimal'))) return;
-      await runCommand({ type: 'removeCoopAnimal', coopID, animalID }, t('web.coop.updated'), 'web.coop.failed');
+    if (e.key === 'Enter' && e.target?.matches?.('.editable-name[data-rename]')) {
+      e.preventDefault();
+      beginRename(e.target);
     }
   });
+  document.addEventListener('click', (e) => {
+    const activeFairEditor = el.fairPanel?.querySelector('.fair-editor:not([hidden])');
+    if (activeFairEditor && !activeFairEditor.closest('.fair-edit')?.contains(e.target)) closeFairEditor(activeFairEditor);
+    const rename = e.target?.closest?.('.editable-name[data-rename]');
+    if (rename) { beginRename(rename); return; }
+    const sort = e.target?.closest?.('[data-worker-sort]');
+    if (sort) {
+      const value = sort.dataset.workerSort;
+      state.workerFilter.sort = state.workerFilter.sort === value ? '' : value;
+      rerenderCards();
+      return;
+    }
+    const btn = e.target?.closest?.('[data-action]');
+    if (btn && (btn.tagName === 'BUTTON' || btn.tagName === 'A')) void handleAction(btn);
+  });
+  document.addEventListener('change', (e) => {
+    const node = e.target;
+    const action = node?.dataset?.action;
+    if (action === 'house-risk') void runCommand({ type: 'setHouseRisk', houseID: Number(node.dataset.houseId), level: Number(node.value) });
+    else if (action === 'farm-type' && node.value) void runCommand({ type: 'setFarmType', id: Number(node.dataset.id), farmType: node.value });
+    else if (action === 'add-coop-chick' && node.value) {
+      const motherID = Number(node.value);
+      node.value = '';
+      void runCommand({ type: 'addCoopAnimal', coopID: Number(node.dataset.coopId), kind: 'chick', motherID });
+    }
+  });
+  document.addEventListener('toggle', (e) => {
+    const details = e.target;
+    if (!details?.matches?.('details.birth[data-house-id]')) return;
+    const id = String(details.dataset.houseId);
+    if (details.open) expandedBirth.add(id); else expandedBirth.delete(id);
+  }, true);
+}
+
+function wireControls() {
+  if (el.mapReset) el.mapReset.onclick = () => { ui.follow = null; updateFollow(); map3d.resetCamera(); map3d.setStreetView(false); syncStreetViewControl(); if (el.mapZoom) el.mapZoom.value = String(Math.round(map3d.getZoomDistance())); };
+  if (el.mapStreetView) el.mapStreetView.onchange = () => { map3d.setStreetView(!!el.mapStreetView.checked); syncStreetViewControl(); };
+  if (el.mapFocus) el.mapFocus.onclick = () => { focusSelection(); };
+  if (el.mapRotateLeft) el.mapRotateLeft.onclick = () => map3d.rotateBy(Math.PI / 5);
+  if (el.mapRotateRight) el.mapRotateRight.onclick = () => map3d.rotateBy(-Math.PI / 5);
+  if (el.mapZoom) {
+    el.mapZoom.value = String(Math.round(map3d.getZoomDistance()));
+    el.mapZoom.oninput = () => map3d.setZoomDistance(Number(el.mapZoom.value));
+  }
+  if (el.mapStreetView) el.mapStreetView.onchange = () => map3d.setStreetView(!!el.mapStreetView.checked);
+  if (el.mapFollowStop) el.mapFollowStop.onclick = () => { ui.follow = null; updateFollow(); };
+  const queenStop = document.getElementById('map-follow-queen-stop');
+  if (queenStop) queenStop.onclick = () => { ui.follow = null; updateFollow(); };
+  if (el.detailClose) el.detailClose.onclick = () => clearSelection();
+  if (el.mapClose) el.mapClose.onclick = () => { ui.follow = null; clearSelection(); updateFollow(); };
+  if (el.noticeDismiss) el.noticeDismiss.onclick = dismissNotice;
+  if (el.notificationsDismissAll) el.notificationsDismissAll.onclick = () => { ui.notifications = []; renderNotifications(); };
+  if (el.mapWalkAround) el.mapWalkAround.onclick = () => toggleWalkMode();
+  if (el.walkBackToMap) el.walkBackToMap.onclick = () => exitWalkMode();
+  if (el.generalRisk) el.generalRisk.onchange = () => runCommand({ type: 'setGeneralRisk', level: Number(el.generalRisk.value) });
+  if (el.hideDeadWorkers) el.hideDeadWorkers.onchange = () => { state.workerFilter.hideDead = !!el.hideDeadWorkers.checked; rerenderCards(); };
+  if (el.addCoop) el.addCoop.onclick = () => runCommand({ type: 'addCoop' });
+  if (el.eventSeverity) el.eventSeverity.onchange = () => rerenderEvents();
+  if (el.eventType) el.eventType.onchange = () => rerenderEvents();
+  if (el.eventsLoadMore) el.eventsLoadMore.onclick = () => { el.eventsLoadMore.disabled = true; void refreshEvents({ append: true }); };
+  if (el.speed) {
+    el.speed.oninput = () => { if (el.speedValue) el.speedValue.textContent = `${el.speed.value}×`; };
+    el.speed.onchange = () => { state.speed = Number(el.speed.value); void pushSettings(); };
+  }
+  document.querySelectorAll('.btn.speed[data-speed]').forEach((btn) => {
+    btn.onclick = () => { state.speed = Number(btn.dataset.speed); void pushSettings(); };
+  });
+  if (el.togglePause) el.togglePause.onclick = () => { state.isPaused = !state.isPaused; void pushSettings(); };
 }
 
 function applyLanguageToStaticUI() {
-  const set = (id, key, fb) => { const n = document.getElementById(id); if (n) n.textContent = t(key, fb); };
-  const setPh = (id, key) => { const n = document.getElementById(id); if (n) n.placeholder = t(key); };
   document.querySelectorAll('[data-i18n]').forEach((n) => { const k = n.getAttribute('data-i18n'); if (k) n.textContent = t(k); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((n) => { const k = n.getAttribute('data-i18n-placeholder'); if (k) n.setAttribute('placeholder', t(k)); });
   document.querySelectorAll('[data-i18n-aria-label]').forEach((n) => { const k = n.getAttribute('data-i18n-aria-label'); if (k) n.setAttribute('aria-label', t(k)); });
-  updateTabMenuLabel();
-  set('hdr-server','web.server');
-  set('hdr-subtitle','web.subtitle');
-  set('lbl-new-game','label.newGame');
-  set('lbl-difficulty','label.difficulty');
-  set('new-game','action.createGame');
-  setPh('new-game-name','label.name');
-  set('hdr-active','label.activeGame');
-  if (el.active && !state.activeGameID) el.active.textContent = t('status.noActiveGame');
-  set('close-game','label.saveAndClose');
-  set('refresh-snapshot','label.refreshSnapshot');
-  set('lbl-speed','controls.speed.label');
-  set('toggle-pause', state.isPaused ? 'label.resume':'label.pause');
-  set('settings-open','settings.toolbar.label');
-  set('hdr-settings','label.settingsBrowser');
-  set('settings-close','action.close');
-  set('lbl-language','settings.language');
-  set('lbl-sound','label.sound');
-  const sound = document.getElementById('sound-select');
-  if (sound) { const on=sound.querySelector('option[value="on"]'); const off=sound.querySelector('option[value="off"]'); if(on) on.textContent=t('label.on'); if(off) off.textContent=t('label.off'); }
-  set('lbl-strictness','label.strictness');
-  const strict = document.getElementById('strictness-select');
-  if (strict) {
-    const labels = {friendly:'strictness.friendly',lessEasy:'strictness.lessEasy',medium:'strictness.medium',moreStrict:'strictness.moreStrict',strict:'strictness.strict',veryStrict:'strictness.veryStrict',extremelyStrict:'strictness.extremelyStrict'};
-    for (const opt of strict.options) opt.textContent = t(labels[opt.value] || opt.value);
-  }
-  set('lbl-settings-hint','label.settingsBrowser');
-  set('lbl-settings-general-risk','settings.risk.general');
-  set('lbl-settings-hunt','hunt.setting.title');
-  set('lbl-settings-style','settings.visualStyle');
-  const styleSel = document.getElementById('settings-style'); if (styleSel?.options[0]) styleSel.options[0].textContent = t('events.severity.default');
-  set('lbl-settings-multiplayer','web.multiplayerUnavailable');
-  set('settings-multiplayer-open','settings.multi.open');
-  set('settings-multiplayer-disconnect','settings.multi.disconnect');
-  set('settings-multiplayer-retry','settings.multi.retry');
-  set('settings-multiplayer-close','action.close');
-  set('settings-multiplayer-cancel','action.cancel');
-  set('lbl-settings-risk-household','settings.risk.household');
-  const rh = document.getElementById('settings-risk-household'); if (rh?.options[0]) rh.options[0].textContent = t('settings.risk.household');
-  set('settings-local-dialogue-enabled','label.on');
-  set('settings-local-dialogue-model','chat.settings.model');
-  set('settings-local-dialogue-program','chat.settings.model');
-  set('settings-local-dialogue-disable','label.off');
-  const localDlg = document.querySelector('#settings-modal summary'); if (localDlg) localDlg.textContent = t('web.localDialogueMacOnly');
-  set('hdr-events-side','label.events');
-  set('refresh-events','action.refresh'); set('refresh-events-main','action.refresh');
-  set('hdr-event-settings','web.eventNotifications');
-  set('hdr-status','label.status');
-  if (el.status && (el.status.textContent === 'Ready.' || el.status.textContent === t('web.status.ready'))) el.status.textContent = t('status.ready');
-  set('lbl-mapview','nav.map');
-  set('map-reset','label.resetCamera');
-  set('map-focus','action.open');
-  set('map-close','map.close');
-  set('toggle-walk','map.walkAround');
-  set('lbl-map-zoom','map.zoom');
-  const sv=document.getElementById('lbl-street-view'); if(sv) sv.textContent = t('map.walkAround');
-  const overlay=document.getElementById('overlay'); if(overlay) overlay.textContent=t('label.touchHint');
-  set('map-state-loading','storage.loadingGames');
-  set('map-follow-stop','action.stop');
-  set('lbl-notifications','notifications.title');
-  set('notice-dismiss','action.close');
-  set('hdr-details','map.detail');
-  set('detail-close','action.close');
-  if (el.details && !(el.details.textContent || '').trim()) el.details.textContent = t('web.noDetails');
-  set('refresh-games','action.refresh');
-  set('lbl-general-risk','settings.risk.general'); set('apply-general-risk','action.saveName');
-  set('lbl-hide-dead','workers.hideDeceased'); set('lbl-sort','table.sort.workplace');
-  set('opt-sort-default','web.sort.default'); set('opt-sort-workplace','table.sort.workplace');
-  set('opt-sort-home','table.sort.house'); set('opt-sort-name','action.rename');
-  const th=(id,key,fb)=>set(id,key,fb);
-  th('th-w-name','action.rename','Name'); th('th-w-sex','visitor.profile.sex','Sex'); th('th-w-age','resident.card.age','Age'); th('th-w-activity','resident.card.activity','Activity'); th('th-w-home','resident.detail.home','Home'); th('th-w-workplace','resident.detail.workplace','Workplace'); th('th-w-skills','resident.card.skills','Skills');
-  th('th-h-name','action.rename','Name'); th('th-h-level','house.card.level','Level'); th('th-h-residents','house.card.residents','Residents'); th('th-h-cats','house.card.cats','Cats'); th('th-h-budget','house.card.budget','Budget'); th('th-h-risk','house.card.riskSetting','Risk'); th('th-h-stock','house.card.stock','Stock');
-  th('th-e-day','events.table.day','Day'); th('th-e-time','events.table.time','Time'); th('th-e-severity','events.table.severity','Severity'); th('th-e-details','events.table.details','Details');
-  set('open-bridge','action.openBridge'); set('toggle-immigration','settings.immigration'); set('toggle-scavenger','settings.scavengerHunt');
-  setPh('rename-village','web.villageName'); setPh('rename-queen','web.queenName');
-  set('rename-village-btn','web.renameVillage'); set('rename-queen-btn','web.renameQueen');
-  set('focus-queen','action.findQueen'); set('focus-jester','action.findJester');
-  set('lbl-severity','events.table.severity'); set('lbl-type','label.difficulty');
-  set('opt-sev-all','events.filter.allSeverity');
-  renderEventTypeFilter();
-  document.title = t('web.title');
+  document.querySelectorAll('[data-i18n-title]').forEach((n) => { const k = n.getAttribute('data-i18n-title'); if (k) n.setAttribute('title', t(k)); });
+  document.documentElement.lang = state.language;
+}
+
+function refreshLanguage() {
+  applyLanguageToStaticUI();
+  setupNewGameMenu();
+  renderEventPrefs();
+  renderGames();
+  renderSpeed();
+  if (state.snapshot) applySnapshot(state.snapshot);
+  else renderTopBar(null);
+  rerenderEvents();
 }
 
 function setupLanguage() {
   const select = document.getElementById('language-select');
   const langs = i18n.languages.length ? i18n.languages : ['en'];
-  select.innerHTML = '';
-  for (const lang of langs) {
-    const option = document.createElement('option');
-    option.value = lang;
-    option.textContent = lang;
-    select.append(option);
-  }
   if (!langs.includes(state.language)) state.language = i18n.defaultLanguage;
-  select.value = state.language;
-  applyLanguageToStaticUI();
-  select.onchange = () => {
-    state.language = select.value;
-    localStorage.setItem('aplw.language', state.language);
-    if (el.mapWalkAround) { el.mapWalkAround.setAttribute('aria-pressed', 'false'); el.mapWalkAround.classList.remove('hidden'); }
-  if (el.walkBackToMap) el.walkBackToMap.classList.add('hidden');
-  document.documentElement.lang = state.language;
-    applyLanguageToStaticUI();
-    renderEventPrefs();
-    renderGames();
-    if (state.snapshot) applySnapshot(state.snapshot);
-    renderEvents(state.events || [], { severity: el.eventSeverity?.value || '', type: el.eventType?.value?.trim() || '' });
-    setStatus(t('status.languageUpdated'), { language: state.language });
-  };
-}
-
-function setupNewGameForm() {
-  const select = el.newGameDifficulty;
-  const difficulties = Object.keys(gameConfig?.difficulties || {}).filter((k) => k !== 'default');
-  const fallback = gameConfig?.global?.app?.default_difficulty || difficulties[0] || 'laag';
-  select.innerHTML = '';
-  for (const key of (difficulties.length ? difficulties : [fallback])) {
-    const option = document.createElement('option');
-    option.value = key;
-    option.textContent = t(`difficulty.${key}`, key);
-    select.append(option);
+  if (select) {
+    select.innerHTML = langs.map((lang) => `<option value="${esc(lang)}">${esc(i18n.t('language.name', lang))}</option>`).join('');
+    select.value = state.language;
+    select.onchange = () => {
+      state.language = select.value;
+      localStorage.setItem('aplw.language', state.language);
+      refreshLanguage();
+    };
   }
-  select.value = difficulties.includes(fallback) ? fallback : (difficulties[0] || fallback);
-}
-
-function setupLocalSettings() {
-  const sound = document.getElementById('sound-select');
-  const stored = localStorage.getItem('aplw.sound') || 'on';
-  if (sound) { sound.value = stored; sound.onchange = () => { localStorage.setItem('aplw.sound', sound.value); setStatus(t('web.status.soundSaved'), { sound: sound.value }); }; }
-  const strict = document.getElementById('strictness-select');
-  if (strict) strict.onchange = async () => {
-    if (!state.activeGameID || !state.sessionID) { setStatus(t('web.status.openFirstStrictness')); return; }
-    try {
-      if (!wsSend({ type: 'strictness', level: strict.value })) {
-        const res = await fetch(`/api/games/${state.activeGameID}/strictness`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionID: state.sessionID, level: strict.value }) });
-        const msg = await res.json();
-        if (!res.ok) throw new Error(msg.error || 'strictness failed');
-        if (msg.snapshot) applySnapshot(msg);
-      }
-      setStatus(t('status.strictnessUpdated'), { level: strict.value });
-    } catch (err) {
-      setStatus(`${t('web.status.strictnessFailed')}: ${err.message}`);
-    }
-  };
+  applyLanguageToStaticUI();
 }
 
 async function tryRestoreSession() {
-  if (!state.activeGameID || !state.sessionID) return;
+  if (!state.activeGameID || !state.sessionID) return false;
   try {
     const response = await api.openGame(state.activeGameID, { sessionID: state.sessionID });
     state.sessionID = response.sessionID;
     state.activeGameID = response.game.id;
     saveSession();
     setActiveControls(true);
-    applySnapshot(response, response.game);
+    applySnapshot(response);
     startHeartbeat();
     startTickLoop();
     connectSocket();
-    await refreshEvents();
-    setStatus(t('web.status.sessionRestored'), { gameID: state.activeGameID });
+    return true;
   } catch {
-    clearActiveState();
+    state.activeGameID = '';
+    saveSession();
+    return false;
   }
 }
 
 async function boot() {
   setupTabs();
   setupLanguage();
-  setupLocalSettings();
-  setupNewGameForm();
-  wireTableSelection();
-  wireDetailsActions();
+  setupNewGameMenu();
+  wireSettings();
+  wireDocument();
   wireControls();
   renderEventPrefs();
+  renderSpeed();
+  setActiveControls(false);
+  renderTopBar(null);
+  renderNotifications();
   if (el.mapWalkAround) { el.mapWalkAround.setAttribute('aria-pressed', 'false'); el.mapWalkAround.classList.remove('hidden'); }
   if (el.walkBackToMap) el.walkBackToMap.classList.add('hidden');
-  document.documentElement.lang = state.language;
-  const health = await api.health().catch(() => null);
-  setStatus(t('web.status.loaded'), { language: state.language, availableLanguages: i18n.languages, configDefaultDifficulty: gameConfig?.global?.app?.default_difficulty ?? null, health });
-  await loadGames();
-  await tryRestoreSession();
+  await loadGames().catch((err) => setStatus(`${t('storage.loadGamesFailed')}: ${err.message}`));
+  if (!(await tryRestoreSession())) openSettings('games');
 }
 
 window.addEventListener('resize', () => { resize(); });
@@ -1285,13 +1246,13 @@ window.addEventListener('resize', () => { resize(); });
 window.addEventListener('keydown', (e) => {
   if (isWalkInputTarget(e.target)) return;
   if (e.key === 'Escape' && walkMode) { e.preventDefault(); exitWalkMode(); return; }
-  if (e.key === 'Enter' && walkMode && !isWalkInputTarget(e.target)) {
+  if (e.key === 'Enter' && walkMode) {
     const near = walkNearbyEntity();
-    if (near && near.d <= 10) { e.preventDefault(); selectEntity(near.kind, near.id, near.name); }
+    if (near && near.d <= 10) { e.preventDefault(); selectEntity(near.kind, near.id); }
   }
   if (!walkMode || isWalkBlocked()) return;
   const key = String(e.key || '').toLowerCase();
-  if (['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
+  if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
     walkKeys.add(key);
     e.preventDefault();
   }
@@ -1299,32 +1260,6 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { walkKeys.delete(String(e.key || '').toLowerCase()); });
 window.addEventListener('blur', () => { walkKeys.clear(); walkLastTs = 0; });
 
-document.getElementById('refresh-games').onclick = () => loadGames().catch(err => setStatus(err.message));
-document.getElementById('new-game').onclick = createGame;
-el.close.onclick = closeGame;
-el.refreshEvents.onclick = () => refreshEvents();
-if (el.refreshEventsMain) el.refreshEventsMain.onclick = () => refreshEvents();
-el.refreshSnapshot.onclick = () => refreshSnapshot().catch(err => setStatus(err.message));
-el.advance1.onclick = () => advance(1);
-el.advance60.onclick = () => advance(60);
-el.advanceDay.onclick = () => advance(1440);
-el.speed.onchange = () => {
-  state.speed = Number(el.speed.value);
-  document.querySelectorAll('.btn.speed[data-speed]').forEach(b=>b.classList.toggle('active', Number(b.dataset.speed) === state.speed));
-  pushSettings();
-};
-document.querySelectorAll('.btn.speed[data-speed]').forEach((btn) => {
-  btn.onclick = () => {
-    state.speed = Number(btn.dataset.speed);
-    if (el.speed) el.speed.value = String(state.speed);
-    document.querySelectorAll('.btn.speed[data-speed]').forEach(b=>b.classList.toggle('active', b===btn));
-    pushSettings();
-  };
-});
-el.togglePause.onclick = () => { state.isPaused = !state.isPaused; el.togglePause.textContent = state.isPaused ? t('label.resume') : t('label.pause'); pushSettings(); };
-
-
-
 resize();
 animate();
-boot().catch(err => setStatus(`${t('status.actionFailed')}: ${err.message}`));
+boot().catch((err) => reportError(err));

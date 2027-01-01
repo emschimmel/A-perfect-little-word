@@ -1,158 +1,7 @@
 import { el } from '../dom.js';
-import { buildingStatusName, esc, farmTypeName, fmtTime, posText, resourceAmountsText, seasonName, t } from '../format.js';
+import { esc, t } from '../format.js';
 import { state } from '../../state.js';
-
-function row(cells, colspan, empty) {
-  return cells.length ? cells.join('') : `<tr><td colspan="${colspan}" class="subtle">${esc(empty)}</td></tr>`;
-}
-function invText(inv) { return (inv || []).map((i) => `${i.resource}:${i.amount}`).join(', '); }
-function prodText(items) { return (items || []).map((i) => `${i.resource}:${i.amount}`).join(', '); }
-
-export function renderOverview(snapshot) {
-  // Swift has no "overview" tab; keep no-op.
-  void snapshot;
-}
-
-export function renderWorkers(snapshot, opts = {}) {
-  if (!el.peopleBody) return;
-  const s = snapshot || {};
-  const buildings = new Map((s.buildings||[]).map((b)=>[b.id,b]));
-  const houses = new Map((s.houses||[]).map((h)=>[h.id,h]));
-  const workplaceName = (w) => {
-    if (w.workplaceName) return w.workplaceName;
-    const id = w.workplaceID ?? w.workBuildingID;
-    if (id == null) return '';
-    if (s.castle?.id === id) return s.castle?.name || t('building.type.castle');
-    if (houses.has(id)) return houses.get(id).name || `${t('building.type.house')} ${id}`;
-    const b = buildings.get(id);
-    return b?.name || b?.type || String(id);
-  };
-  let workers = [...(s.workers || [])];
-  if (opts.hideDead) workers = workers.filter((w) => !w.isDead);
-  if (opts.sort === 'home') {
-    workers.sort((a,b)=>String(a.homeName||'').localeCompare(String(b.homeName||'')) || String(a.name||'').localeCompare(String(b.name||'')));
-  } else if (opts.sort === 'name') {
-    workers.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
-  } else if (opts.sort === 'workplace') {
-    const key = (w) => {
-      const id = w.workplaceID ?? w.workBuildingID;
-      if (id == null) return 'zzzz';
-      if (s.castle?.id === id) return 'main';
-      if (houses.has(id)) return 'house';
-      const b = buildings.get(id);
-      return b?.type || 'zzzz';
-    };
-    workers.sort((a,b)=>key(a).localeCompare(key(b)) || String(a.name||'').localeCompare(String(b.name||'')));
-  }
-  const moodMark = (m) => m === 'happy' ? '🙂' : m === 'angry' ? '☹️' : m === 'neutral' ? '😐' : '';
-  const rows = workers.slice(0, 1200).map((w) => {
-    const age = (w.age === null || w.age === undefined) ? (w.highestSkillLevel ?? '') : w.age;
-    const home = w.homeName || w.houseName || '';
-    let task = w.activityText || w.activity || '';
-    if (w.isPregnant) task = `${task} (${t('web.pregnant').toLowerCase()})`;
-    if (w.isDead) task = `${t('web.deceased')}${w.deathTime ? ` ${t('web.day').toLowerCase()} ${w.deathTime.day}` : ''}`;
-    const skills = (w.skills || []).map((sk) => `${sk.skill}:${sk.level}`).join(', ');
-    const wp = workplaceName(w);
-    const sex = w.sex || '';
-    const mood = moodMark(w.mood);
-    const name = `${mood ? `${mood} ` : ''}${w.name || w.id}`;
-    return `<tr data-kind="worker" data-id="${esc(w.id)}"><td>${esc(name)}</td><td>${esc(sex)}</td><td>${esc(age)}</td><td>${esc(task)}</td><td>${esc(home)}</td><td>${esc(wp)}</td><td>${esc(skills)}</td></tr>`;
-  });
-  el.peopleBody.innerHTML = row(rows, 7, t('web.noWorkers'));
-}
-
-export function renderHouses(snapshot) {
-  if (!el.housesBody) return;
-  const rows = (snapshot?.houses || []).slice(0, 1200).map((h) => {
-    const residents = (h.residentNames || []).join(', ') || (h.residentIDs || []).length;
-    const cats = (h.catNames || []).join(', ');
-    const stock = invText(h.inventory);
-    const collected = prodText(h.collectedToday);
-    const extra = `${t('web.today').toLowerCase()}:${collected || '-'} ${t('web.daysOccupied').toLowerCase()}:${h.occupiedDays ?? '-'}d`;
-    return `<tr data-kind="house" data-id="${esc(h.id)}"><td>${esc(h.name || h.id)}</td><td>${esc(h.level ?? '')}</td><td>${esc(residents)}</td><td>${esc(cats || '-')}</td><td>${esc(h.householdBudget ?? '')}</td><td>${esc((h.effectiveRisk ?? h.riskLevel ?? '-') + (h.riskLevel != null ? ` (${t('web.risk').toLowerCase()}:${h.riskLevel})` : ''))}</td><td>${esc((stock || '-') + ' | ' + extra)}</td></tr>`;
-  });
-  el.housesBody.innerHTML = row(rows, 7, t('web.noHouses'));
-}
-
-export function renderBuildings(snapshot) {
-  if (!el.buildingsBody) return;
-  const buildings = (snapshot?.buildings || []).filter((b) => b.type !== 'chickenCoop' && b.type !== 'farmPlants' && b.type !== 'farmAnimals');
-  const rows = buildings.slice(0, 1200).map((b) => {
-    const workers = (b.assignedWorkerIDs || []).length;
-    const today = prodText(b.producedToday);
-    const info = invText(b.inventory) || (b.farmType ? `${t('web.farmPrefix')}:${b.farmType}` : '-');
-    return `<tr data-kind="building" data-id="${esc(b.id)}"><td>${esc(b.name || b.id)}</td><td>${esc(b.type || '')}</td><td>${esc(b.level ?? '')}</td><td>${esc(workers)}</td><td>${esc(b.status || '')}</td><td>${esc(today || '-')}</td><td>${esc(info)}</td></tr>`;
-  });
-  // include hotel row if present (Swift shows hotel)
-  if (snapshot?.hotel) {
-    rows.push(`<tr data-kind="hotel" data-id="hotel"><td>${esc(t('hotel.name'))}</td><td>${esc(t('hotel.name'))}</td><td>-</td><td>-</td><td>-</td><td>-</td><td>${esc(posText(snapshot.hotel))}</td></tr>`);
-  }
-  el.buildingsBody.innerHTML = row(rows, 7, t('web.noBuildings'));
-}
-
-export function renderFarms(snapshot) {
-  if (!el.farmsBody) return;
-  const farms = (snapshot?.buildings || []).filter((b) => b.type === 'farmPlants' || b.type === 'farmAnimals');
-  const rows = farms.slice(0, 1200).map((b) => {
-    const prod = resourceAmountsText(b.producedToday);
-    const stock = resourceAmountsText(b.inventory) || (b.farmStock != null ? String(b.farmStock) : '-');
-    return `<tr data-kind="building" data-id="${esc(b.id)}"><td>${esc(b.name || b.id)}</td><td>${esc(farmTypeName(b.farmType))}</td><td>${esc(b.level ?? '')}</td><td>${esc(buildingStatusName(b.status))}</td><td>${esc(prod || '-')}</td><td>${esc(stock)}</td></tr>`;
-  });
-  el.farmsBody.innerHTML = row(rows, 6, t('farms.list.empty'));
-  if (el.meadowsBody) {
-    const mrows = (snapshot?.meadows || []).map((m) => `<tr data-kind="meadow" data-id="${esc(m.id)}"><td>${esc(m.name || m.id)}</td><td>${esc((m.horseNames||[]).length)}</td><td>${esc((m.horseNames||[]).join(', ') || '-')}</td><td>${esc(posText(m))}</td></tr>`);
-    el.meadowsBody.innerHTML = row(mrows, 4, t('meadow.list.empty'));
-  }
-}
-
-export function renderCoops(snapshot) {
-  if (!el.coopsBody) return;
-  const rows = (snapshot?.coops || []).map((c) => {
-    const animals = c.animals || [];
-    const roosters = animals.filter((a)=>a.kind==='rooster' || a.isRooster).length;
-    const hens = animals.filter((a)=>a.kind==='hen' || (!a.isRooster && !a.isChick && a.kind!=='rooster' && a.kind!=='chick')).length;
-    const chicks = animals.filter((a)=>a.kind==='chick' || a.isChick).length;
-    const eggs = `${t('coop.eggs.laidToday')}: ${c.eggsLaidToday ?? '-'} / ${t('coop.eggs.uncollected')}:${c.eggsUncollected ?? 0} / ${t('coop.eggs.incubating')}:${c.eggsIncubating ?? 0}`;
-    const names = animals.map((a)=>a.name).filter(Boolean).join(', ');
-    return `<tr data-kind="coop" data-id="${esc(c.buildingID ?? c.id)}"><td>${esc(c.name || c.buildingID || c.id)}</td><td>${esc(`${t('coop.count.rooster')}:${roosters} ${t('coop.count.hen')}:${hens} ${t('coop.count.chick')}:${chicks}`)}<div class="subtle">${esc(names)}</div></td><td>${esc(eggs)}</td><td>${esc(c.foodStock ?? '-')}</td><td><button class="secondary small-btn" data-action="remove-coop" data-coop-id="${esc(c.buildingID ?? c.id)}">${esc(t('action.remove'))}</button></td></tr>`;
-  });
-  el.coopsBody.innerHTML = row(rows, 5, t('coops.list.empty'));
-}
-
-export function renderMarkets(snapshot) {
-  // Markets are not a separate Swift tab; details are shown in buildings/castle context.
-  void snapshot;
-}
-
-export function renderCastle(snapshot) {
-  if (!el.castlePanel) return;
-  const s = snapshot || {};
-  const c = s.castle || {};
-  const q = s.queen || {};
-  const moodMark = q.mood === 'happy' ? '🙂' : q.mood === 'angry' ? '☹️' : q.mood === 'neutral' ? '😐' : '';
-  const moodLabel = q.mood ? t(`ui.mood.${q.mood}`, q.mood) : '-';
-  const cards = [
-    [t('building.type.castle'), c.name || '-'],
-    [t('web.level'), c.level ?? '-'],
-    [t('web.queenRoom'), c.queenRoom || '-'],
-    [t('web.bridge'), c.bridge || '-'],
-    [t('castle.queen.label'), q.name || '-'],
-    [t('web.mood'), moodMark ? `${moodMark} ${moodLabel}` : '-'],
-    [t('web.activity'), c.queenActivityText || '-'],
-    [t('web.queenFood'), q.food ?? '-'],
-    [t('web.spent'), q.moneySpentTotal ?? '-'],
-    [t('web.earned'), q.moneyEarnedTotal ?? '-'],
-    [t('web.spentToday'), q.spentToday ?? '-'],
-    [t('web.generalRisk'), s.generalRiskLevel ?? '-'],
-    [t('settings.immigration'), s.immigrationEnabled ? t('web.on') : t('web.off')],
-    [t('settings.scavengerHunt'), s.scavengerHuntEnabled ? t('web.on') : t('web.off')],
-    [t('web.school'), s.school ? `${s.school.isInSession ? t('web.openYes') : t('web.openNo')} ${t('web.pupils')}:${(s.school.pupilIDs||[]).length}` : '-'],
-    [t('web.bus'), s.busService ? `${t('web.passengers')}:${(s.busService.passengerIDs||[]).length} ${t('web.waiting')}:${s.busService.waitingMinutes ?? 0}` : '-'],
-    [t('web.train'), s.trainStation ? `${t('web.position')}:${posText(s.trainStation)}` : '-'],
-    [t('hotel.name'), s.hotel ? `${t('hotel.remote.guests')}:${(s.hotel.remoteGuests||[]).length}` : '-']
-  ];
-  el.castlePanel.innerHTML = cards.map(([label,value]) => `<div class="stat"><div class="label">${esc(label)}</div><div class="value small">${esc(value)}</div></div>`).join('');
-}
+import { renderCards } from './cards.js';
 
 const fairSouvenirs = {
   balloon: { key: 'fair.item.balloon', icon: '🎈' },
@@ -183,7 +32,7 @@ function fairEdit(type, kind, value, label, disabled) {
     <form class="fair-editor" data-fair-editor="${esc(type)}" data-fair-kind="${esc(kind)}" hidden>
       <input class="${inputClass}" data-${dataKey}="${esc(kind)}" type="${isPrice ? 'number' : 'text'}"
         ${isPrice ? `${priceBounds} step="1"` : ''} value="${esc(value)}" aria-label="${esc(label)}" required>
-      <button type="submit" class="secondary small-btn">${esc(t('web.save'))}</button>
+      <button type="submit" class="secondary small-btn">${esc(t('web.action.save'))}</button>
       <button type="button" class="secondary small-btn" data-testid="fair-cancel" data-action="cancel-fair-edit" aria-label="${esc(t('action.cancel'))}">×</button>
     </form>
   </span>`;
@@ -208,7 +57,7 @@ export function renderFair(snapshot) {
   if (fair && el.fairPanel.dataset.fairGameId === state.activeGameID &&
       el.fairPanel.querySelector('.fair-editor:not([hidden])')) return;
   el.fairPanel.dataset.fairGameId = state.activeGameID;
-  if (!fair) { el.fairPanel.innerHTML = `<div class="subtle">${esc(t('web.noFairData'))}</div>`; return; }
+  if (!fair) { el.fairPanel.innerHTML = `<div class="subtle">${esc(t('detail.value.unavailable'))}</div>`; return; }
   const metadata = state.fairPresentation;
   const noFairYet = metadata?.beforeFirstFair === true;
   const unknownOrZero = noFairYet ? 0 : null;
@@ -306,13 +155,7 @@ export function renderFair(snapshot) {
     <h3>${esc(t('fair.tab.rides'))}</h3>${attractionRows}`;
 }
 
-export function renderAll(snapshot, opts = {}) {
-  renderWorkers(snapshot, opts);
-  renderHouses(snapshot);
-  renderBuildings(snapshot);
-  renderFarms(snapshot);
-  renderCoops(snapshot);
-  renderMarkets(snapshot);
-  renderCastle(snapshot);
-  renderFair(snapshot);
+export function renderAll(snapshot) {
+  renderCards(snapshot || {});
+  renderFair(snapshot || {});
 }

@@ -71,10 +71,10 @@ Bronreferentie: `App/Sources/APerfectLittleWorld/Features/WalkAround/*` + `WebCl
 ## Niet-kaart UI (4 slices, na kaart/walk waar logisch)
 | ID | Status | Slice | Resultaat / check |
 |---|---|---|---|
-| U1 | 🔄 | Tabellen read-only | Events af: dag/tijd/ernst/details, severity/type filters, load-more (cursor), go-to-building/missing fallback, manifest testids/keys. Overige snapshot-tabellen read-only aanwezig. Build+parity-id groen; visuele check gebruiker nodig voor ✅. |
-| U2 | 🔄 | Details + basisacties | De kermistab toont de kaarten en ondersteunt bewerking van attractie- en kraamnamen en souvenirprijzen met opslag/herladen. Entreeprijs en bezoekerstelling wachten op ontwerpbesluiten; overige details/acties en visuele gebruikerscontrole blijven open. |
-| U3 | ⬜ | Settings/sessiebeheer | Open/create/rename/delete/settings flow werkt. |
-| U4 | ⬜ | Status/meldingen/polish | Duidelijke states; geen kapotte knoppen. |
+| U1 | 🔄 | Tabellen read-only | Alle tabs als Mac-kaarten (werkers, huizen, gebouwen, boerderijen/weides, kippenhokken, kasteel, kermis, gebeurtenissen) met App-keys; gebeurtenissen gevuld doordat WebServer engine-events nu opslaat (App-formaat, test `EventHistoryTests`). Build groen; wacht op visuele check. |
+| U2 | 🔄 | Details + basisacties | Inline hernoemen (dorp/koningin/bewoner/huis/gebouw/kat/paard/kippenhokdier), kat/kip/haan/kuiken/kippenhok toevoegen/verwijderen, huis- en algemeen risico, boerderijtype, uiterlijk, zoek koningin/nar, toon op kaart. Kaartbalk in Mac-volgorde met Straatbeeld (`map.control.streetView`). Entreeprijs wacht op D-927. Build groen; wacht op visuele check. |
+| U3 | 🔄 | Settings/sessiebeheer | Instellingen-sheet met Mac-zijbalk: opgeslagen spellen (verder/hernoem/verwijder/nieuw per moeilijkheid), algemeen (stijl/taal/geluid/speurtocht), spel (jacht/immigratie/strengheid/risico's), speler (Mac-only), meldingen (abonnement+ernst per type), multiplayer. Build groen; wacht op visuele check. |
+| U4 | 🔄 | Status/meldingen/polish | Topbalk (dorp, seizoen/weer/temp, klok, pauze/snelheid, tandwiel), foutmeldingen, nieuwe-gebeurtenis-meldingen (subscripties+ernst), geen JS-fouten in headless rondgang langs alle tabs. Build groen; wacht op visuele check. |
 
 ## Notities
 - Huidige technische basis: WebClient build groen; server serveert WebClient dist op `:8700`.

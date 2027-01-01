@@ -10,7 +10,9 @@ struct AppLocalizationKeyTests {
             "meadow.list.empty", "meadow.list.horses", "meadow.list.names",
             "meadow.detail.title", "meadow.detail.missing", "hotel.name",
             "hotel.remote.guests", "web.field.type", "web.field.position",
-            "web.farm.apply", "web.farm.updated", "web.farm.failed"
+            "web.farm.apply", "web.farm.updated", "web.farm.failed",
+            "map.control.streetView", "web.loading", "web.game.none", "web.macOnly",
+            "web.detail.empty", "web.error.action"
         ]
         for languageCode in ["de", "en", "es", "fr", "it", "ja", "nl"] {
             let language = Preferences.Language(languageCode)
@@ -21,6 +23,7 @@ struct AppLocalizationKeyTests {
         }
         #expect(AppLocalization.string("meadow.list.title", language: .nl) == "Paardenweides")
         #expect(AppLocalization.string("hotel.name", language: .nl) == "Hotel")
+        #expect(AppLocalization.string("map.control.streetView", language: .nl) == "Straatbeeld")
     }
 
     @Test func localeKeysAreCanonicalAndMatchAcrossLanguages() throws {

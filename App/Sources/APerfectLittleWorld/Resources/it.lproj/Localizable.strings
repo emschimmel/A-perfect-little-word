@@ -1426,6 +1426,7 @@
 "map.reset" = "Reimposta mappa";
 "map.hint.rotatePan" = "Trascina per ruotare · Maiusc+trascina o frecce per spostare";
 "map.hint.panZoom" = "Trascina o usa le frecce per spostare · pizzica per zoomare";
+"map.control.streetView" = "Vista stradale";
 "map.craft.stopFailed" = "Impossibile fermare l'artigianato: %@.";
 "map.phone.booth" = "Cabina telefonica";
 "map.phone.chooseAdult" = "Scegli un residente adulto vivo da chiamare.";
@@ -1551,3 +1552,8 @@
 "market.total.coins" = "%lld monete";
 "castle.treasury.coins" = "%lld monete";
 "castle.finance.coins" = "%lld monete";
+"web.error.action" = "Azione non riuscita: %@";
+"web.macOnly" = "Disponibile solo nell’app per Mac.";
+"web.loading" = "Caricamento…";
+"web.detail.empty" = "Seleziona qualcosa sulla mappa o in una scheda.";
+"web.game.none" = "Apri una partita dalle Impostazioni.";
