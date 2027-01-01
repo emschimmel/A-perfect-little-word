@@ -420,7 +420,7 @@ export function createMap3D(canvas) {
       const patch = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, 2.4), new THREE.MeshStandardMaterial({ color: 0x8fd06a, roughness: 1 }));
       patch.position.set(p.x, 0.08, p.z);
       root.add(patch);
-      mark(patch, 'meadow', m.id, m.name || t('web.meadow'));
+      mark(patch, 'meadow', m.id, m.name || t('meadow.detail.title'));
       // simple fence/flower props for walk readability
       for (let i=0;i<4;i++) {
         const a = i*Math.PI/2;
@@ -492,7 +492,7 @@ export function createMap3D(canvas) {
       base.position.y=0.7; g.add(base);
       const roof = new THREE.Mesh(new THREE.ConeGeometry(1.5,0.7,4), new THREE.MeshStandardMaterial({color:0xb07055}));
       roof.position.y=1.75; roof.rotation.y=Math.PI/4; g.add(roof);
-      root.add(g); mark(base,'hotel','hotel',t('web.hotel')); mark(roof,'hotel','hotel',t('web.hotel'));
+      root.add(g); mark(base,'hotel','hotel',t('hotel.name')); mark(roof,'hotel','hotel',t('hotel.name'));
     }
     if (bus?.position) {
       const p = toWorld(bus.position);

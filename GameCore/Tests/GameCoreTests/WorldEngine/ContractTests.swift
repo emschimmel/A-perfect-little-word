@@ -3,9 +3,59 @@ import Testing
 @testable import GameCore
 
 @Suite struct ContractTests {
+    @Test func souvenirEditionSnapshotIsValidatedAndV93RemainsReadable() throws {
+        var world = World(seed: 2)
+        world.day = 61
+        let snapshot = GameEngine(world: world).snapshot
+        var object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+        var fair = try #require(object["fair"] as? [String: Any])
+        var sales = try #require(fair["souvenirSales"] as? [String: Any])
+        #expect(snapshot.fair?.souvenirSales?.edition?.startDay == 61)
+
+        sales["edition"] = ["startDay": 62, "balloon": 0, "cuddlyToy": 0, "partyHat": 0]
+        fair["souvenirSales"] = sales
+        object["fair"] = fair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        sales["edition"] = ["startDay": 61, "balloon": 1, "cuddlyToy": 0, "partyHat": 0]
+        fair["souvenirSales"] = sales
+        object["fair"] = fair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        sales.removeValue(forKey: "edition")
+        fair["souvenirSales"] = sales
+        object["fair"] = fair
+        object["schemaVersion"] = 93
+        let old = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.fair?.souvenirSales?.edition == nil)
+    }
+
+    @Test func v93FairFieldsAreRequiredAndV92RemainsReadable() throws {
+        let snapshot = MockWorldSnapshot.make()
+        let data = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(WorldSnapshot.self, from: data)
+        #expect(decoded.fair?.stallNames == snapshot.fair?.stallNames)
+        #expect(decoded.fair?.souvenirSales == snapshot.fair?.souvenirSales)
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var fair = try #require(object["fair"] as? [String: Any])
+        fair.removeValue(forKey: "stallNames")
+        fair.removeValue(forKey: "souvenirSales")
+        object["fair"] = fair
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        }
+        object["schemaVersion"] = 92
+        let old = try JSONDecoder().decode(WorldSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.fair?.stallNames == nil)
+        #expect(old.fair?.souvenirSales == nil)
+    }
+
     @Test func mockSnapshotHasCurrentSchemaVersion() {
         let snapshot = MockWorldSnapshot.make()
-        #expect(snapshot.schemaVersion == 92)
+        #expect(snapshot.schemaVersion == 94)
         #expect(snapshot.busService?.secondBus != nil)
         #expect(snapshot.fair?.siteAvailability?.status == .outsideFairWeek)
         #expect(snapshot.fair?.siteAvailability?.site == nil)
@@ -371,7 +421,7 @@ import Testing
         var restored = try JSONDecoder().decode(World.self, from: saved)
         #expect(restored.people[index].pregnancyDueDay == world.people[index].pregnancyDueDay)
         let snapshot = restored.snapshot()
-        #expect(snapshot.schemaVersion == 92)
+        #expect(snapshot.schemaVersion == 94)
         let pregnantHouse = try #require(snapshot.houses.first { $0.id == restored.people[index].homeID })
         #expect(pregnantHouse.birthConsideration?.reservedSlots == 1)
         #expect(pregnantHouse.birthConsideration?.eligibleWomen == 0)

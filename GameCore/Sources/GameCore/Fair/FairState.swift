@@ -14,6 +14,117 @@ public enum FairAttractionNameError: Error, Equatable, Sendable {
     case gameOver, simulationFailed, invalidName
 }
 
+public enum FairStallNameError: Error, Equatable, Sendable {
+    case gameOver, simulationFailed, invalidName
+}
+
+public struct FairStallNames: Codable, Equatable, Sendable {
+    public private(set) var west: String?
+    public private(set) var east: String?
+
+    public init() {}
+
+    public subscript(side: FairFoodStallSide) -> String? {
+        switch side {
+        case .west: west
+        case .east: east
+        }
+    }
+
+    mutating func set(_ name: String, for side: FairFoodStallSide) {
+        switch side {
+        case .west: west = name
+        case .east: east = name
+        }
+    }
+
+    func isValid() -> Bool {
+        [west, east].allSatisfy { name in
+            guard let name else { return true }
+            return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                name.count <= Balance.nameMaximumLength
+        }
+    }
+}
+
+public struct FairSouvenirEditionSales: Codable, Equatable, Sendable {
+    public let startDay: Int
+    public private(set) var balloon = 0
+    public private(set) var cuddlyToy = 0
+    public private(set) var partyHat = 0
+
+    public subscript(kind: FairSouvenirKind) -> Int {
+        switch kind {
+        case .balloon: balloon
+        case .cuddlyToy: cuddlyToy
+        case .partyHat: partyHat
+        }
+    }
+
+    fileprivate mutating func record(_ kind: FairSouvenirKind) -> Bool {
+        let (count, overflow) = self[kind].addingReportingOverflow(1)
+        guard !overflow else { return false }
+        switch kind {
+        case .balloon: balloon = count
+        case .cuddlyToy: cuddlyToy = count
+        case .partyHat: partyHat = count
+        }
+        return true
+    }
+
+    fileprivate var isValid: Bool {
+        startDay > 0 && FairSouvenirKind.allCases.allSatisfy { self[$0] >= 0 }
+    }
+}
+
+public struct FairSouvenirSales: Codable, Equatable, Sendable {
+    public private(set) var balloon = 0
+    public private(set) var cuddlyToy = 0
+    public private(set) var partyHat = 0
+    /// False when sales before tracking began cannot be reconstructed.
+    public let allTimeKnown: Bool
+    /// Nil before the first edition or when an older edition cannot be reconstructed.
+    public private(set) var edition: FairSouvenirEditionSales?
+
+    init(allTimeKnown: Bool) { self.allTimeKnown = allTimeKnown }
+
+    public subscript(kind: FairSouvenirKind) -> Int {
+        switch kind {
+        case .balloon: balloon
+        case .cuddlyToy: cuddlyToy
+        case .partyHat: partyHat
+        }
+    }
+
+    mutating func record(_ kind: FairSouvenirKind) -> Bool {
+        let (count, overflow) = self[kind].addingReportingOverflow(1)
+        guard !overflow else { return false }
+        var updatedEdition = edition
+        if updatedEdition != nil, updatedEdition?.record(kind) != true { return false }
+        switch kind {
+        case .balloon: balloon = count
+        case .cuddlyToy: cuddlyToy = count
+        case .partyHat: partyHat = count
+        }
+        edition = updatedEdition
+        return true
+    }
+
+    mutating func beginEdition(startDay: Int) {
+        edition = FairSouvenirEditionSales(startDay: startDay)
+    }
+
+    mutating func discardUnknownEdition() {
+        edition = nil
+    }
+
+    func isValid() -> Bool {
+        FairSouvenirKind.allCases.allSatisfy { self[$0] >= 0 } &&
+            (edition?.isValid ?? true) &&
+            FairSouvenirKind.allCases.allSatisfy { (edition?[$0] ?? 0) <= self[$0] }
+    }
+}
+
 public struct FairAttractionNames: Codable, Equatable, Sendable {
     public private(set) var rollerCoaster: String?
     public private(set) var carousel: String?
@@ -160,7 +271,9 @@ struct FairState: Codable, Sendable {
     var attractionIDs: FairAttractionIDs?
     var foodStalls: FairFoodStalls?
     var attractionNames = FairAttractionNames()
+    var stallNames = FairStallNames()
     var souvenirPrices = FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
+    var souvenirSales = FairSouvenirSales(allTimeKnown: true)
     var localVisitorAdmissionDay: Int?
     private var remoteVisitorAdmissions: [FairRemoteVisitorAdmission] = []
     private var remoteAdmissionReceipts: [FairRemoteAdmissionReceipt] = []
@@ -176,7 +289,7 @@ struct FairState: Codable, Sendable {
         case wallet, editionStartDays, souvenirPrices, localVisitorAdmissionDay, remoteVisitorAdmissions
         case remoteAdmissionReceipts, remoteFoodReceipts, remoteRideReceipts, remoteRideFinishReceipts
         case remoteRejectedActions, remoteRideReservation
-        case editionStatistics, sitePlan, attractionIDs, attractionNames, foodStalls
+        case editionStatistics, sitePlan, attractionIDs, attractionNames, foodStalls, stallNames, souvenirSales
     }
 
     init(from decoder: Decoder) throws {
@@ -186,6 +299,13 @@ struct FairState: Codable, Sendable {
         souvenirPrices = container.contains(.souvenirPrices)
             ? try container.decode(FairSouvenirPrices.self, forKey: .souvenirPrices)
             : FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
+        souvenirSales = container.contains(.souvenirSales)
+            ? try container.decode(FairSouvenirSales.self, forKey: .souvenirSales)
+            : FairSouvenirSales(allTimeKnown: false)
+        guard souvenirSales.isValid() else {
+            throw DecodingError.dataCorruptedError(forKey: .souvenirSales, in: container,
+                debugDescription: "Fair souvenir sales cannot be negative.")
+        }
         localVisitorAdmissionDay = try container.decodeIfPresent(Int.self, forKey: .localVisitorAdmissionDay)
         remoteVisitorAdmissions = try container.decodeIfPresent(
             [FairRemoteVisitorAdmission].self, forKey: .remoteVisitorAdmissions
@@ -217,6 +337,10 @@ struct FairState: Codable, Sendable {
               zip(editionStartDays, editionStartDays.dropFirst()).allSatisfy({ $0.0 < $0.1 }) else {
             throw DecodingError.dataCorruptedError(forKey: .editionStartDays, in: container,
                 debugDescription: "Fair edition start days must be positive, unique and sorted.")
+        }
+        if let edition = souvenirSales.edition, edition.startDay != editionStartDays.last {
+            throw DecodingError.dataCorruptedError(forKey: .souvenirSales, in: container,
+                debugDescription: "Fair souvenir edition must match the latest fair edition.")
         }
         // Earlier saves cannot contain ride starts or food sales: neither
         // action was implemented before edition statistics were introduced.
@@ -262,6 +386,13 @@ struct FairState: Codable, Sendable {
         guard attractionNames.isValid() else {
             throw DecodingError.dataCorruptedError(forKey: .attractionNames, in: container,
                 debugDescription: "Fair attraction names must be non-empty and within the name limit.")
+        }
+        stallNames = container.contains(.stallNames)
+            ? try container.decode(FairStallNames.self, forKey: .stallNames)
+            : FairStallNames()
+        guard stallNames.isValid() else {
+            throw DecodingError.dataCorruptedError(forKey: .stallNames, in: container,
+                debugDescription: "Fair stall names must be non-empty and within the name limit.")
         }
         let playerIDs = remoteVisitorAdmissions.map(\.playerID)
         guard localVisitorAdmissionDay.map({ $0 > 0 }) ?? true,
@@ -329,6 +460,7 @@ struct FairState: Codable, Sendable {
         editionStartDays.sort()
         editionStatistics.append(FairEditionStatistics(startDay: start))
         editionStatistics.sort { $0.startDay < $1.startDay }
+        souvenirSales.beginEdition(startDay: start)
     }
 
     private static func statisticsTotalsAreValid(_ editions: [FairEditionStatistics]) -> Bool {
@@ -570,6 +702,11 @@ extension GameEngine {
         world.fairState?.souvenirPrices ?? FairSouvenirPrices(initialPrice: Balance.fairSouvenirInitialPrice)
     }
 
+    /// The configured admission price used by fair entry.
+    public var fairAdmissionPrice: Int { Balance.fairAdmissionPrice }
+
+    public var fairSouvenirPriceRange: ClosedRange<Int> { FairSouvenirPriceLimits.range }
+
     /// Changes affect subsequent purchases only.
     @discardableResult
     public func setFairSouvenirPrice(_ price: Int, for kind: FairSouvenirKind) -> Result<Void, FairSouvenirPriceError> {
@@ -592,12 +729,30 @@ extension GameEngine {
         return .success(())
     }
 
+    public func setFairStallName(_ name: String, for side: FairFoodStallSide)
+        -> Result<Void, FairStallNameError> {
+        guard !world.gameOver else { return .failure(.gameOver) }
+        guard world.failure == nil else { return .failure(.simulationFailed) }
+        guard validName(name) else { return .failure(.invalidName) }
+        guard world.fairState != nil else { return .failure(.simulationFailed) }
+        world.fairState?.stallNames.set(name, for: side)
+        return .success(())
+    }
+
     /// Initialize old saves without fabricating past editions. Mid-fair saves
     /// acquire the current edition exactly once; their opening wallet is zero.
     func reconcileFairCalendar() {
-        if world.fairState == nil { world.fairState = FairState() }
+        let missingFairState = world.fairState == nil
+        if missingFairState {
+            var fair = FairState()
+            fair.souvenirSales = FairSouvenirSales(allTimeKnown: false)
+            world.fairState = fair
+        }
         let day = world.day
         world.fairState?.beginEditionIfNeeded(day: day)
+        if missingFairState, WorldCalendar.fairEditionStartDay(day: day) != nil {
+            world.fairState?.souvenirSales.discardUnknownEdition()
+        }
         guard let edition = WorldCalendar.fairEditionStartDay(day: day),
               var fair = world.fairState, world.failure == nil else { return }
         let next = world.nextID

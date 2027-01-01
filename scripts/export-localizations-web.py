@@ -32,7 +32,7 @@ LINE_RE = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;\s*$
 
 
 def unescape(value: str) -> str:
-    return bytes(value, "utf-8").decode("unicode_escape")
+    return json.loads(f'"{value}"')
 
 
 def parse_strings(path: Path) -> dict[str, str]:

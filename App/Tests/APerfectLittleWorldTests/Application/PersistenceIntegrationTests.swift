@@ -11,6 +11,16 @@ import Persistence
             .appendingPathComponent("App/.integration-\(UUID().uuidString)")
     }
 
+    @MainActor @Test func fairStallNamesSurviveRelaunch() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let first = EngineController(seed: 123, saveRoot: dir)
+        #expect(first.renameFairStall("Poffertjes", side: .west) == .success)
+        #expect(first.renameFairStall("  ", side: .east) == .emptyName)
+        let restored = EngineController(seed: 999, saveRoot: dir)
+        #expect(restored.snapshot.fair?.stallNames?[.west] == "Poffertjes")
+        #expect(restored.snapshot.fair?.stallNames?[.east] == nil)
+    }
+
     @MainActor @Test func roundTripPauseAndExactWorld() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = EngineController(seed: 123, saveRoot: dir)
@@ -346,7 +356,7 @@ import Persistence
     @MainActor @Test func v11AnimalsAndWorldRoundTripAndContinue() throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let first = EngineController(seed: 123, saveRoot: dir)
-        #expect(first.snapshot.schemaVersion == 92)
+        #expect(first.snapshot.schemaVersion == 94)
         #expect(first.snapshot.houses.allSatisfy { house in
             house.inventory.first { $0.resource == .food }?.amount == 80
         })
@@ -363,7 +373,7 @@ import Persistence
         let roundTrip = try JSONSerialization.jsonObject(with: encoder.encode(world)) as? NSDictionary
         #expect(original == roundTrip)
         let restored = EngineController(seed: 999, saveRoot: dir)
-        #expect(restored.snapshot.schemaVersion == 92)
+        #expect(restored.snapshot.schemaVersion == 94)
         #expect(restored.snapshot.animals == expected)
         first.advanceElapsed(5); restored.advanceElapsed(5)
         #expect(first.snapshot.animals == restored.snapshot.animals)

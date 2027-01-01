@@ -9,6 +9,20 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v94 (fair souvenir edition counts)
+
+The fair tab shows separate sales columns for the current or most recent fair
+and all editions, without presenting unavailable old counts as complete.
+Park-visitor rows use the same periods, but their counting definition remains
+open. LAN peers require v94. Interactive validation remains open.
+
+## Contract v93 (fair stall names and souvenir sales)
+
+The fair tab can edit saved stall names, including for planned stalls before
+the first edition. It displays recorded souvenir counts with an explicit
+partial-history label for older saves. LAN peers require v93. Interactive
+validation remains open.
+
 ## Contract v92 (fair resident movement boundary, partial)
 
 The existing worker delay flag also stops map extrapolation when any fair group

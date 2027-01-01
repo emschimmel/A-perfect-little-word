@@ -2410,6 +2410,19 @@ final class EngineController: ObservableObject {
         }
     }
 
+    func renameFairStall(_ name: String, side: FairFoodStallSide) -> EditResult {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
+        guard name.count <= 20 else { return .nameTooLong }
+        guard canRenameVillage else { return .unavailable }
+        tick()
+        guard canRenameVillage, let engine else { return .unavailable }
+        switch commitFairSetting(engine: engine, action: { $0.setFairStallName(name, for: side) }) {
+        case .committed: return .success
+        case .rejected(.invalidName): return .rejected
+        case .rejected, .unavailable, .saveFailed: return .unavailable
+        }
+    }
+
     func renameMeadowHorse(id: ID, name: String) -> EditResult {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyName }
         guard name.count <= 20 else { return .nameTooLong }

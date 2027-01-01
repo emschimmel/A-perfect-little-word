@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 92 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 94 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -886,6 +886,10 @@ public struct FairView: Codable, Sendable {
     public var foodStalls: [FairFoodStallView]? = nil
     /// Nil for snapshots predating v90; active is nil when no group is riding.
     public var residentRides: FairResidentRidesView? = nil
+    /// Nil for snapshots predating v93; unset names use localized defaults.
+    public var stallNames: FairStallNames? = nil
+    /// Nil for snapshots predating v93; incomplete totals start at registration.
+    public var souvenirSales: FairSouvenirSales? = nil
 }
 
 public struct WorldSnapshot: Codable, Sendable {
@@ -898,7 +902,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper
     }
 
-    public var schemaVersion: Int       // == 92
+    public var schemaVersion: Int       // == 94
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool
@@ -1125,6 +1129,19 @@ extension WorldSnapshot {
         if schemaVersion >= 83 && fair?.souvenirPrices == nil {
             throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
                 debugDescription: "v83 fair requires souvenir prices")
+        }
+        if schemaVersion >= 93 {
+            guard let names = fair?.stallNames, names.isValid(),
+                  let sales = fair?.souvenirSales, sales.isValid() else {
+                throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                    debugDescription: "v93 fair requires valid stall names and souvenir sales.")
+            }
+        }
+        if schemaVersion >= 94, let fair,
+           let edition = fair.souvenirSales?.edition,
+           edition.startDay != fair.editionStartDays.last {
+            throw DecodingError.dataCorruptedError(forKey: .fair, in: container,
+                debugDescription: "Fair souvenir edition must match the latest fair edition.")
         }
         if let fair, let availability = fair.siteAvailability {
             guard availability.isValid,

@@ -167,7 +167,7 @@ let httpHandler: (HTTPRequest) throws -> HTTPResponse = { request in
 
     if request.method == "GET" && parts == ["api", "health"] {
         struct Health: Codable { var ok: Bool; var root: String; var schemaVersion: Int; var apiVersion: Int }
-        return try HTTPResponse.json(Health(ok: true, root: root.path, schemaVersion: 92, apiVersion: 1))
+        return try HTTPResponse.json(Health(ok: true, root: root.path, schemaVersion: 94, apiVersion: 1))
     }
     if request.method == "GET" && parts == ["api", "status"] {
         return try HTTPResponse.json(host.status())

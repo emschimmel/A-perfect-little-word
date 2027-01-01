@@ -355,6 +355,30 @@
 .notice-bar.hidden, .hidden { display:none !important; }
 .row { display:flex; gap:8px; align-items:center; }
 .row.wrap { flex-wrap:wrap; align-items:end; }
+.fair-card { background:rgba(65,130,220,.06); border-radius:8px; padding:12px; margin-bottom:12px; color:#30384a; }
+.fair-wallet { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; align-items:center; font-weight:700; }
+.fair-wallet span:nth-child(2) { text-align:center; }
+.fair-wallet span:last-child { text-align:right; }
+.fair-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.fair-overview > .fair-card { margin-bottom:0; }
+.fair-overview .fair-card { display:flex; flex-direction:column; gap:8px; }
+.fair-prices { overflow-x:auto; }
+.fair-price-row { display:grid; grid-template-columns:minmax(120px,auto) minmax(100px,1fr) repeat(2,82px); gap:8px; align-items:center; }
+.fair-price-heading { align-items:start; }
+.fair-price-heading > span { font-size:12px; color:#6b728a; }
+.fair-number { text-align:right; overflow-wrap:anywhere; }
+.fair-stat { display:flex; justify-content:space-between; gap:8px; }
+.fair-stat-indented { padding-left:20px; }
+.fair-card-title { font-weight:700; }
+.fair-stall-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:8px; }
+.fair-ride-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; }
+.fair-edit-trigger { border:0; padding:0; border-radius:0; background:none; color:inherit; font:inherit; text-align:left; }
+.fair-editor { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+.fair-editor[hidden] { display:none; }
+.fair-editor input { min-width:0; width:100px; }
+.fair-editor input[type=text] { width:160px; max-width:100%; }
+@media (max-width: 850px) { .fair-overview { grid-template-columns:1fr; } }
+@media (max-width: 500px) { .fair-stall-columns { grid-template-columns:1fr; } }
 .small-btn { padding:4px 8px; font-size:12px; }
 .secondary { background:#f3f6fb; }
 .games { display:flex; flex-direction:column; gap:10px; margin-top:10px; }

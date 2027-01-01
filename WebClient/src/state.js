@@ -15,6 +15,7 @@ export const state = {
   sessionID: localStorage.getItem('aplw.sessionID') || '',
   activeGameID: localStorage.getItem('aplw.activeGameID') || '',
   snapshot: null,
+  fairPresentation: null,
   language: localStorage.getItem('aplw.language') || (gameConfig?.global?.app?.language === 'dutch' ? 'nl' : 'en'),
   isPaused: true,
   speed: 1,

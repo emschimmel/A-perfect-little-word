@@ -1,172 +1,339 @@
 import SwiftUI
 import GameCore
 
-private func attractionSymbol(_ attraction: FairWalkAttraction) -> String {
-    switch attraction {
-    case .rollerCoaster: "tram.fill"
-    case .carousel: "sun.max.fill"
+enum FairAttractionPresentation {
+    enum EditionLabel: Equatable {
+        case current, last, dated(Int)
+    }
+
+    struct EditionRow: Identifiable, Equatable {
+        let id: Int?
+        let label: EditionLabel
+        let visits: Int?
+    }
+
+    static func icon(_ attraction: FairWalkAttraction) -> String {
+        switch attraction {
+        case .rollerCoaster: "🎢"
+        case .carousel: "🎠"
+        }
+    }
+
+    static func typeKey(_ attraction: FairWalkAttraction) -> String {
+        switch attraction {
+        case .rollerCoaster: "fair.ride.coaster"
+        case .carousel: "fair.ride.carousel"
+        }
+    }
+
+    static func name(_ attraction: FairWalkAttraction, names: FairAttractionNames?,
+                     language: Preferences.Language) -> String {
+        names?[attraction] ?? AppLocalization.string(typeKey(attraction), language: language)
+    }
+
+    static func editionRows(statistics: FairStatisticsView?, attraction: FairWalkAttraction,
+                            day: Int, isFairWeek: Bool) -> [EditionRow] {
+        let editions = statistics?.editions ?? []
+        let currentStart = isFairWeek ? WorldCalendar.fairEditionStartDay(day: day) : nil
+        let lastStart = editions.last?.startDay
+        var rows = editions.reversed().map { edition in
+            let label: EditionLabel
+            if edition.startDay == currentStart {
+                label = .current
+            } else if !isFairWeek && edition.startDay == lastStart {
+                label = .last
+            } else {
+                label = .dated(edition.startDay)
+            }
+            return EditionRow(id: edition.startDay, label: label,
+                              visits: edition.attractions.first { $0.attraction == attraction }?.visits)
+        }
+        if isFairWeek && !rows.contains(where: { $0.label == .current }) {
+            rows.insert(EditionRow(id: nil, label: .current, visits: nil), at: 0)
+        } else if !isFairWeek && rows.isEmpty {
+            rows.append(EditionRow(id: nil, label: .last,
+                                   visits: FairStatisticsPresentation.countBeforeFirstEdition(day: day)))
+        }
+        return rows
     }
 }
 
-private func attractionDefaultKey(_ attraction: FairWalkAttraction) -> String {
-    switch attraction {
-    case .rollerCoaster: "fair.ride.coaster"
-    case .carousel: "fair.ride.carousel"
+enum FairStatisticsPresentation {
+    static func countBeforeFirstEdition(day: Int) -> Int? {
+        guard day > 0, let days = WorldCalendar.daysUntilFair(day: 1) else { return nil }
+        return day < 1 + days ? 0 : nil
+    }
+
+    static func souvenirCount(_ sales: FairSouvenirSales?, kind: FairSouvenirKind,
+                              currentEdition: Bool, day: Int) -> Int? {
+        if currentEdition {
+            return sales?.edition?[kind] ?? countBeforeFirstEdition(day: day)
+        }
+        guard let sales, sales.allTimeKnown else { return countBeforeFirstEdition(day: day) }
+        return sales[kind]
     }
 }
 
 struct FairTab: View {
     let fair: FairView?
+    let day: Int
+    let workers: [WorkerView]
     @ObservedObject var controller: EngineController
     @EnvironmentObject private var preferences: Preferences
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if let fair {
-                walletCard(fair.wallet)
-
-                GroupBox {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(FairWalkAttraction.allCases, id: \.self) { attraction in
-                            HStack(spacing: 10) {
-                                Image(systemName: attractionSymbol(attraction))
-                                    .foregroundStyle(.orange)
-                                    .frame(width: 24)
-                                EditableTableName(
-                                    name: fair.attractionNames?[attraction] ??
-                                        preferences.text(attractionDefaultKey(attraction)),
-                                    enabled: controller.canRenameVillage,
-                                    cancelButtonOnly: true
-                                ) {
-                                    controller.renameFairAttraction($0, attraction: attraction).message
-                                }
-                                .font(.headline)
-                            }
-                        }
-                    }
-                } label: {
-                    Text(preferences.text("fair.tab.rides"))
-                }
-                .groupBoxStyle(FairGroupBoxStyle())
-
-                GroupBox {
-                    if let prices = fair.souvenirPrices {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(FairSouvenirKind.allCases, id: \.self) { kind in
-                                FairPriceEditor(kind: kind, price: prices[kind], controller: controller)
-                            }
-                        }
-                    } else {
-                        Text(preferences.text("fair.tab.unavailable")).foregroundStyle(.secondary)
-                    }
-                } label: {
-                    Text(preferences.text("fair.tab.prices"))
-                }
-                .groupBoxStyle(FairGroupBoxStyle())
-            } else {
-                Text(preferences.text("fair.tab.unavailable")).foregroundStyle(.secondary)
-            }
-            if let statistics = fair?.statistics {
-                GroupBox {
-                    FairStatisticsPanel(statistics: statistics, attractionNames: fair?.attractionNames,
-                                        foodStalls: fair?.foodStalls)
-                } label: {
-                    Text(preferences.text("fair.tab.stats"))
-                }
-                .groupBoxStyle(FairGroupBoxStyle())
-            } else {
-                GroupBox {
-                    Text(preferences.text("fair.tab.unavailable")).foregroundStyle(.secondary)
-                } label: {
-                    Text(preferences.text("fair.tab.stats"))
-                }
-                .groupBoxStyle(FairGroupBoxStyle())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func walletCard(_ wallet: Int) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label(preferences.text("fair.tab.wallet"), systemImage: "building.columns.fill")
-                .font(.headline)
-                .foregroundStyle(Color(red: 0.96, green: 0.83, blue: 0.52))
-            Text(AppLocalization.format("queen.card.coins", language: preferences.language, wallet))
-                .font(.system(size: 30, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(LinearGradient(
-                    colors: [Color(red: 0.17, green: 0.30, blue: 0.24),
-                             Color(red: 0.10, green: 0.19, blue: 0.16)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color(red: 0.82, green: 0.68, blue: 0.38).opacity(0.7), lineWidth: 1)
-        }
-    }
-}
-
-private struct FairStatisticsPanel: View {
-    let statistics: FairStatisticsView
-    let attractionNames: FairAttractionNames?
-    let foodStalls: [FairFoodStallView]?
-    @EnvironmentObject private var preferences: Preferences
-
-    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(preferences.text("fair.stats.editions")).font(.subheadline)
-            ForEach(statistics.editions, id: \.startDay) { edition in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(AppLocalization.format("fair.stats.edition", language: preferences.language,
-                                                edition.startDay))
-                        .font(.subheadline)
-                    Text(preferences.text("fair.stats.visits")).font(.caption)
-                    ForEach(edition.attractions, id: \.attraction) { count in
-                        statisticRow(attractionName(count.attraction), value: count.visits)
+            if let fair {
+                fairPanel {
+                    HStack(alignment: .center, spacing: 14) {
+                        Label(preferences.text("fair.tab.wallet"), systemImage: "building.columns.fill")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(AppLocalization.format("queen.card.coins", language: preferences.language, fair.wallet))
+                            .monospacedDigit()
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        Text(FairCountdownPresentation.text(day: day, language: preferences.language))
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    Text(preferences.text("fair.stats.food")).font(.caption)
-                    foodStallRows(in: edition.foodStalls)
+                    .font(.headline)
                 }
-                .padding(.leading, 8)
-            }
 
-            Text(preferences.text("fair.stats.total")).font(.subheadline)
-            Text(preferences.text("fair.stats.visits")).font(.caption)
-            ForEach(statistics.attractions, id: \.attraction) { count in
-                statisticRow(attractionName(count.attraction), value: count.totalVisits)
-            }
-            Text(preferences.text("fair.stats.food")).font(.caption)
-            if statistics.foodSalesAvailable {
-                ForEach(statistics.foodStalls, id: \.stallID) { stall in
-                    let complete = statistics.editions.allSatisfy { edition in
-                        edition.foodStalls.contains { $0.stallID == stall.stallID }
+                ViewThatFits(in: .horizontal) {
+                    Grid(horizontalSpacing: 12) {
+                        GridRow(alignment: .top) {
+                            souvenirPricesPanel(fair, fillHeight: true)
+                                .frame(minWidth: 300)
+                            visitorStatisticsPanel(fair, fillHeight: true)
+                                .frame(minWidth: 300)
+                        }
                     }
-                    statisticRow(stallName(stall.stallID), value: complete ? stall.totalSales : nil)
+                    VStack(spacing: 12) {
+                        souvenirPricesPanel(fair)
+                        visitorStatisticsPanel(fair)
+                    }
+                }
+
+                let stallIDs = FairStallPresentation.stallIDs(stalls: fair.foodStalls,
+                                                              statistics: fair.statistics)
+                Text(preferences.text("fair.stalls.title")).font(.headline)
+                if fair.foodStalls?.isEmpty == true, let names = fair.stallNames {
+                    ForEach(FairFoodStallSide.allCases, id: \.self) { side in
+                        fairPanel {
+                            stallEditableName(side: side, names: names)
+                            Label(preferences.text("fair.stall.planned"), systemImage: "fork.knife")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if stallIDs.isEmpty {
+                    if fair.foodStalls == nil {
+                        unavailable()
+                    } else if fair.stallNames == nil {
+                        Text(preferences.text("fair.stall.notYet")).foregroundStyle(.secondary)
+                    }
+                } else {
+                    ForEach(stallIDs, id: \.self) { id in
+                        let stall = fair.foodStalls?.first { $0.stallID == id }
+                        fairPanel {
+                            if let side = stall?.side, let names = fair.stallNames {
+                                stallEditableName(side: side, names: names)
+                            } else {
+                                Text(stallName(id, stalls: fair.foodStalls)).font(.headline)
+                            }
+                            LazyVGrid(columns: fairItemColumns, alignment: .leading, spacing: 8) {
+                                Label(preferences.text("fair.stall.type"), systemImage: "fork.knife")
+                                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(preferences.text("nav.workers"))
+                                        .font(.caption.bold()).foregroundStyle(.secondary)
+                                    stallStaff(stall)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(preferences.text("fair.stall.portions")).font(.subheadline)
+                                    statisticRow(preferences.text("fair.stats.total"),
+                                                 value: FairStallPresentation.totalSales(id: id, statistics: fair.statistics))
+                                    if let statistics = fair.statistics {
+                                        ForEach(statistics.editions, id: \.startDay) { edition in
+                                            statisticRow(editionTitle(edition.startDay),
+                                                         value: edition.foodStalls.first { $0.stallID == id }?.sales)
+                                        }
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                            }
+                        }
+                    }
+                }
+
+                Text(preferences.text("fair.tab.rides")).font(.headline)
+                ForEach(FairWalkAttraction.allCases, id: \.self) { attraction in
+                    fairPanel {
+                        HStack(alignment: .firstTextBaseline, spacing: 14) {
+                            EditableTableName(
+                                name: FairAttractionPresentation.name(
+                                    attraction, names: fair.attractionNames, language: preferences.language
+                                ),
+                                enabled: controller.canRenameVillage,
+                                cancelButtonOnly: true
+                            ) {
+                                controller.renameFairAttraction($0, attraction: attraction).message
+                            }
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(preferences.text("fair.stats.visits")).font(.subheadline)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        HStack(alignment: .top, spacing: 14) {
+                            HStack(spacing: 5) {
+                                Text(FairAttractionPresentation.icon(attraction)).accessibilityHidden(true)
+                                Text(preferences.text(FairAttractionPresentation.typeKey(attraction)))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            VStack(alignment: .leading, spacing: 4) {
+                                statisticRow(preferences.text("fair.stats.total"),
+                                             value: fair.statistics?.attractions.first {
+                                                 $0.attraction == attraction
+                                             }?.totalVisits)
+                                ForEach(FairAttractionPresentation.editionRows(
+                                    statistics: fair.statistics, attraction: attraction,
+                                    day: day, isFairWeek: fair.isFairWeek
+                                )) { row in
+                                    statisticRow(attractionEditionTitle(row.label), value: row.visits)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    }
                 }
             } else {
-                Text(preferences.text("fair.stats.foodMissing"))
+                unavailable()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var fairItemColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .topLeading), count: 3)
+    }
+
+    private func stallEditableName(side: FairFoodStallSide, names: FairStallNames) -> some View {
+        EditableTableName(name: names[side] ?? preferences.text(stallDefaultKey(side)),
+                          enabled: controller.canRenameVillage, cancelButtonOnly: true) {
+            controller.renameFairStall($0, side: side).message
+        }
+        .font(.headline)
+    }
+
+    @ViewBuilder private func stallStaff(_ stall: FairFoodStallView?) -> some View {
+        switch FairStallPresentation.staffing(stall) {
+        case .unavailable:
+            unavailable()
+        case .unstaffed:
+            Text(preferences.text("workplace.card.noWorkers")).foregroundStyle(.secondary)
+        case .replacement:
+            Text(preferences.text("fair.stall.replacement"))
+        case .resident(let id):
+            if let name = FairStallPresentation.residentName(id: id, workers: workers) {
+                Label(name, systemImage: "person.fill")
+            } else {
+                Text("\(preferences.text("fair.stats.countUnknown")) (#\(id))")
                     .foregroundStyle(.secondary)
             }
         }
     }
 
-    @ViewBuilder
-    private func foodStallRows(in editionStalls: [FairFoodStallCountView]) -> some View {
-        if statistics.foodSalesAvailable {
-            ForEach(statistics.foodStalls, id: \.stallID) { stall in
-                let sales = editionStalls.first { $0.stallID == stall.stallID }?.sales
-                statisticRow(stallName(stall.stallID), value: sales)
+    private func souvenirPricesPanel(_ fair: FairView, fillHeight: Bool = false) -> some View {
+        fairPanel(fillHeight: fillHeight) {
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow(alignment: .firstTextBaseline) {
+                    Text(preferences.text("fair.tab.prices")).font(.headline)
+                    Text(preferences.text("fair.item.price"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    salesHeading(fair.isFairWeek || fair.editionStartDays.isEmpty
+                                 ? "fair.item.thisFair" : "fair.item.lastFair")
+                    salesHeading("fair.item.totalSold")
+                }
+                if let prices = fair.souvenirPrices {
+                    ForEach(FairSouvenirKind.allCases, id: \.self) { kind in
+                        GridRow {
+                            HStack(spacing: 5) {
+                                Text(FairSouvenirPresentation.icon(kind)).accessibilityHidden(true)
+                                Text(preferences.text(FairSouvenirPresentation.nameKey(kind)))
+                            }
+                            .frame(minWidth: 120, alignment: .leading)
+                            FairPriceEditor(kind: kind, price: prices[kind], controller: controller)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            salesValue(FairStatisticsPresentation.souvenirCount(
+                                fair.souvenirSales, kind: kind, currentEdition: true, day: day
+                            ))
+                            salesValue(FairStatisticsPresentation.souvenirCount(
+                                fair.souvenirSales, kind: kind, currentEdition: false, day: day
+                            ))
+                        }
+                    }
+                } else {
+                    GridRow {
+                        unavailable().gridCellColumns(4)
+                    }
+                }
             }
-        } else {
-            Text(preferences.text("fair.stats.foodMissing"))
-                .foregroundStyle(.secondary)
         }
+    }
+
+    private func salesHeading(_ key: String) -> some View {
+        Text(preferences.text(key))
+            .font(.caption).foregroundStyle(.secondary)
+            .multilineTextAlignment(.trailing)
+            .frame(width: 82, alignment: .trailing)
+    }
+
+    private func salesValue(_ count: Int?) -> some View {
+        Group {
+            if let count {
+                Text("\(count)").monospacedDigit()
+            } else {
+                unavailable().font(.caption)
+            }
+        }
+        .multilineTextAlignment(.trailing)
+        .frame(width: 82, alignment: .trailing)
+    }
+
+    private func visitorStatisticsPanel(_ fair: FairView, fillHeight: Bool = false) -> some View {
+        fairPanel(fillHeight: fillHeight) {
+            Text(preferences.text("fair.visitors.title")).font(.headline)
+            Label(preferences.text("fair.visitors.count"), systemImage: "person.2.fill")
+            statisticRow(preferences.text(fair.isFairWeek || fair.editionStartDays.isEmpty
+                                         ? "fair.visit.thisFair" : "fair.visit.lastFair"),
+                         value: FairStatisticsPresentation.countBeforeFirstEdition(day: day))
+                .padding(.leading, 20)
+            statisticRow(preferences.text("fair.visit.total"),
+                         value: FairStatisticsPresentation.countBeforeFirstEdition(day: day))
+                .padding(.leading, 20)
+            HStack {
+                Label(preferences.text("fair.entry.price"), systemImage: "banknote.fill")
+                Spacer(minLength: 8)
+                if let price = controller.fairAdmissionPrice {
+                    Text("\(price)").monospacedDigit()
+                } else {
+                    unavailable()
+                }
+            }
+        }
+    }
+
+    private func fairPanel<Content: View>(fillHeight: Bool = false,
+                                          @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: fillHeight ? .infinity : nil, alignment: .topLeading)
+            .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func unavailable() -> some View {
+        Text(preferences.text("fair.stats.countUnknown")).foregroundStyle(.secondary)
     }
 
     private func statisticRow(_ label: String, value: Int?) -> some View {
@@ -176,37 +343,95 @@ private struct FairStatisticsPanel: View {
             if let value {
                 Text("\(value)").monospacedDigit()
             } else {
-                Text(preferences.text("fair.stats.countUnknown"))
-                    .foregroundStyle(.secondary)
+                unavailable()
             }
         }
     }
 
-    private func attractionName(_ attraction: FairWalkAttraction) -> String {
-        attractionNames?[attraction] ?? preferences.text(attractionDefaultKey(attraction))
+    private func editionTitle(_ day: Int) -> String {
+        AppLocalization.format("fair.stats.edition", language: preferences.language, day)
     }
 
-    private func stallName(_ id: ID) -> String {
-        guard let side = foodStalls?.first(where: { $0.stallID == id })?.side else {
+    private func attractionEditionTitle(_ label: FairAttractionPresentation.EditionLabel) -> String {
+        switch label {
+        case .current: preferences.text("fair.stats.current")
+        case .last: preferences.text("fair.stats.last")
+        case .dated(let day): editionTitle(day)
+        }
+    }
+
+    private func stallName(_ id: ID, stalls: [FairFoodStallView]?) -> String {
+        guard let side = stalls?.first(where: { $0.stallID == id })?.side else {
             return AppLocalization.format("fair.stats.stall", language: preferences.language, id)
         }
+        return preferences.text(stallDefaultKey(side))
+    }
+
+    private func stallDefaultKey(_ side: FairFoodStallSide) -> String {
         switch side {
-        case .west: return preferences.text("fair.stall.red")
-        case .east: return preferences.text("fair.stall.teal")
+        case .west: "fair.stall.red"
+        case .east: "fair.stall.teal"
         }
     }
 }
 
-private struct FairGroupBoxStyle: GroupBoxStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            configuration.label.font(.headline)
-            configuration.content
+enum FairCountdownPresentation {
+    static func text(day: Int, language: Preferences.Language) -> String {
+        guard let days = WorldCalendar.daysUntilFair(day: day) else {
+            return AppLocalization.string("fair.stats.countUnknown", language: language)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.secondary.opacity(0.18)))
+        if days == 0 { return AppLocalization.string("fair.next.thisWeek", language: language) }
+        return AppLocalization.format(days == 1 ? "fair.next.oneDay" : "fair.next.days",
+                                      language: language, days)
+    }
+}
+
+enum FairStallPresentation {
+    enum Staffing: Equatable {
+        case unavailable, unstaffed, replacement, resident(ID)
+    }
+
+    static func staffing(_ stall: FairFoodStallView?) -> Staffing {
+        guard let stall else { return .unavailable }
+        guard stall.isStaffed else { return .unstaffed }
+        guard let staffing = stall.staffing else { return .unavailable }
+        return staffing.residentID.map { .resident($0) } ?? .replacement
+    }
+
+    static func residentName(id: ID, workers: [WorkerView]) -> String? {
+        workers.first { $0.id == id }?.name
+    }
+
+    static func stallIDs(stalls: [FairFoodStallView]?, statistics: FairStatisticsView?) -> [ID] {
+        Set((stalls ?? []).map(\.stallID) + (statistics?.foodStalls ?? []).map(\.stallID)).sorted()
+    }
+
+    static func totalSales(id: ID, statistics: FairStatisticsView?) -> Int? {
+        guard let statistics,
+              statistics.foodSalesAvailable,
+              let stall = statistics.foodStalls.first(where: { $0.stallID == id }),
+              statistics.editions.allSatisfy({ edition in
+                  edition.foodStalls.contains { $0.stallID == id }
+              }) else { return nil }
+        return stall.totalSales
+    }
+}
+
+private enum FairSouvenirPresentation {
+    static func nameKey(_ kind: FairSouvenirKind) -> String {
+        switch kind {
+        case .balloon: "fair.item.balloon"
+        case .cuddlyToy: "fair.item.toy"
+        case .partyHat: "fair.item.hat"
+        }
+    }
+
+    static func icon(_ kind: FairSouvenirKind) -> String {
+        switch kind {
+        case .balloon: "🎈"
+        case .cuddlyToy: "🧸"
+        case .partyHat: "🥳"
+        }
     }
 }
 
@@ -220,21 +445,12 @@ private struct FairPriceEditor: View {
     @State private var editing = false
     @FocusState private var focused: Bool
 
-    private var nameKey: String {
-        switch kind {
-        case .balloon: "fair.item.balloon"
-        case .cuddlyToy: "fair.item.toy"
-        case .partyHat: "fair.item.hat"
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(preferences.text(nameKey)).frame(minWidth: 120, alignment: .leading)
                 if editing {
                     HStack(spacing: 8) {
-                        TextField(preferences.text(nameKey), text: $draft)
+                        TextField(preferences.text(FairSouvenirPresentation.nameKey(kind)), text: $draft)
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 90)
@@ -254,10 +470,11 @@ private struct FairPriceEditor: View {
                         errorKey = nil
                         editing = true
                     } label: {
-                        Text(AppLocalization.format("queen.card.coins",
-                                                    language: preferences.language, price))
+                        Text("\(price)").monospacedDigit()
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(AppLocalization.format("queen.card.coins",
+                                                              language: preferences.language, price))
                     .disabled(!controller.canEditFairPrices)
                     .onAppear { errorKey = nil }
                 }

@@ -5,6 +5,39 @@ import Persistence
 @testable import APerfectLittleWorldWebServer
 
 struct FairSessionTests {
+    @Test func fairPresentationAndStallNamesPersistThroughWebCommands() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("aplweb-fair-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let host = GameHost(root: root)
+        let game = try host.createGame(name: "Fair")
+        let opened = try host.openGame(id: game.id, requestedSessionID: nil)
+        #expect(opened.fairPresentation.daysUntilFair == WorldCalendar.daysUntilFair(day: opened.snapshot.day))
+        #expect(opened.fairPresentation.beforeFirstFair == true)
+        #expect(opened.fairPresentation.admissionPrice == 100)
+        #expect(opened.fairPresentation.souvenirPriceMinimum == 0)
+        #expect(opened.fairPresentation.souvenirPriceMaximum == 1000)
+
+        let command = try JSONDecoder().decode(WebCommand.self, from: Data("""
+        {"type":"renameFairStall","kind":"west","name":"Poffertjes"}
+        """.utf8))
+        let renamed = try host.command(gameID: game.id, sessionID: opened.sessionID, command: command)
+        #expect(renamed.snapshot.fair?.stallNames?[.west] == "Poffertjes")
+        #expect(renamed.snapshot.fair?.stallNames?[.east] == nil)
+        #expect(throws: (any Error).self) {
+            try host.command(gameID: game.id, sessionID: opened.sessionID,
+                             command: .renameFairStall(side: "west", name: "  "))
+        }
+        let priced = try host.command(gameID: game.id, sessionID: opened.sessionID,
+                                      command: .setFairSouvenirPrice(kind: "balloon", price: 25))
+        #expect(priced.snapshot.fair?.souvenirPrices?[.balloon] == 25)
+        try host.closeGame(gameID: game.id, sessionID: opened.sessionID)
+        let reloaded = try host.openGame(id: game.id, requestedSessionID: nil)
+        #expect(reloaded.snapshot.fair?.stallNames?[.west] == "Poffertjes")
+        #expect(reloaded.snapshot.fair?.souvenirPrices?[.balloon] == 25)
+        try host.closeGame(gameID: game.id, sessionID: reloaded.sessionID)
+    }
+
     @Test func fairTripStartsAndContinuesAfterWebHostReload() throws {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent(".web-fair-test-\(UUID().uuidString)")

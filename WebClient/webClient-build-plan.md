@@ -72,7 +72,7 @@ Bronreferentie: `App/Sources/APerfectLittleWorld/Features/WalkAround/*` + `WebCl
 | ID | Status | Slice | Resultaat / check |
 |---|---|---|---|
 | U1 | 🔄 | Tabellen read-only | Events af: dag/tijd/ernst/details, severity/type filters, load-more (cursor), go-to-building/missing fallback, manifest testids/keys. Overige snapshot-tabellen read-only aanwezig. Build+parity-id groen; visuele check gebruiker nodig voor ✅. |
-| U2 | ⬜ | Details + basisacties | Selectie/details en bestaande commands werken. |
+| U2 | 🔄 | Details + basisacties | De kermistab toont de kaarten en ondersteunt bewerking van attractie- en kraamnamen en souvenirprijzen met opslag/herladen. Entreeprijs en bezoekerstelling wachten op ontwerpbesluiten; overige details/acties en visuele gebruikerscontrole blijven open. |
 | U3 | ⬜ | Settings/sessiebeheer | Open/create/rename/delete/settings flow werkt. |
 | U4 | ⬜ | Status/meldingen/polish | Duidelijke states; geen kapotte knoppen. |
 

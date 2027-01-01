@@ -116,9 +116,6 @@ struct VillageTables: View {
                     Text(preferences.text(hasMoreEvents ? "ui.events.moreResultsHint" : "ui.events.empty")).foregroundStyle(.secondary)
                 }
             }
-            if section == .farms && farms.isEmpty && snapshot.meadows.isEmpty {
-                Text(preferences.text("Er zijn nog geen boerderijen.")).foregroundStyle(.secondary)
-            }
             if section == .farms {
                 Text(preferences.text("Bewoners kiezen zelf of ze boer worden. Werk op de boerderij telt als verzorging."))
                     .font(.callout).foregroundStyle(.secondary)
@@ -234,7 +231,15 @@ struct VillageTables: View {
             }
         case .farms:
             LazyVStack(alignment: .leading, spacing: 12) {
+                Text(preferences.text("table.title.farms")).font(.headline)
+                if farms.isEmpty {
+                    Text(preferences.text("farms.list.empty")).foregroundStyle(.secondary)
+                }
                 ForEach(farms) { building in farmRow(building, width: width) }
+                Text(preferences.text("meadow.list.title")).font(.headline)
+                if snapshot.meadows.isEmpty {
+                    Text(preferences.text("meadow.list.empty")).foregroundStyle(.secondary)
+                }
                 ForEach(snapshot.meadows) { meadow in
                     tablePanel {
                         HStack {
@@ -249,7 +254,7 @@ struct VillageTables: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(preferences.text("Open gebouw"))
                         }
-                        Text("\(detailText("farm.card.output", preferences)): —")
+                        Text("\(preferences.text("meadow.list.horses")): \(meadow.horseNames.count)")
                     }
                 }
             }
@@ -314,7 +319,7 @@ struct VillageTables: View {
                 }
             }
         case .fair:
-            FairTab(fair: snapshot.fair, controller: controller)
+            FairTab(fair: snapshot.fair, day: snapshot.day, workers: snapshot.workers, controller: controller)
         case .events:
             LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {

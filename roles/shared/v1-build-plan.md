@@ -71,21 +71,23 @@ De kermis is nog niet als geheel speelbaar. Tijden zijn grove schattingen
 per onderdeel, geen doorlooptijd. Open ontwerpkeuzes staan uitsluitend in de
 [kermisspec](../specs/kermis.md).
 
-| Onderdeel | Status | Tijd |
-|---|---|---:|
-| ⬜ Terrein en bereikbaarheid | Open | 45 min–2 uur |
-| 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur |
-| 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen |
-| ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen |
-| ⬜ Bezoek en begeleiding | Open | 15–90 min |
-| 🟡 Entree en kermiskas | Deels | 30 min–2 uur |
-| ⬜ Voedselkramen en maaltijden | Open | 30 min–2 uur |
-| ⬜ Stemming en bonussen | Open | 2–6 uur |
-| ⬜ Souveniraankopen | Open | 30–90 min |
-| 🟡 Opslaan en herstel | Deels | 2–8 uur |
-| 🟡 Snapshotcontract en compatibiliteit | Deels | 1–4 uur |
-| ⬜ Multiplayer-integratie | Open | 2–6 dagen |
-| ⬜ Integratie en gebruikersvalidatie | Open | 1–3 dagen |
+| Onderdeel | Status | Tijd | Nog te doen / afhankelijkheid |
+|---|---|---:|---|
+| ⬜ Terrein en bereikbaarheid | Open | 45 min–2 uur | Zie kermisspec. |
+| 🟡 Spoorwegovergang: vormgeving | Deels | 2–4 uur | Visuele en interactieve controle. |
+| 🟡 Spoorwegovergang: treinafstemming | Deels | 1–3 dagen | Veilige aansluiting van de bestaande deeloplossingen. |
+| ⬜ Spoorwegovergang: routes en veiligheid | Open | 1–2 dagen | Veilige oversteek en verkeerscoördinatie. |
+| ⬜ Bezoek en begeleiding | Open | 15–90 min | Resterende stappen volgens kermisspec. |
+| 🟡 Entree en kermiskas | Deels | Nog te bepalen | Kas en actuele entreeprijs zichtbaar; wijzigbaarheid wacht op de grenzen en ingangsregels van D-927. |
+| ⏸️ Parkbezoekerstelling | Geblokkeerd | Nog te bepalen | Ontwerpbesluit nodig: unieke personen of dagentrees tellen; bestaande historische aantallen blijven onbekend. |
+| ⬜ Voedselkramen en maaltijden | Open | 30 min–2 uur | Resterende stappen volgens kermisspec; twee kraamkaarten en bekende medewerkers zijn zichtbaar. |
+| ⬜ Stemming en bonussen | Open | 2–6 uur | Zie kermisspec. |
+| ⬜ Souveniraankopen | Open | 30–90 min | Resterende stappen volgens kermisspec; verkoop per editie en totaal worden waar bekend getoond. |
+| 🟡 Opslaan en herstel | Deels | 2–8 uur | Webwijzigingen van namen en souvenirprijzen worden opgeslagen en herladen; overige kermistoestanden blijven te controleren. |
+| 🟡 Snapshotcontract en compatibiliteit | Deels | 1–4 uur | Contract v94 bevat souvenirverkoop per editie; oude onbekende aantallen blijven onbekend. Overige compatibiliteit blijft open. |
+| 🟡 Webkermistab en bewerkingen | Deels | 15–30 min + gebruikerscontrole | Kaarten, namen en souvenirprijzen zijn aanwezig; vergelijk weergave en bediening interactief met de Mac. |
+| ⬜ Multiplayer-integratie | Open | 2–6 dagen | Zie kermisspec. |
+| ⬜ Integratie en gebruikersvalidatie | Open | 1–3 dagen | Controleer de volledige kermis in de draaiende app en webclient. |
 
 ## Wereld en interface
 

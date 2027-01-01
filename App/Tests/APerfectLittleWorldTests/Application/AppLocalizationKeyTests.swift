@@ -4,6 +4,25 @@ import Testing
 @testable import APerfectLittleWorld
 
 struct AppLocalizationKeyTests {
+    @Test @MainActor func farmMeadowAndHotelKeysResolveInEveryLanguage() {
+        let keys = [
+            "table.title.farms", "farms.list.empty", "meadow.list.title",
+            "meadow.list.empty", "meadow.list.horses", "meadow.list.names",
+            "meadow.detail.title", "meadow.detail.missing", "hotel.name",
+            "hotel.remote.guests", "web.field.type", "web.field.position",
+            "web.farm.apply", "web.farm.updated", "web.farm.failed"
+        ]
+        for languageCode in ["de", "en", "es", "fr", "it", "ja", "nl"] {
+            let language = Preferences.Language(languageCode)
+            for key in keys {
+                #expect(AppLocalization.resourceKey(for: key) == key)
+                #expect(AppLocalization.string(key, language: language) != key)
+            }
+        }
+        #expect(AppLocalization.string("meadow.list.title", language: .nl) == "Paardenweides")
+        #expect(AppLocalization.string("hotel.name", language: .nl) == "Hotel")
+    }
+
     @Test func localeKeysAreCanonicalAndMatchAcrossLanguages() throws {
         var referenceKeys: Set<String>?
 

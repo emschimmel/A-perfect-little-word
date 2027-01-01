@@ -1,6 +1,6 @@
 # Kermis
 
-Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914–D-926). The spring calendar,
+Status: `Partly implemented` (D-865–D-870, D-873–D-898, D-905, D-914–D-930). The spring calendar,
 opening-state projection and persistent fair wallet are implemented. Calendar
 values load from `Shared/Sources/Shared/Resources/game-config.yml`;
 the currently bundled partial rule set applies only the fair values at startup.
@@ -11,6 +11,11 @@ clearly marks unavailable statistics. Enter saves an edit; X, Escape or an
 outside click cancels it, without a separate save button.
 Price and attraction-name edits are saved before changing the live setting;
 a failed save leaves the previous value in use.
+The web tab also shows the fair cards and saves edits to stall names,
+attraction names and souvenir prices before confirming them. Its countdown
+and price bounds come from the server. Visitor counts after the first fair
+remain unavailable until their counting rule is decided; the admission price
+is displayed but cannot yet be changed.
 Custom attraction names also appear on plaques facing the fair's central aisle;
 unnamed rides do not receive an invented plaque name. A small boarding frame at
 the coaster platform's aisle edge carries the plaque and gives the visitor a
@@ -215,12 +220,12 @@ separate general calendar rule.
 | Attractions | Include at least one roller coaster and one carousel. Both must be usable by the visitor in Walk mode (D-865/D-880). The player may set a saved custom name for each by clicking its name in the fair tab; otherwise show the localized default (D-914). | Required |
 | Ride site | Place the temporary fair south of the train station, far enough south to leave the train tracks clear. Its size is at least six house-sized tiles. Where the active multiplayer railway intersects the access route, use a level crossing with barriers (D-905). | Required; exact dimensions, layout and implementation remain open |
 | Walk mode | The visitor can reach and ride the coaster and carousel. Attractions are visible only during fair week. | Required; local boarding, pause and exit behavior are implemented but await interactive validation |
-| Opening and admission | Open 16:00–22:00; everyone must be outside by 22:00. Admission is 100 coins per person per day even for an hour; employees are exempt. Admission goes into the fair's wallet (D-868). The Walk visitor also pays 100 coins per day as an external payment without a visitor wallet (D-878). | Required; visit eligibility remains open |
+| Opening and admission | Open 16:00–22:00; everyone must be outside by 22:00. Admission is per person per day even for an hour; employees are exempt. Admission goes into the fair's wallet (D-868). The Walk visitor pays the same daily price as an external payment without a visitor wallet (D-878). The player can change the price in the fair tab (D-927). | Required; visit eligibility and the new price limits/timing remain open. Until implemented, the configured price is 100 coins. |
 | Residents | Attendance is optional; work and school continue. Children have a stronger desire to attend and need at least one adult escort. Apply existing household effective-risk rules to admission affordability rather than a separate fair reserve (D-870). | Required; local group visits and escorts also run during multiplayer; cross-village visits remain open |
-| Food | Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable and receive the same payment (D-892/D-896). Food actually eaten at the fair before or at the 18:00 dinner can satisfy that dinner once; attendance alone does not (D-867/D-895). | Required; local service and restaurant-experienced resident staffing also run during multiplayer; remote service remains open |
+| Food | The fair has at least one food stall (D-927). The two current stalls have separately editable saved names; before their first edition they are shown as planned (D-928). Admission includes free food from the fair's unlimited supply. Restaurant employees can run food stalls and receive 10 coins per visitor served, paid from the fair's wallet (D-868); the queen covers a shortfall if it cannot pay an employee (D-869). Separate fair employees take over when restaurant employees are unavailable and receive the same payment (D-892/D-896). Food actually eaten at the fair before or at the 18:00 dinner can satisfy that dinner once; attendance alone does not (D-867/D-895). | Required; local service and restaurant-experienced resident staffing also run during multiplayer; remote service remains open |
 | Wallet | The first fair starts with zero coins (D-874); the queen covers any shortfall paying employees (D-869). Money remaining after a fair stays in the wallet for the next fair (D-875). | Required |
 | Bonuses | A child who attends gets 25% extra learning efficiency the following day; an adult who accompanies at least one child gets 10% extra work efficiency the following day. Repeated visits or accompanying multiple children do not stack the same bonus; both are additional to mood, skill and other bonuses (D-865/D-894). | Required; local attendance records eligibility, and school learning, ordinary productive work and divine gathering, farming, construction and crafting use the bonus. Other applicable work remains open |
-| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882); the buyer's household pays under its own risk rules (D-897). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). | Required; local resident purchases also run during multiplayer, including bus-passenger visuals awaiting interactive validation; cross-village purchases remain open |
+| Souvenirs | Residents can visibly carry purchased souvenirs for seven in-game days after purchase, including in the village outside fair week (D-888). Souvenirs are acquired separately, subject to existing household risk rules (D-881). An adult escort may buy one for an accompanying child to carry (D-882); the buyer's household pays under its own risk rules (D-897). Sales revenue goes to the fair wallet (D-883). The initial assortment is balloons, cuddly toys and party hats (D-885), each initially priced at 10 coins; the player can set each type's price separately in the fair tab (D-886/D-887), from zero for a free souvenir up to 1,000 coins (D-889/D-890). Price changes apply immediately to new purchases (D-891). Count successful purchases per kind, including free ones; show the current or last edition and all-time counts separately, with unavailable history unknown (D-928/D-930). | Required; local resident purchases also run during multiplayer, including bus-passenger visuals awaiting interactive validation; cross-village purchases remain open |
 | Mood | Fair attendance gives a positive mood until 22:00 on the next day; if the resident bought a souvenir, it lasts until 22:00 on the second day after the visit (D-915). | Required; connected to local resident arrivals and purchases |
 | Newspaper | The weekly newspaper carries an advertisement during fair week (D-866). It is informational and adds no separate attendance modifier (D-898). | Required |
 | Statistics | A separate fair tab shows visits per attraction, food stalls with individual sales counts, and the fair wallet balance (D-868). Visit and sales counts are available per edition and as totals across all editions (D-876). The tab is available year-round (D-877). Each person starting a ride counts once, including repeat rides and rides not completed (D-879). Each food portion served counts as one sale, including free portions (D-896). | Required |
@@ -233,6 +238,15 @@ Under D-893 the developer may resolve operational choices within the decided
 requirements; consult the designer for genuine conflicts, not routine details.
 The shared festival mood rules remain a separate unresolved dependency.
 
+- The requested park visitor totals are not currently recorded. Decide whether
+  park visitors means daily admissions or distinct people across days/editions;
+  D-930 specifies the current/last edition and all-time display periods. The requested food
+  stall proceeds need clarification because food is free (D-868/D-896):
+  portions served are available, but are not revenue. Older souvenir sales are
+  not invented; unavailable edition and all-time totals are shown as unknown.
+- D-927 makes the admission price player-editable; minimum, maximum, whether
+  free admission is allowed, and when changes take effect remain undecided.
+  Until implemented the existing configured admission price remains in use.
 - Establish access clear of tracks and verify both Walk-mode rides, including
   their boarding, pause and exit behavior, interactively.
 - Extend visits, meal service and souvenir purchases to other players' fairs

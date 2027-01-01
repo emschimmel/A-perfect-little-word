@@ -12,6 +12,14 @@ import Testing
         #expect(WorldCalendar.season(day: 81) == .summer)
     }
 
+    @Test func fairCountdownFollowsD873AcrossEditions() {
+        for (day, expected) in [(1, 60), (60, 1), (61, 0), (67, 0),
+                                (68, 73), (140, 1), (141, 0), (148, 73)] {
+            #expect(WorldCalendar.daysUntilFair(day: day) == expected)
+        }
+        #expect(WorldCalendar.daysUntilFair(day: 0) == nil)
+    }
+
     @Test func weatherChangesAtThreeAndEverySixHours() {
         let p = { WorldCalendar.periodIndex(day: 5, minute: $0) }
         #expect(p(2 * 60 + 59) == p(0))

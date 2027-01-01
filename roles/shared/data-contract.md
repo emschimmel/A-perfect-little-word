@@ -1,8 +1,22 @@
 # Engine ↔ UI Data Contract
 
-**Version 92 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 94 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v94 change (D-930):** `fair.souvenirSales.edition` optionally contains the
+most recent edition's start day and sales by kind. It is absent before the first
+edition or when an older save cannot reconstruct that edition. New editions
+start at zero. Incomplete all-time sales remain unknown to consumers. LAN
+protocol 46 requires v94; v93 snapshots remain readable.
+
+**v93 change (D-928/D-929):** `fair.stallNames` stores optional player names
+for the west and east food stalls, including before the first edition.
+`fair.souvenirSales` contains non-negative counts by souvenir kind and an
+`allTimeKnown` flag. If false, counts cover only purchases recorded after
+tracking began; earlier sales are unknown. Both objects are required in v93
+and absent in older snapshots. Old world saves start incomplete tracking,
+while new games start with complete zero counts. LAN protocol 45 requires v93.
 
 **v92 change (D-893):** `WorkerView.isRouteDelayed` also suppresses
 extrapolation when any member of a travelling fair group is delayed by a slip,
@@ -1248,7 +1262,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 92 for newly produced snapshots
+    public var schemaVersion: Int       // == 94 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x

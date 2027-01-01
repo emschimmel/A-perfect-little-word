@@ -178,6 +178,11 @@ extension GameEngine {
             $0.purchasedAtMinute >= 0 && $0.purchasedAtMinute <= purchasedAt
         }) else { return .failure(.invalidState) }
         let activeSouvenirs = savedSouvenirs.filter { purchasedAt - $0.purchasedAtMinute < carryMinutes }
+        guard let edition = WorldCalendar.fairEditionStartDay(day: world.day),
+              fair.souvenirSales.edition.map({ $0.startDay == edition }) ?? true else {
+            return .failure(.invalidState)
+        }
+        guard fair.souvenirSales.record(kind) else { return .failure(.overflow) }
         world.houses[house].budget -= price
         fair.wallet = wallet
         world.fairState = fair

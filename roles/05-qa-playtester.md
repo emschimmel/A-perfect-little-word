@@ -106,6 +106,38 @@
   portions show zero. Check the known stall labels match their red and teal
   canopies, and unknown older stalls remain distinguishable by ID. Enter
   commits an edited price; Escape, the cross and clicking outside discard it.
+  Check souvenir prices remain in the same order after web snapshot refreshes.
+  In the Mac tab, check the full-width light-blue wallet, side-by-side souvenir
+  prices and visitor statistics of equal height (stacked when narrow), followed by separate
+  matching food-stall and attraction cards. The souvenir table has current/last
+  fair and total sales column headings on the right, with a separate price
+  heading and room to edit prices; prices omit the visible currency word.
+  Park visitors use the same periods on indented rows beneath their label.
+  Check each open stall shows its resident attendant's name or identifies the
+  unnamed replacement, and older staffing data stays unavailable. The displayed
+  admission price has a money icon and the park-visitor count a people icon;
+  the price is not yet editable. Check a new game's souvenir purchases
+  increment the matching count, including free purchases; after loading an old
+  game, unavailable edition and all-time counts remain unknown. Before the
+  first fair, visitor and unrecorded souvenir counts show zero; after it,
+  unavailable counts must not look like zero. Check the localized ride type
+  remains visible with each editable name, without a pencil icon; the coaster
+  and carousel use their own matching icons and Dutch calls the latter
+  "Draaimolen". For each attraction, check that the visits heading is beside
+  the name and the type icon sits opposite the total and current/last edition
+  counts; the last edition shows zero before the first fair, and older
+  editions and unknown historical counts remain available.
+  Repeat the card, narrow-width, language and edit checks in the web client:
+  save and reload both stall and attraction names and each souvenir price;
+  verify cancellation, a failed save and snapshot refresh while an editor is
+  open. Test a new game and an older save with unavailable statistics.
+  Check the wallet has a single bold font, with its icon and label left, amount
+  centred and countdown right in every language: day 60
+  shows one day remaining, days 61–67 show fair week, and day 68 shows 73 days
+  to the next edition. Check narrow widths and the transition at midnight.
+- For D-928, rename the two planned food stalls independently before the first
+  fair, then save and reload and verify the names remain when stalls appear.
+  Check existing names, duplicate names, invalid names and a failed save.
 - For D-914, click each attraction name, rename the rides independently, and
   verify the new names in the statistics before and after reload. Confirm
   duplicate names are accepted and older saves show localized defaults. Enter
@@ -657,7 +689,7 @@ bundles and do not create an isolated demo or save root.
 | Worker card alignment | Check identity, skills, and home/workplace begin at the top of each card, with readable long names and controls at narrow and wide window sizes. | ⬜ Window check |
 | Building card identity | Check name, status and far-right navigation appear in that order on the top line, status aligns with today's production below and duration omits “+ today”. Chicken coops appear in their own tab, not Buildings. Check long names and editing at narrow and wide sizes in both languages. | ⬜ Window check |
 | Building assigned workers | Check the assigned-workers heading appears on the card's top line and workers appear below it in the second column, including person icons and navigation; verify empty workplaces, missing worker data and long names without clipping in both languages. | ⬜ Window check |
-| Farm cards and popup | Verify all eight type icons and names, the inline type label and visibly widened dropdown, care status directly above completed days without work, and the inline production label and amount with milk, chicken leg, meat, cheese, wool, bread, fries or popcorn icons for the corresponding type. Check the stock shed icon, true/false/unavailable care states and upgrade status at normal and narrow widths in both languages; product icons do not represent separate resources. Change type, rename and navigate in an editable game; check changes survive reload. Check the field, pasture/barn selector and doors, feed and water troughs, barn props and worker list. Farmers appear outside only when stationary at that farm; travelling or at-home workers remain listed with their actual activity and location. Open livestock farms by day and night. | ⬜ Window check |
+| Farm cards and popup | Verify all eight type icons and names, the inline type label and visibly widened dropdown, care status directly above completed days without work, and the inline production label and amount with milk, chicken leg, meat, cheese, wool, bread, fries or popcorn icons for the corresponding type. Check the stock shed icon, true/false/unavailable care states and upgrade status at normal and narrow widths in both languages; product icons do not represent separate resources. Verify farms and horse meadows have separate headings and independent empty states; meadow cards show horse counts, not farm production. Change type, rename and navigate in an editable game; check changes survive reload. Check the field, pasture/barn selector and doors, feed and water troughs, barn props and worker list. Farmers appear outside only when stationary at that farm; travelling or at-home workers remain listed with their actual activity and location. Open livestock farms by day and night. | ⬜ Window check |
 | Farm map and door signs | Verify each plant and animal farm has a visible shed alongside its crops or animals, fits its cell and opens the correct popup, including in snow and after appearance changes. Check exterior doors have exit signs and doors to gardens, playgrounds and pastures have distinguishable outdoor-area signs; signs and doors navigate correctly in both languages. | ⬜ Window check |
 | Coop table layout | Check blue coop cards fit without horizontal scrolling at narrow and wide sizes in both languages, with no column-header row. Verify the top row has a bold name, Broody or Not broody aligned above the labelled egg counts, and far-right navigation; a broody coop has no separate broody label below the table. Check a coop without a broody hen and building/upgrade statuses, rooster and hen icons and their male/female markers in both count and name columns, visible chick mother names, individual trash buttons, long names, inline editing, visible add controls and removal confirmation without a warning. | ⬜ Window check |
 | Empty coops and removal confirmation | Check localized no-rooster, no-hens and no-chicks messages; open and cancel or confirm removal from the tab without a blank popup behind the confirmation. Also verify confirmations opened over another popup retain that popup and backdrop. | ⬜ Window check |

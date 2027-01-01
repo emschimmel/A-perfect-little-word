@@ -22,6 +22,17 @@ public enum WorldCalendar {
         return day - dayInSeason(day: day) + 1
     }
 
+    /// D-873: zero during fair week; otherwise the days to the next fair week.
+    public static func daysUntilFair(day: Int) -> Int? {
+        guard day > 0 else { return nil }
+        for offset in 0..<(Balance.daysPerSeason * 4) {
+            let (candidate, overflow) = day.addingReportingOverflow(offset)
+            guard !overflow else { return nil }
+            if fairEditionStartDay(day: candidate) != nil { return offset }
+        }
+        return nil
+    }
+
     public static func isFairOpen(day: Int, minute: Int) -> Bool {
         fairEditionStartDay(day: day) != nil &&
             minute >= Balance.fairOpenMinute && minute < Balance.fairCloseMinute

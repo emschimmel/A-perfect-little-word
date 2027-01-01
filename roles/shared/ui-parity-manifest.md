@@ -105,10 +105,10 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | tab.workers | tab | `table.title.workers` | `VillageTables.swift` | Show workers/residents table | partial | `tab-workers` | |
 | tab.houses | tab | `table.title.houses` | `VillageTables.swift` | Show houses table | partial | `tab-houses` | |
 | tab.buildings | tab | `table.title.buildings` | `VillageTables.swift` | Show buildings table | partial | `tab-buildings` | |
-| tab.farms | tab | `table.title.farms` | `VillageTables.swift` | Show farms table | partial | `tab-farms` | |
+| tab.farms | tab | `table.title.farms` | `VillageTables.swift` | Show separate farms and horse meadow sections | partial | `tab-farms` | Both sections have localized empty states. |
 | tab.coops | tab | `table.title.coops` | `VillageTables.swift` | Show chicken coops/animals | partial | `tab-coops` | |
 | tab.castle | tab | `table.title.castle` | `VillageTables.swift` | Show castle/main building info | partial | `tab-castle` | |
-| tab.fair | tab | `table.title.fair` | `VillageTables.swift` / `FairTab.swift` | Show fair info/actions | partial | `tab-fair` | |
+| tab.fair | tab | `table.title.fair` | `VillageTables.swift` / `FairTab.swift` | Show fair info/actions | partial | `tab-fair` | Web cards and available edits implemented; interactive comparison remains open. |
 | tab.events | tab | `table.title.events` | `VillageTables.swift` | Show event history | partial | `tab-events` | |
 
 ## Workers / residents
@@ -134,18 +134,19 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | house.add_cat | button/action | add cat | `VillageTables.swift` (`AddCatButton`) | Add cat to house when allowed | partial | `house-add-cat` | |
 | building.rename | field/action | editable building name | `VillageTables.swift` | Rename building/farm when allowed | partial | `building-rename` | |
 | farm.type | picker/action | farm type | `VillageTables.swift` (`FarmTypePicker`), `EntityDetails.swift` | Change/select farm type where allowed | partial | `farm-type` | |
+| meadow.overview | state | `meadow.list.title` | `VillageTables.swift` | Show horse meadows separately from farms | partial | `meadow-overview` | Meadow cards show horse counts in the Mac app. |
 | farm.view | picker | `Weergave` | `EntityDetails.swift` | Switch farm/barn view | partial | `farm-view` | |
 | building.appearance.layout | picker/menu | `Indeling` | `EntityDetails.swift` | Change house layout/appearance | partial | `building-layout` | |
 | building.appearance.style | picker/menu | `Huisstijl` | `EntityDetails.swift` | Change house style | partial | `building-style` | |
 | building.appearance.wall_color | color picker | wall color | `EntityDetails.swift` | Change wall color | partial | `building-wall-color` | |
 | building.appearance.roof_color | color picker | roof color | `EntityDetails.swift` | Change roof color | partial | `building-roof-color` | |
-| coop.new | button | `+ Nieuw kippenhok` | `VillageTables.swift` | Create new chicken coop when available | partial | `coop-new` | |
+| coop.new | button | `action.addCoop` | `VillageTables.swift` | Create new chicken coop when available | partial | `coop-new` | |
 | coop.rename | field/action | editable coop name | `VillageTables.swift` | Rename coop | partial | `coop-rename` | |
-| coop.add_rooster | button | `Haan toevoegen` | `VillageTables.swift` | Add rooster | partial | `coop-add-rooster` | |
-| coop.add_hen | button | `Hen toevoegen` | `VillageTables.swift` | Add hen | partial | `coop-add-hen` | |
+| coop.add_rooster | button | `action.addRooster` | `VillageTables.swift` | Add rooster | partial | `coop-add-rooster` | |
+| coop.add_hen | button | `action.addHen` | `VillageTables.swift` | Add hen | partial | `coop-add-hen` | |
 | coop.add_mother | button/action | `coop.add.mother` | `VillageTables.swift` | Assign/add mother relation | partial | `coop-add-mother` | |
-| coop.add_chick | menu/button | `Kuiken toevoegen` | `VillageTables.swift` | Add chick (choose mother) | partial | `coop-add-chick` | |
-| coop.delete | button | destructive delete action | `VillageTables.swift` | Delete coop when allowed | partial | `coop-delete` | Destructive. |
+| coop.add_chick | menu/button | `coop.kind.chick` / `web.coop.addAnimal` | `VillageTables.swift` | Add chick (choose mother) | partial | `coop-add-chick` | Web uses a separate animal selector. |
+| coop.delete | button | `action.removeCoop` / `web.coop.confirmCoop` | `VillageTables.swift` | Delete coop when allowed | partial | `coop-delete` | Destructive. |
 | animal.rename | field/action | editable animal name | `VillageTables.swift` | Rename animal when allowed | partial | `animal-rename` | |
 | castle.rename | field/action | castle name | `VillageTables.swift` | Rename castle/main building | partial | `castle-rename` | |
 | castle.go_to_queen | button | go to queen | `VillageTables.swift` | Focus/open queen details | partial | `castle-go-queen` | |
@@ -154,9 +155,10 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | castle.rename_castle | field/action | editable castle name | `VillageTables.swift` | Rename castle/main building when allowed | partial | `castle-rename-main` | |
 | cat.rename | field/action | editable cat name | `VillageTables.swift` (`CatEditor` / `EditableTableName`) | Rename cat when allowed | partial | `cat-rename` | |
 | coop.animal.rename | field/action | editable coop animal name | `VillageTables.swift` (`CoopAnimalEditor`) | Rename chicken/rooster/hen/chick when allowed | partial | `coop-animal-rename` | |
-| fair.attraction.rename | field/action | editable fair attraction name | `FairTab.swift` (`EditableTableName`), `FairSiteScenery.swift` | Rename fair attraction when allowed | partial | `fair-attraction-rename` | Enter saves; X, Escape or an outside click cancels. Custom names also appear on attraction plaques; visual verification remains open. |
+| fair.attraction.rename | field/action | editable fair attraction name and localized attraction type | `FairTab.swift` (`EditableTableName`), `FairSiteScenery.swift` | Rename fair attraction when allowed | partial | `fair-attraction-rename` | Web and Mac show the type separately from the editable name. Enter saves; X, Escape or an outside click cancels. Mac plaques and both layouts await visual verification. |
+| fair.stall.rename | field/action | editable fair stall name | `FairTab.swift` (`EditableTableName`) | Rename each food stall when allowed | partial | `fair-stall-rename` | Web and Mac can rename planned or existing stalls and retain names on reload; visual verification remains open. |
 | fair.search_name | field | `fair.searchName` key context | `FairTab.swift` | Edit/search name input for fair | partial | `fair-search-name` | |
-| fair.cancel | button | cancel | `FairTab.swift` | Cancel fair edit/action | partial | `fair-cancel` | |
+| fair.cancel | button | cancel | `FairTab.swift` | Cancel fair edit/action | partial | `fair-cancel` | Web inline price and name editors support X, Escape and outside-click cancellation. |
 
 ## Events
 
@@ -209,7 +211,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | detail.mood | state | mood presentation | `Features/WorldViews/PersonMoodPresentation.swift` | Shows mood/status indicators | partial | `detail-mood` | |
 | detail.risk_slider | slider | risk slider | `Features/WorldViews/RiskSlider.swift` | Adjust risk where permitted | partial | `detail-risk-slider` | |
 | detail.farm | state | farm details | `Features/WorldViews/FarmPresentation.swift` | Farm-specific details/visuals | partial | `detail-farm` | |
-| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Local fair visits also run during multiplayer; remote access remains disabled pending the crossing. Food-stall totals with unknown historical editions are shown as unknown; known stalls use the colors of their map canopies. A failed souvenir-price save reports that the price was not changed. |
+| detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Mac and web show the wallet label left, balance centred and countdown right; souvenir and visitor cards are side by side or stacked when narrow. Park visitors have a people icon and admission has a money icon. Souvenir prices have a separate heading followed by current/last fair and all-time sales columns; visitor rows are indented. Attraction cards show type, visits and edition counts. Planned stalls and saved names appear before the first edition; known attendants or replacements are shown, old staffing stays unknown. Unavailable historical sales and incomplete food-stall totals stay unknown. Park-visitor counts are zero before the first fair and otherwise unavailable; stall portions are not revenue. The admission price is not yet editable (D-927). Failed price saves report the error. Both layouts await interactive review. |
 | walk.fair.access | state | n/a | `Features/Map/MapScene.swift` | Close fair access and safely remove the visitor when admission is revoked | missing | `walk-fair-access` | Emergency repositioning excludes the known track corridor with a collision margin, including after a disconnect. Mac presentation awaits interactive validation. |
 | walk.fair.approach | state | n/a | `Features/Map/FairSiteScenery.swift` / `SceneBuilder.swift` | Keep scenery away from the fair gate approach | missing | `walk-fair-approach` | Two rows of cells before the gate are reserved from decorative placements while the site is present; this does not establish a complete access route or railway safety. |
 | walk.fair.coaster_boarding | state | n/a | `Features/Map/FairRideNodeBuilder.swift` | Show a clickable coaster boarding frame within reach of the boarding strip | missing | `walk-fair-coaster-boarding` | The car and rails are beyond the 1.2 reach from most of the strip; the frame posts are within it. Boarding position and reach checks are unchanged; Mac presentation awaits interactive validation. |
