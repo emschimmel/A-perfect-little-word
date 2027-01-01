@@ -143,6 +143,7 @@ public final class GameEngine {
         migrateFarmTypes()
         migrateCoopLifecycle()
         migrateFoodInventories()
+        recoverLegacyFarmStockFailure()
         migrateMarketPropertyOwnership()
         settleLegacyVisitorCraftingOnLoad()
         migrateCraftedSubtypes()

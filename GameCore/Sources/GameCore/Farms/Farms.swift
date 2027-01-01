@@ -3,13 +3,16 @@ extension GameEngine {
     func migrateFarmTypes() {
         let seed = world.seed
         func migrate(_ building: inout World.Building) {
-            guard building.farmType == nil,
-                  building.type == .farmPlants || building.type == .farmAnimals else { return }
-            let choices = FarmType.allCases.filter { $0.buildingType == building.type }
-            var random = SplitMix64.derived(seed: seed, Int(truncatingIfNeeded: building.id))
-            building.farmType = choices[Int(random.next() % UInt64(choices.count))]
+            guard building.type == .farmPlants || building.type == .farmAnimals else { return }
+            if building.farmType == nil {
+                let choices = FarmType.allCases.filter { $0.buildingType == building.type }
+                var random = SplitMix64.derived(seed: seed, Int(truncatingIfNeeded: building.id))
+                building.farmType = choices[Int(random.next() % UInt64(choices.count))]
+                building.unusedDays = max(building.unusedDays, building.consecutiveIdleDays ?? 0)
+            }
+            // Saves from before farmStock existed can already carry a migrated
+            // farmType; every farm still needs stock before work can be credited.
             building.farmStock = building.farmStock ?? 0
-            building.unusedDays = max(building.unusedDays, building.consecutiveIdleDays ?? 0)
         }
         for i in world.buildings.indices { migrate(&world.buildings[i]) }
         for var project in world.allConstructionProjects {
@@ -28,6 +31,7 @@ extension GameEngine {
         if let index {
             world.buildings[index].farmType = type
             world.buildings[index].type = type.buildingType
+            world.buildings[index].farmStock = world.buildings[index].farmStock ?? 0
         }
         if isFarmProject {
             project?.building.farmType = type

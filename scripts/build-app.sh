@@ -11,6 +11,22 @@ if [ "$#" -gt 1 ]; then
   exit 2
 fi
 
+# Work around Command Line Tools 27.2 where the macOS 27.2 SDK build fails
+# with missing SwiftUI macro plugin (SwiftUIMacros/StateMacro). The 26.5 SDK
+# installed alongside it works with the same toolchain.
+if [ -z "${SDKROOT:-}" ]; then
+  DEFAULT_SDK="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)"
+  DEFAULT_SDK_NAME="$(basename "$DEFAULT_SDK")"
+  if [ "$DEFAULT_SDK_NAME" = "MacOSX.sdk" ]; then
+    DEFAULT_SDK_NAME="$(readlink "$DEFAULT_SDK" 2>/dev/null || echo "$DEFAULT_SDK_NAME")"
+  fi
+  if [ "$DEFAULT_SDK_NAME" = "MacOSX27.2.sdk" ] \
+     && [ -d "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk" ]; then
+    export SDKROOT="/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+    echo "Using SDK workaround: $SDKROOT" >&2
+  fi
+fi
+
 if [ -n "${SWIFT_BUILD_SCRATCH_PATH:-}" ]; then
   swift build -c release --package-path App --scratch-path "$SWIFT_BUILD_SCRATCH_PATH"
   BIN_DIR="$(swift build -c release --package-path App --scratch-path "$SWIFT_BUILD_SCRATCH_PATH" --show-bin-path)"

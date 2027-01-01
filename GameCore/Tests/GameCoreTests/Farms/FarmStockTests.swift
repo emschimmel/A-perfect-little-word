@@ -410,6 +410,46 @@ import Testing
         #expect(!engine.world.events.contains { $0.kind == .buildingUpgradeCompleted && $0.facts.contains { $0.entityID == farm.id } })
     }
 
+    @Test func legacyFarmWithTypeButNoStockRecoversAndProducesFood() throws {
+        let engine = fixture()
+        let farmID = try #require(engine.world.buildings.last?.id)
+        #expect(engine.setFarmType(buildingID: farmID, type: .grain))
+        let index = engine.world.buildings.count - 1
+        engine.world.buildings[index].farmStock = nil
+        engine.world.buildings[index].farmFoodInventory = nil
+        engine.world.buildings[index].farmFoodClaims = nil
+        engine.world.simulationError = "Farm food inventory overflow at building \(farmID)."
+        let restored = GameEngine(world: try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(restored.world.failure == nil)
+        #expect(restored.world.buildings[index].farmStock == 0)
+        #expect(restored.world.buildings[index].farmFoodInventory == FoodInventory())
+        for minute in 1...10 {
+            restored.world.minute = Balance.workStartMinute + minute
+            restored.advanceFarmWorkMinute()
+        }
+        #expect(restored.world.failure == nil)
+        #expect(restored.world.buildings[index].farmStock == 20)
+        restored.advanceWorkMinute()
+        #expect(restored.world.buildings[index].farmStock == 0)
+        #expect(restored.world.people[0].carriedAmount == 20)
+    }
+
+    @Test func farmInventoryFailureRecoveryKeepsGenuineInconsistency() throws {
+        let engine = fixture()
+        let farmID = try #require(engine.world.buildings.last?.id)
+        let index = engine.world.buildings.count - 1
+        let homeID = try #require(engine.world.people[0].homeID)
+        engine.world.buildings[index].farmStock = 0
+        engine.world.buildings[index].farmFoodInventory = FoodInventory()
+        engine.world.buildings[index].farmFoodClaims = [.init(
+            houseID: homeID, inventory: FoodInventory(amounts: [.init(kind: .bread, quantity: 5)]))]
+        engine.world.simulationError = "Farm food inventory overflow at building \(farmID)."
+        let restored = GameEngine(world: try JSONDecoder().decode(
+            World.self, from: JSONEncoder().encode(engine.world)))
+        #expect(restored.world.failure == "Farm food inventory overflow at building \(farmID).")
+    }
+
     @Test func hundredDayFarmSoak() {
         for seed: UInt64 in [1, 12, 42, 1337] {
             let engine = GameEngine(seed: seed)

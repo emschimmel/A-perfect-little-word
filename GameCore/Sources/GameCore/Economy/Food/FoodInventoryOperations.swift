@@ -19,7 +19,9 @@ extension GameEngine {
         world.queenFoodInventory = queenInventory
 
         for index in world.buildings.indices {
-            guard let stock = world.buildings[index].farmStock else { continue }
+            guard [.farmPlants, .farmAnimals].contains(world.buildings[index].type) else { continue }
+            let stock = world.buildings[index].farmStock ?? 0
+            world.buildings[index].farmStock = stock
             let fallback = world.buildings[index].farmType?.foodKind ?? .bread
             guard let inventory = migratedFoodInventory(
                 world.buildings[index].farmFoodInventory, total: stock,
@@ -159,6 +161,34 @@ extension GameEngine {
             world.scavengerHuntPendingRewards = migrated
         }
         world.foodWholeItemMigrationVersion = 1
+    }
+
+    /// Recover saves stopped before the missing `farmStock` default was
+    /// applied to already-typed legacy farms. Only clear the stored error
+    /// when every farm's stock, inventory and claims are consistent.
+    func recoverLegacyFarmStockFailure() {
+        guard world.failure?.hasPrefix("Farm food inventory overflow at building ") == true else { return }
+        let consistent = world.buildings.allSatisfy { building in
+            guard [.farmPlants, .farmAnimals].contains(building.type) else { return true }
+            guard let stock = building.farmStock, stock >= 0,
+                  let food = inventory(building.farmFoodInventory, total: stock,
+                                       fallback: building.farmType?.foodKind ?? .bread),
+                  food.total == stock else { return false }
+            let claims = building.farmFoodClaims ?? []
+            guard Set(claims.map(\.houseID)).count == claims.count else { return false }
+            var unclaimed = food
+            for claim in claims {
+                guard claim.houseID > 0, claim.inventory.isValid else { return false }
+                for entry in claim.inventory.amounts {
+                    guard unclaimed.remove(entry.quantity, of: entry.kind) else { return false }
+                }
+            }
+            let wool = building.farmWool ?? 0
+            let remainder = building.farmWoolRemainder ?? 0
+            return wool >= 0 && (0..<Balance.sheepFoodPerWool).contains(remainder)
+        }
+        guard consistent else { return }
+        world.simulationError = nil
     }
 
     private func migratedFoodInventory(
