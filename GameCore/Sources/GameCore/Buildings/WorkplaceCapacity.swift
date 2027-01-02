@@ -103,10 +103,12 @@ extension GameEngine {
         world.buildings.filter { group.buildingTypes.contains($0.type) }.sorted { $0.id < $1.id }
     }
 
-    /// D-450: only people who actually worked at the building today occupy a place.
+    /// D-450/D-956: include work credited after a successful work errand.
     func workplaceOccupancy(_ building: World.Building, group: WorkplaceGroup) -> Int {
         world.people.filter { person in
-            guard !person.isDead, person.workedToday, let job = person.job else { return false }
+            guard !person.isDead else { return false }
+            if person.hasGatheringErrandCredit(at: building.id, on: world.day) { return true }
+            guard person.workedToday, let job = person.job else { return false }
             guard job.buildingID == building.id && group.workKinds.contains(job.kind) else { return false }
             if group == .restaurant { return person.restaurantWorkedDay == world.day }
             return person.afterSchoolGatheringWorked(day: world.day) ?? true

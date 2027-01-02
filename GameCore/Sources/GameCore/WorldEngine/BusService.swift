@@ -153,18 +153,18 @@ extension GameEngine {
         let roads = Set(world.roads).union([service.station])
         let blocked = busRouteBlockedCells
         let lastStopID = world.trainStation?.id
-        let forward: [BusRoute.Leg]
         if let cached = cachedBusRoute, cached.station == service.station,
            cached.stops == routeStops, cached.roads == roads,
            cached.blocked == blocked, cached.lastStopID == lastStopID {
-            forward = cached.legs
-        } else {
-            forward = try BusRoute.plan(station: service.station, stops: routeStops,
-                                        roads: roads, blocked: blocked, lastStopID: lastStopID)
-            cachedBusRoute = .init(station: service.station, stops: routeStops, roads: roads,
-                                   blocked: blocked, lastStopID: lastStopID, legs: forward)
+            return busIndex == 1 ? cached.reversedLegs : cached.legs
         }
-        return busIndex == 1 ? BusRoute.reversed(forward) : forward
+        let forward = try BusRoute.plan(station: service.station, stops: routeStops,
+                                        roads: roads, blocked: blocked, lastStopID: lastStopID)
+        let reverse = BusRoute.reversed(forward, stops: routeStops, firstStopID: lastStopID)
+        cachedBusRoute = .init(station: service.station, stops: routeStops, roads: roads,
+                               blocked: blocked, lastStopID: lastStopID,
+                               legs: forward, reversedLegs: reverse)
+        return busIndex == 1 ? reverse : forward
     }
 
     private func feastStop(for buildingID: ID?, service: World.BusService) -> World.BusService.Stop {

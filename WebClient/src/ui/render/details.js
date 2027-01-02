@@ -49,6 +49,23 @@ function appearanceBlock(kind, entity) {
       </div>`;
 }
 
+function hasPendingAppearance(box, snapshot, selection) {
+  const wall = box.querySelector('#appearance-wall');
+  if (!wall) return false;
+  const entity = selection.kind === 'castle' ? snapshot.castle :
+    selection.kind === 'house' ? (snapshot.houses || []).find((h) => String(h.id) === String(selection.id)) :
+    (snapshot.buildings || []).find((b) => String(b.id) === String(selection.id));
+  const appearance = entity?.appearance;
+  if (!appearance) return false;
+  const controls = [
+    [wall, hexColor(appearance.wallColorHex, '#c9a27a')],
+    [box.querySelector('#appearance-roof'), hexColor(appearance.roofColorHex, '#8b3a2f')],
+    [box.querySelector('#appearance-layout'), String(appearance.layoutIndex ?? 0)],
+    [box.querySelector('#appearance-skin'), String(appearance.houseSkinIndex ?? appearance.layoutIndex ?? 0)],
+  ];
+  return controls.some(([control, value]) => control && control.value.toLowerCase() !== value.toLowerCase());
+}
+
 const NA = () => t('detail.value.unavailable');
 const GATHERABLE_RESOURCE = { tree: 'wood', iron: 'iron', stone: 'stone', plant: 'food', wildAnimal: 'food' };
 const yesNo = (value) => value == null ? NA() : t(value ? 'answer.yes' : 'answer.no');
@@ -122,11 +139,17 @@ export function renderDetails(snapshot, selection) {
   if (!box) return;
   if (el.detailPanel) el.detailPanel.hidden = !snapshot || !selection;
   if (!snapshot || !selection) {
+    delete box.dataset.selection;
     box.innerHTML = `<div class="subtle">${esc(t(snapshot ? 'web.detail.empty' : 'web.game.none'))}</div>`;
     return;
   }
   const s = snapshot;
   const { kind, id } = selection;
+  const selectionKey = `${kind}:${id}`;
+  if (box.dataset.selection === selectionKey &&
+      ((box.contains(document.activeElement) && document.activeElement.matches('input, select, textarea')) ||
+       hasPendingAppearance(box, s, selection))) return;
+  box.dataset.selection = selectionKey;
 
   if (kind === 'worker') {
     const w = (s.workers || []).find((x) => String(x.id) === String(id));
@@ -137,9 +160,10 @@ export function renderDetails(snapshot, selection) {
     box.innerHTML = `
       ${head(editableName('worker', w.id, w.name || String(w.id)), `${moodMark ? `${moodMark} ${t(`ui.mood.${w.mood}`)} · ` : ''}${kindLabel}${w.isDead ? ` · ${t('resident.death.label')}` : ''}`)}
       <div class="overview-grid">
-        ${kv(t('resident.card.activity'), w.activityText || NA())}
+        ${kv(t('resident.card.activity'), activityName(w.activity))}
         ${kv(t('resident.home.label'), w.homeName || NA())}
-        ${kv(t('resident.card.age'), w.highestSkillLevel ?? NA())}
+        ${kv(t('resident.card.age'), kindLabel)}
+        ${kv(t('resident.age.skillLevel'), w.kind === 'child' ? w.age ?? NA() : NA())}
         ${w.isPregnant ? kv(t('resident.pregnancy.status'), t('answer.yes')) : ''}
         ${w.studyingSkill ? kv(t('resident.study.target'), skillName(w.studyingSkill)) : ''}
         ${kv(t('web.field.position'), posText(w))}
@@ -297,7 +321,14 @@ export function renderDetails(snapshot, selection) {
   if (kind === 'coop') {
     const c = (s.coops || []).find((x) => String(x.id) === String(id) || String(x.buildingID) === String(id));
     if (!c) return void (box.innerHTML = `<div class="subtle">${esc(t('coop.error.missing'))}</div>`);
-    box.innerHTML = coopCard(c, s, c === s.coops[0], true);
+    const b = (s.buildings || []).find((x) => String(x.id) === String(c.buildingID ?? c.id));
+    box.innerHTML = `${b ? `<div class="overview-grid">
+        ${kv(t('coop.detail.level'), b.level ?? NA())}
+        ${b.status === 'upgrading' || b.status === 'underConstruction' ? kv(t('coop.detail.status'), buildingStatusName(b.status)) : ''}
+        ${b.upgradeProgress == null ? '' : kv(t('building.upgrade.progress'), fmtPercent(b.upgradeProgress, 0))}
+        ${b.upgradeTargetLevel == null ? '' : kv(t('building.upgrade.target'), b.upgradeTargetLevel)}
+      </div>` : ''}
+      ${coopCard(c, s, c === s.coops[0], true)}`;
     return;
   }
 

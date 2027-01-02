@@ -138,6 +138,7 @@ extension GameEngine {
                 useTool(i, kind: tool)
             }
             if !job.finished && world.minute >= Balance.workStartMinute, job.kind.objectKind == nil,
+               world.people[i].workErrand == nil, world.people[i].residentBusTrip == nil,
                world.minute >= (world.people[i].job?.returnMinute ?? job.returnMinute),
                (job.visitorCraftOrder != true || world.buildings.contains {
                    $0.id == job.buildingID && $0.position == world.people[i].position
@@ -200,6 +201,7 @@ extension GameEngine {
                 if world.people[i].residentBusTrip?.phase == .approaching { continue }
             }
             if !job.finished && world.minute >= Balance.workStartMinute, job.kind.objectKind != nil,
+               world.people[i].workErrand == nil, world.people[i].residentBusTrip == nil,
                world.people[i].journey == nil { chooseObject(i) }
             if world.people[i].residentBusTrip?.phase == .approaching { continue }
             guard var journey = world.people[i].journey else { continue }
@@ -421,6 +423,8 @@ extension GameEngine {
             if let winner = contenders.first { collect(winner, id: id) }
         }
         for i in world.people.indices where world.people[i].collectedToday >= Balance.objectsPerWorkday &&
+            world.people[i].job?.kind.objectKind != nil &&
+            world.people[i].workErrand == nil && world.people[i].residentBusTrip == nil &&
             world.people[i].journey == nil && world.people[i].position != nil &&
             !isFairResidentBusy(world.people[i].id) {
             if let home = world.houses.first(where: { $0.id == world.people[i].homeID }) {

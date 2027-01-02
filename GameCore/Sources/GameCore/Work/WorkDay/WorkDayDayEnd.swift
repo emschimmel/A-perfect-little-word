@@ -48,7 +48,9 @@ extension GameEngine {
         for index in world.buildings.indices where world.buildings[index].type != .chickenCoop {
             let building = world.buildings[index]
             let used = (building.type == .farmPlants || building.type == .farmAnimals) ? building.farmWorkedDay == world.day : world.people.contains { person in
-                guard !person.isDead, person.job?.buildingID == building.id else { return false }
+                guard !person.isDead else { return false }
+                if person.hasGatheringErrandCredit(at: building.id, on: world.day) { return true }
+                guard person.job?.buildingID == building.id else { return false }
                 if building.type == .market { return person.job?.kind == .market && person.workedToday }
                 if let gathered = person.afterSchoolGatheringWorked(day: world.day) { return gathered }
                 return person.workedToday || (person.schoolAttendedToday ?? false)

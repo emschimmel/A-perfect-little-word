@@ -259,18 +259,31 @@ extension GameEngine {
                 person.job?.finished == false && person.job?.buildingID == school?.id &&
                 person.job?.divineSchool.map { $0.firstSchoolDay <= world.day } == true
         }.sorted { $0.id < $1.id }.first?.id
-        func chooseTeacher(_ excludedLearners: [ID]) -> ID? {
+        let plantsAvailable = world.gatherables.filter { $0.kind == .plant }.count >= Balance.objectsPerWorkday
+        let animalsAvailable = world.gatherables.filter { $0.kind == .wildAnimal }.count >= Balance.objectsPerWorkday
+        func protectsFood(_ person: World.Person) -> Bool {
+            guard let house = world.houses.first(where: { $0.id == person.homeID }) else { return true }
+            let canGatherFood =
+                (skill(person, .farming) >= Balance.minimumWorkSkill && plantsAvailable) ||
+                (skill(person, .hunting) >= Balance.minimumWorkSkill && animalsAvailable)
+            return (!householdHasLearningFood(house) || foodShortage) &&
+                (canGatherFood || (foodShortage && canWorkAsFoodBeginner(person)))
+        }
+        func chooseTeacher(_ excludedLearners: [ID], allowFoodWorker: Bool = false) -> ID? {
             children.isEmpty && studyChoices.isEmpty && orderedStudents.isEmpty ? nil : world.people.filter { person in
             guard !hasOngoingSpecialWork(person),
-                  person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID, !workReservations.contains(person.id), !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !excludedLearners.contains(person.id), !orderedStudents.contains(person.id),
+                  person.divineSleeping != true, !returningMarketSeller(person), !returningVisitorOrder(person), person.id != priorityBuilderID,
+                  (!workReservations.contains(person.id) || (allowFoodWorker && householdWork[person.id] != nil)),
+                  !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !excludedLearners.contains(person.id), !orderedStudents.contains(person.id),
                   !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .teacher), let school,
-                  let house = world.houses.first(where: { $0.id == person.homeID }) else { return false }
-            let canGatherFood = (skill(person, .farming) >= Balance.minimumWorkSkill && world.gatherables.filter { $0.kind == .plant }.count >= Balance.objectsPerWorkday) ||
-                (skill(person, .hunting) >= Balance.minimumWorkSkill && world.gatherables.filter { $0.kind == .wildAnimal }.count >= Balance.objectsPerWorkday)
-            if (!householdHasLearningFood(house) || foodShortage) &&
-                (canGatherFood || (foodShortage && canWorkAsFoodBeginner(person))) { return false }
+                  world.houses.contains(where: { $0.id == person.homeID }) else { return false }
+            if !allowFoodWorker && protectsFood(person) { return false }
             return canReachSchool(person, school)
         }.sorted {
+            if allowFoodWorker {
+                let aReserved = workReservations.contains($0.id), bReserved = workReservations.contains($1.id)
+                if aReserved != bReserved { return !aReserved }
+            }
             let a = skill($0, .teaching), b = skill($1, .teaching)
             return a == b ? $0.id < $1.id : a > b
         }.first?.id
@@ -279,6 +292,19 @@ extension GameEngine {
         if teacherID == nil, !learners.isEmpty, let teacher = chooseTeacher([]) {
             learners.removeAll { $0 == teacher }
             studyChoices[teacher] = nil
+            teacherID = teacher
+        }
+        if teacherID == nil, let school,
+           world.people.contains(where: {
+               children.contains($0.id) && canReachSchool($0, school)
+           }),
+           let teacher = chooseTeacher(learners, allowFoodWorker: true) ??
+                chooseTeacher([], allowFoodWorker: true) {
+            learners.removeAll { $0 == teacher }
+            studyChoices[teacher] = nil
+            if householdWork.removeValue(forKey: teacher) != nil {
+                workReservations.remove(teacher)
+            }
             teacherID = teacher
         }
         func reserveHouseholdWorkers() -> [ID: World.WorkKind] {
@@ -496,7 +522,7 @@ extension GameEngine {
             if $0.kind != $1.kind { return $0.kind == .child }
             return $0.id < $1.id
         }.map(\.id)
-        let queue = orderedAll + children + learners
+        var queue = orderedAll + children + learners
         func pupilFits(_ id: ID, _ school: World.Building) -> Bool {
             guard let person = world.people.first(where: { $0.id == id }) else { return false }
             if person.job?.divineSchool != nil { return person.job?.buildingID == school.id }
@@ -520,27 +546,43 @@ extension GameEngine {
                   queue.contains(where: { id in
                       !classes.contains(where: { $0.pupils.contains(id) }) && pupilFits(id, candidateSchool)
                   }) {
+                let waitingChild = children.contains { id in
+                    !classes.contains(where: { $0.pupils.contains(id) }) && pupilFits(id, candidateSchool)
+                }
                 let selected = world.people.filter { person in
                     guard !person.isDead, person.pregnancyDueDay == nil, person.kind == .adult, !hasOngoingSpecialWork(person),
                           person.divineSleeping != true, !returningMarketSeller(person),
                           !returningVisitorOrder(person), person.id != priorityBuilderID,
-                          !workReservations.contains(person.id),
-                          !queue.contains(person.id), !classes.contains(where: { $0.teacher == person.id }),
+                          (!workReservations.contains(person.id) ||
+                              (waitingChild && (householdWork[person.id] != nil ||
+                                                reserveFoodWorkers.contains(person.id)))),
+                          (!queue.contains(person.id) ||
+                              (waitingChild && studyChoices[person.id] != nil && !orderedAll.contains(person.id))),
+                          !classes.contains(where: { $0.teacher == person.id }),
                           !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .teacher),
-                          let house = world.houses.first(where: { $0.id == person.homeID }),
+                          world.houses.contains(where: { $0.id == person.homeID }),
                           canReachSchool(person, candidateSchool) else { return false }
-                    let canGatherFood =
-                        (skill(person, .farming) >= Balance.minimumWorkSkill &&
-                         world.gatherables.filter { $0.kind == .plant }.count >= Balance.objectsPerWorkday) ||
-                        (skill(person, .hunting) >= Balance.minimumWorkSkill &&
-                         world.gatherables.filter { $0.kind == .wildAnimal }.count >= Balance.objectsPerWorkday)
-                    return !((!householdHasLearningFood(house) || foodShortage) &&
-                        (canGatherFood || (foodShortage && canWorkAsFoodBeginner(person))))
+                    return waitingChild || !protectsFood(person)
                 }.sorted {
+                    let aFood = protectsFood($0), bFood = protectsFood($1)
+                    if aFood != bFood { return !aFood }
+                    let aLearner = queue.contains($0.id), bLearner = queue.contains($1.id)
+                    if aLearner != bLearner { return !aLearner }
                     let a = skill($0, .teaching), b = skill($1, .teaching)
                     return a == b ? $0.id < $1.id : a > b
                 }.first
                 guard let selected else { break }
+                queue.removeAll { $0 == selected.id }
+                learners.removeAll { $0 == selected.id }
+                studyChoices[selected.id] = nil
+                for index in classes.indices {
+                    classes[index].pupils.removeAll { $0 == selected.id }
+                }
+                let releasedHouseholdWork = householdWork.removeValue(forKey: selected.id) != nil
+                let releasedFoodWork = reserveFoodWorkers.remove(selected.id) != nil
+                if releasedHouseholdWork || releasedFoodWork {
+                    workReservations.remove(selected.id)
+                }
                 classes.append(.init(teacher: selected.id, school: candidateSchool.id, pupils: []))
                 assignWaitingPupils()
             }

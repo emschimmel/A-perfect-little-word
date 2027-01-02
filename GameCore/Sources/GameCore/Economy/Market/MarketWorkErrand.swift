@@ -16,6 +16,7 @@ extension World {
         var divineCraftMinutes: Int? = nil
         var divineCraftMoodMultipliers: [Double]? = nil
         var ordinaryCraftMinutes: Int? = nil
+        var ordinaryGatheringMinutes: Int? = nil
         var divineConstructionMinutes: Int? = nil
         var ordinaryConstructionMinutes: Int? = nil
     }
@@ -163,6 +164,16 @@ extension GameEngine {
 
     func recordWorkErrandMinute(_ i: Int) {
         guard var trip = world.people[i].workErrandState, trip.day == world.day else { return }
+        if world.people[i].job?.kind.objectKind != nil {
+            let (minutes, overflow) = (trip.ordinaryGatheringMinutes ?? 0).addingReportingOverflow(1)
+            guard !overflow else {
+                world.simulationError = "Invalid gathering work errand for resident \(world.people[i].id)."
+                return
+            }
+            trip.ordinaryGatheringMinutes = minutes
+            world.people[i].workErrandState = trip
+            return
+        }
         if world.people[i].job?.divineConstruction != nil {
             let (minutes, overflow) = (trip.divineConstructionMinutes ?? 0).addingReportingOverflow(1)
             guard !overflow else {
@@ -223,7 +234,29 @@ extension GameEngine {
             world.simulationError = "Invalid work errand return for resident \(world.people[i].id)."
             return
         }
-        if world.people[i].job?.divineConstruction != nil {
+        if let job = world.people[i].job, job.kind.objectKind != nil {
+            let minutes = trip.ordinaryGatheringMinutes ?? 0
+            guard minutes >= 0 else {
+                world.simulationError = "Invalid gathering work errand for resident \(world.people[i].id)."
+                return
+            }
+            for _ in 0..<minutes {
+                awardResidentXP(i, skill: job.kind.skill,
+                    amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes),
+                    actualWork: true)
+                if world.failure != nil { return }
+            }
+            if let workplaceID = trip.workplaceID {
+                var workplaces = world.people[i].gatheringErrandCreditDay == world.day
+                    ? world.people[i].gatheringErrandWorkplaceIDs ?? [] : []
+                if !workplaces.contains(workplaceID) {
+                    workplaces.append(workplaceID)
+                    workplaces.sort()
+                }
+                world.people[i].gatheringErrandCreditDay = world.day
+                world.people[i].gatheringErrandWorkplaceIDs = workplaces
+            }
+        } else if world.people[i].job?.divineConstruction != nil {
             let minutes = trip.divineConstructionMinutes ?? 0
             guard minutes >= 0 else {
                 world.simulationError = "Invalid construction work errand for resident \(world.people[i].id)."

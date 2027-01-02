@@ -27,7 +27,8 @@ this interval cannot be guaranteed once a round exceeds one hour.
   the same shortest-time road loop in opposite directions: the first bus visits
   the train station last, the second first (D-975). With many stops the planner
   uses a fast approximation rather than hold up the game. It visits encountered
-  village stops instead of postponing them where compatible with that order
+  village stops instead of postponing them where compatible with that order,
+  recalculating the stop order along the reverse path for the second bus
   (D-974). Active saved rounds finish on their
   existing routes. A house's stop may move across the road where useful, without
   disrupting active journeys or passengers. The bus stays on the

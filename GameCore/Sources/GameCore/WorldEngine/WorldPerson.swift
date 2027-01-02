@@ -193,6 +193,9 @@ extension World {
         var sameDayGatheringDay: Int? = nil
         var sameDayGatheringCount: Int? = nil
         var workedToday = false
+        // D-956/D-968: work credit is separate from actual collected objects.
+        var gatheringErrandCreditDay: Int? = nil
+        var gatheringErrandWorkplaceIDs: [ID]? = nil
         // D-971: persist the last attempted option set so reload and unchanged
         // opportunities cannot repeatedly reroll the same replacement.
         var sameDayWorkReplanDay: Int? = nil
@@ -257,5 +260,9 @@ extension World {
         var fairWorkBonusDays: [Int]? = nil
         var fairSouvenirs: [FairResidentSouvenir]? = nil
         var tools: [Tool] = []
+
+        func hasGatheringErrandCredit(at workplaceID: ID, on day: Int) -> Bool {
+            gatheringErrandCreditDay == day && gatheringErrandWorkplaceIDs?.contains(workplaceID) == true
+        }
     }
 }

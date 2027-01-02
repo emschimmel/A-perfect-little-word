@@ -79,7 +79,8 @@ lifecycle and excess capacity; D-554 confirms extra-coop limits and removal.
   even on days combining school and restaurant work. Children also collect
   eggs outside those hours, subject to safe travel and homecoming (D-970).
   Gatherers receive only the output of objects actually collected, without
-  artificial compensation for the absence (D-968).
+  artificial compensation for the absence (D-968). After returning, their work
+  credit is tracked separately from the number of objects collected.
 - Collected eggs are free and only while stock lasts. The queen never collects eggs.
 - Each collected egg adds **5 food points** to the collector's house.
 - Collected eggs enter household stock as the eggs subtype; they remain ordinary
@@ -153,7 +154,7 @@ lifecycle and excess capacity; D-554 confirms extra-coop limits and removal.
   takes at most 4 eggs that are not being brooded. Each egg gives 5 food to
   the collector's house at collection. Collectors are served in order of
   their actual arrival time; exact simultaneous arrivals use a saved seeded
-  random order (D-478). Each adult may visit each coop at most once per
+  random order (D-478). Each adult or child may visit each coop at most once per
   in-game day at a randomly selected time from 07:00 inclusive to 18:00 exclusive
   (D-471/D-476). Each adult or child independently has a seeded 50% chance per
   day per coop of being selected (D-473/D-970). If busy at that time, the

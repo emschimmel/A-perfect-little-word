@@ -22,6 +22,7 @@ enum BusRoute {
         let blocked: Set<GridPoint>
         let lastStopID: ID?
         let legs: [Leg]
+        let reversedLegs: [Leg]
     }
 
     static func travelMinutes(on leg: Leg, distance: Double) -> Double {
@@ -196,11 +197,37 @@ enum BusRoute {
         return legs
     }
 
-    static func reversed(_ legs: [Leg]) -> [Leg] {
-        legs.indices.reversed().map { index in
+    static func reversed(_ legs: [Leg], stops: [Stop], firstStopID: ID?) -> [Leg] {
+        let reversedLegs = legs.indices.reversed().map { index in
             Leg(destinationBuildingID: index == 0 ? nil : legs[index - 1].destinationBuildingID,
                 points: Array(legs[index].points.reversed()), travelMinutes: legs[index].travelMinutes)
         }
+        guard let start = reversedLegs.first?.points.first else { return reversedLegs }
+        var path = [start]
+        for leg in reversedLegs { path.append(contentsOf: leg.points.dropFirst()) }
+        let first = firstStopID.flatMap { id in stops.contains { $0.buildingID == id } ? id : nil }
+        let ordered = stops.sorted {
+            if ($0.buildingID == first) != ($1.buildingID == first) {
+                return $0.buildingID == first
+            }
+            return $0.buildingID < $1.buildingID
+        }
+        var visited: Set<ID> = []
+        var result: [Leg] = []
+        var pending = [start]
+        for (index, point) in path.enumerated() {
+            if index > 0 { pending.append(point) }
+            for stop in ordered where stop.road == point && !visited.contains(stop.buildingID) {
+                if let first, !visited.contains(first), stop.buildingID != first { continue }
+                visited.insert(stop.buildingID)
+                result.append(Leg(destinationBuildingID: stop.buildingID, points: pending,
+                                  travelMinutes: travelMinutes(distance: GridRoute.roadDistance(of: pending))))
+                pending = [point]
+            }
+        }
+        result.append(Leg(destinationBuildingID: nil, points: pending,
+                          travelMinutes: travelMinutes(distance: GridRoute.roadDistance(of: pending))))
+        return result
     }
 
     static func travelMinutes(distance: Double) -> Double {

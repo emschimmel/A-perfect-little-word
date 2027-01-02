@@ -899,8 +899,8 @@ extension GameEngine {
         return Double(world.minute) + travel < Double(next.returnMinute)
     }
 
-    /// D-971: after physical home delivery, try other ordinary work. Retry
-    /// only when the deterministic feasible-option preview changes.
+    /// D-971/D-972: after delivery, or when no job was assigned, try ordinary
+    /// work. Retry only when the deterministic feasible-option preview changes.
     func replanUnproductiveGatherersAtHome() {
         guard world.workStateDay == world.day, world.minute >= Balance.workStartMinute,
               world.minute < Balance.dinnerMinute,
@@ -923,17 +923,38 @@ extension GameEngine {
                   !hasOngoingSpecialWork(person), !isFairResidentBusy(id), !delayedBySlip(person),
                   person.journey == nil, person.residentBusTrip == nil, person.position == nil,
                   person.plannedBusDeparture == nil,
-                  let job = person.job, job.finished,
                   let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { continue }
+            guard person.job?.finished != false else { continue }
+            if person.job == nil {
+                guard !person.workedToday, person.collectedToday == 0,
+                      person.schoolAttendedToday != true,
+                      person.carriedAmount == 0, person.carriedResource == nil,
+                      (person.carriedFoodInventory?.total ?? 0) == 0,
+                      (person.carriedFruit?.total ?? 0) == 0,
+                      (person.carriedWool ?? 0) == 0, person.carriedTools.isEmpty,
+                      person.carriedBricks == 0, (person.carriedUpgradeWood ?? 0) == 0,
+                      (person.carriedUpgradeIron ?? 0) == 0, (person.carriedCraftStone ?? 0) == 0,
+                      (person.carriedFarmItems ?? []).isEmpty, (person.carriedProducts ?? []).isEmpty,
+                      (person.carriedCraftOutputs ?? []).isEmpty,
+                      (person.carriedVisitorGifts ?? []).isEmpty, person.marketPropertyBundles.isEmpty,
+                      (person.residentFarmSettlement?.carriedFood ?? 0) == 0,
+                      (person.residentFarmSettlement?.carriedMarketProceeds ?? 0) == 0,
+                      (person.residentFarmSettlement?.carriedResources ?? []).isEmpty else { continue }
+            }
+            let job = person.job ?? World.Job(kind: .errand, buildingID: nil, skill: 0)
             let home = world.houses[h]
 
             let gatheringCount = knownSameDayGatheringCount(person, job: job)
+            if person.job == nil, gatheringCount == 0, person.sameDayGatheringDay != world.day {
+                world.people[i].sameDayGatheringDay = world.day
+                world.people[i].sameDayGatheringCount = 0
+            }
             let excludingGathering = gatheringCount.map { $0 >= Balance.objectsPerWorkday } ?? true
             guard mayHaveSameDayReplacement(person, job: job, houseIndex: h,
                                             gatheringCount: gatheringCount) else { continue }
             let preview = GameEngine(projecting: world)
             preview.world.rng = SplitMix64.derived(seed: world.seed, world.day, Int(truncatingIfNeeded: id))
-            guard preview.stageCompletedSameDayWork(i, job: job) else { continue }
+            if person.job != nil, !preview.stageCompletedSameDayWork(i, job: job) { continue }
             preview.sameDayReplanOpportunityProbe = []
             var previewRescue: [ID: Bool] = [:]
             let previewGap = preview.replanResidentWithWageCheck(
@@ -955,7 +976,7 @@ extension GameEngine {
             world.people[i].sameDayWorkReplanPreviousKind = job.kind
             world.people[i].sameDayWorkReplanOptions = options
             let staged = GameEngine(projecting: world)
-            guard staged.stageCompletedSameDayWork(i, job: job) else { continue }
+            if person.job != nil, !staged.stageCompletedSameDayWork(i, job: job) { continue }
             var rescueDecisions: [ID: Bool] = [:]
             guard staged.replanResidentWithWageCheck(
                 id, previous: Self.replanDescription(job), rescueDecisions: &rescueDecisions,

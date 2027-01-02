@@ -948,6 +948,7 @@ public struct World: Codable, Sendable {
     }
 
     private func didWorkToday(_ person: Person, at building: Building) -> Bool {
+        if person.hasGatheringErrandCredit(at: building.id, on: day) { return true }
         if let gathered = person.afterSchoolGatheringWorked(day: day) { return gathered }
         if person.workedToday || person.schoolAttendedToday == true { return true }
         guard let job = person.job, job.buildingID == building.id, !job.finished,
@@ -1365,7 +1366,10 @@ public struct World: Codable, Sendable {
                 ? (workStateDay == day && ((building.type == .farmPlants || building.type == .farmAnimals)
                     ? building.farmWorkedDay == day
                     : (building.type == .market && building.marketWorkedDay == day) ||
-                        currentWorkers.contains { didWorkToday($0, at: building) }))
+                        currentWorkers.contains { didWorkToday($0, at: building) } ||
+                        people.contains {
+                            !$0.isDead && $0.hasGatheringErrandCredit(at: building.id, on: day)
+                        }))
                 : nil
             let isFarm = building.type == .farmPlants || building.type == .farmAnimals
             let production: [ResourceAmount]? = dailyDataDay != day ? nil : isFarm

@@ -25,7 +25,9 @@ other rules: D-87, D-394).
 - People learn only during that window. Playing in the playground does not
   teach skills (D-87). Adults study only when their household has enough food;
   otherwise they gather or produce food (D-414). Children go to school even
-  when the household has too little food for study (D-972).
+  when the household has too little food for study (D-972). If no other
+  suitable teacher is available, a food-producing adult can teach waiting
+  children instead.
 - School journeys are planned to arrive on time, including earlier breakfast
   and bus travel where needed. On loading an older save after school starts,
   children still at home wait for the next school day rather than leaving
