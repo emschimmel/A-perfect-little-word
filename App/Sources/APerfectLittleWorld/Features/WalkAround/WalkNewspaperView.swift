@@ -102,7 +102,8 @@ struct WalkNewspaperView: View {
                         ForEach(Array(advertisements.enumerated()), id: \.offset) { _, advertisement in
                             let amount = advertisement.amount.formatted(
                                 .number.locale(Locale(identifier: preferences.language.rawValue)))
-                            let product = advertisement.subtype.map { preferences.text("news.item.\($0)") }
+                            let subtype = NewspaperOfferIllustration.subtype(for: advertisement)
+                            let product = subtype.map { preferences.text("news.item.\($0.rawValue)") }
                                 ?? preferences.text("walk.item.\(advertisement.product.rawValue)")
                             let key = advertisement.kind == .offer ? "news.productOffer" : "news.productRequest"
                             let text = advertisement.isQueen == true
@@ -110,7 +111,8 @@ struct WalkNewspaperView: View {
                                                          snapshot.queen.name, amount, product)
                                 : AppLocalization.format(key, language: preferences.language,
                                                          advertisement.houseName, amount, product)
-                            advertisementCard(text)
+                            advertisementCard(text, illustration: advertisement.kind == .offer
+                                              ? NewspaperOfferIllustration.icon(for: advertisement) : nil)
                         }
                     }
                 } else if let advertisements = issue.foodAdvertisements {
@@ -123,7 +125,9 @@ struct WalkNewspaperView: View {
                                 .number.locale(Locale(identifier: preferences.language.rawValue)))
                             let key = advertisement.kind == .offer ? "news.foodOffer" : "news.foodRequest"
                             advertisementCard(AppLocalization.format(key, language: preferences.language,
-                                                                     advertisement.houseName, amount))
+                                                                     advertisement.houseName, amount),
+                                              illustration: advertisement.kind == .offer
+                                                ? .symbol(WalkScavengerItemIcon.symbol(.food)) : nil)
                         }
                     }
                 } else {
@@ -137,14 +141,61 @@ struct WalkNewspaperView: View {
         }
     }
 
-    private func advertisementCard(_ text: String) -> some View {
-        Text(text)
-            .font(.system(.body, design: .serif))
-            .multilineTextAlignment(.center)
+    private func advertisementCard(_ text: String, illustration: NewspaperOfferIllustration.Icon? = nil) -> some View {
+        VStack(spacing: 5) {
+            if let illustration {
+                switch illustration {
+                case .symbol(let name):
+                    Image(systemName: name)
+                        .font(.system(size: 24))
+                        .foregroundStyle(.brown)
+                        .accessibilityHidden(true)
+                case .emoji(let value):
+                    Text(value)
+                        .font(.system(size: 24))
+                        .accessibilityHidden(true)
+                }
+            }
+            Text(text)
+                .font(.system(.body, design: .serif))
+                .multilineTextAlignment(.center)
+        }
             .frame(maxWidth: .infinity, minHeight: 76)
             .padding(10)
             .background(Color(red: 0.98, green: 0.96, blue: 0.90))
             .overlay(Rectangle().stroke(Color.brown.opacity(0.75), lineWidth: 1.5))
+    }
+}
+
+private enum NewspaperOfferIllustration {
+    enum Icon {
+        case symbol(String)
+        case emoji(String)
+    }
+
+    static func subtype(for advertisement: NewspaperAdvertisementView) -> CraftedProductSubtype? {
+        guard let rawValue = advertisement.subtype,
+              let subtype = CraftedProductSubtype(rawValue: rawValue),
+              subtype.itemKind.rawValue == advertisement.product.rawValue else { return nil }
+        return subtype
+    }
+
+    static func icon(for advertisement: NewspaperAdvertisementView) -> Icon {
+        if let subtype = subtype(for: advertisement) {
+            switch subtype {
+            case .chair: return .symbol(WalkScavengerItemIcon.symbol(.furniture))
+            case .bed: return .symbol("bed.double.fill")
+            case .fountain: return .emoji("⛲")
+            case .bucket: return .emoji("🪣")
+            case .bathtub: return .emoji("🛁")
+            case .table, .cupboard, .planks, .fireplace, .countertop:
+                return .symbol("shippingbox.fill")
+            }
+        }
+        // A category icon depicting a chair would misrepresent unknown furniture.
+        guard let kind = VisitorItemKind(rawValue: advertisement.product.rawValue),
+              kind != .furniture else { return .symbol("shippingbox.fill") }
+        return .symbol(WalkScavengerItemIcon.symbol(kind))
     }
 }
 

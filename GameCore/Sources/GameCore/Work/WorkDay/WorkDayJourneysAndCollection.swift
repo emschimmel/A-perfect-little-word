@@ -12,7 +12,9 @@ extension GameEngine {
                             (returningMarketSeller($0) ||
                              ($0.job?.kind == .market && $0.job?.finished == true &&
                               ($0.visitorReturningHome == true ||
-                               $0.residentBusTrip?.purpose == .home)) || $0.job?.divineMarket != nil)
+                               $0.residentBusTrip?.purpose == .home)) ||
+                             ($0.job?.kind == .market && $0.newspaperFoodTrip != nil) ||
+                             $0.job?.divineMarket != nil)
                     }
                 }
                 return old
@@ -28,7 +30,10 @@ extension GameEngine {
                 if let d = world.marketDays?.firstIndex(where: { $0.buildingID == old.buildingID }) {
                     world.marketDays?[d].offers.append(contentsOf: old.offers)
                     if old.offers.contains(where: { offer in
-                        world.people.contains { $0.id == offer.sellerID && $0.job?.divineMarket != nil }
+                        world.people.contains {
+                            $0.id == offer.sellerID &&
+                                ($0.job?.divineMarket != nil || $0.newspaperFoodTrip != nil)
+                        }
                     }), var day = world.marketDays?[d],
                        let market = world.buildings.first(where: { $0.id == day.buildingID }) {
                         recalculateMarketClosing(&day, market: market)
@@ -357,6 +362,10 @@ extension GameEngine {
             send(i, to: home.position, purpose: .home)
             return
         }
+        if person.homeID != nil {
+            world.applyPendingHouseStorageMoods(personID: person.id)
+            if world.failure != nil { return }
+        }
         // D-725: the owner's leftovers are delivered only on physical arrival.
         // TODO(design): recovery when a carrier moves away from the owner
         // household, dies, or cannot complete this journey.
@@ -486,7 +495,7 @@ extension GameEngine {
         recordFarmSettlementWork(i, job: job, qualifies: true)
         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
         world.people[i].carriedResource = kind.resource
-        let relevantSkill = world.people[i].skills.first(where: { $0.skill == job.kind.skill })?.level ?? job.skill
+        let relevantSkill = skill(world.people[i], job.kind.skill)
         world.refreshOverstockMood(personID: world.people[i].id, homeID: world.people[i].homeID, resource: kind.resource, relevantSkillLevel: relevantSkill)
         if kind.resource == .food {
             let foodKind: FoodKind = kind == .wildAnimal ? .meat : .vegetables

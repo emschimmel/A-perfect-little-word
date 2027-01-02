@@ -77,10 +77,65 @@ extension GameEngine {
             return self.canReachSchool(from: house.position, to: school.position,
                                        departingAt: max(world.minute, departure))
         }
-        let neededFoodSellers = neededFoodSellerIDs()
-        let farmMaterialSellers = villageFoodShortage(plannedFoodSellers: neededFoodSellers)
+        // D-972 supersedes D-414's household-food gate for children only.
+        let children = world.people.filter { person in
+            guard !person.isDead, !hasOngoingSpecialWork(person),
+                  person.divineSleeping != true, person.kind == .child,
+                  world.houses.contains(where: { $0.id == person.homeID }) else { return false }
+            return schools.contains { canReachSchool(person, $0) }
+        }.map(\.id).sorted()
+        var neededFoodSellers = neededFoodSellerIDs()
+        var farmMaterialSellers = villageFoodShortage(plannedFoodSellers: neededFoodSellers)
             ? [] : neededFarmMaterialSellerIDs(excluding: neededFoodSellers)
+        // D-978: reserve a reachable teacher before food and construction
+        // reservations can consume every candidate.
+        var priorityTeacher: (personID: ID, schoolID: ID)?
+        if world.queenFocus == .moreResidents, !children.isEmpty {
+            func childCanAttend(_ candidateSchool: World.Building) -> Bool {
+                world.people.contains { children.contains($0.id) && canReachSchool($0, candidateSchool) }
+            }
+            let orderedTeachers = world.people.filter { person in
+                !person.isDead && person.pregnancyDueDay == nil && person.job?.kind == .teacher &&
+                    person.job?.finished == false &&
+                    person.job?.divineSchool.map { $0.firstSchoolDay <= world.day } == true
+            }
+            let alreadyTeachingChildren = orderedTeachers.contains { teacher in
+                schools.contains { $0.id == teacher.job?.buildingID && childCanAttend($0) }
+            }
+            if !alreadyTeachingChildren {
+                var candidates: [(person: World.Person, school: World.Building)] = []
+                for candidateSchool in schools where childCanAttend(candidateSchool) {
+                    let occupied = orderedTeachers.filter { $0.job?.buildingID == candidateSchool.id }.count
+                    guard occupied < Balance.workerCapacity(level: candidateSchool.level) else { continue }
+                    for person in world.people {
+                        guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
+                              person.divineSleeping != true, !hasOngoingSpecialWork(person),
+                              !returningMarketSeller(person), !returningVisitorOrder(person),
+                              !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .teacher),
+                              canReachSchool(person, candidateSchool) else { continue }
+                        candidates.append((person, candidateSchool))
+                    }
+                }
+                if let selected = candidates.sorted(by: {
+                    let aFood = neededFoodSellers.contains($0.person.id)
+                    let bFood = neededFoodSellers.contains($1.person.id)
+                    if aFood != bFood { return !aFood }
+                    let a = skill($0.person, .teaching), b = skill($1.person, .teaching)
+                    if a != b { return a > b }
+                    if $0.person.id != $1.person.id { return $0.person.id < $1.person.id }
+                    return $0.school.id < $1.school.id
+                }).first {
+                    priorityTeacher = (selected.person.id, selected.school.id)
+                    let reserved = Set([selected.person.id])
+                    neededFoodSellers = neededFoodSellerIDs(excluding: reserved)
+                    farmMaterialSellers = villageFoodShortage(plannedFoodSellers: neededFoodSellers)
+                        ? [] : neededFarmMaterialSellerIDs(excluding: neededFoodSellers, reserved: reserved)
+                }
+            }
+        }
         let neededSellers = neededFoodSellers.union(farmMaterialSellers)
+        let teacherReservation = Set(priorityTeacher.map { [$0.personID] } ?? [])
+        let builderReservations = neededSellers.union(teacherReservation)
         let neededSellerHomes = Set(world.people.filter { neededSellers.contains($0.id) }.compactMap(\.homeID))
         // D-784: a viable urgent farm precedes housing; otherwise an eligible
         // full household may prioritize creating room for children.
@@ -91,35 +146,35 @@ extension GameEngine {
             priorityProjectID = builder.projectID
         }
         if priorityBuilderID == nil, urgentFarmConstruction(),
-           let builder = firstFarmPriorityBuilder(excluding: neededSellers, prohibitions: prohibitions, urgent: true) {
+           let builder = firstFarmPriorityBuilder(excluding: builderReservations, prohibitions: prohibitions, urgent: true) {
             priorityBuilderID = builder.personID
             priorityProjectID = builder.projectID
         }
         if priorityBuilderID == nil, !villageFoodShortage(),
-           let builder = queenResidentPriorityBuilder(excluding: neededSellers, prohibitions: prohibitions) {
+           let builder = queenResidentPriorityBuilder(excluding: builderReservations, prohibitions: prohibitions) {
             priorityBuilderID = builder.personID
             priorityProjectID = builder.projectID
         }
         let independenceConstruction = independenceConstructionRequested()
         if priorityBuilderID == nil,
            let builder = priorityHousingBuilder(independenceConstruction: independenceConstruction,
-                                                neededSellers: neededSellers, prohibitions: prohibitions) {
+                                                neededSellers: builderReservations, prohibitions: prohibitions) {
             priorityBuilderID = builder.personID
             priorityProjectID = builder.projectID
         }
         if priorityBuilderID == nil, !villageFoodShortage(),
-           let builder = childWishPriorityBuilder(excluding: neededSellers, prohibitions: prohibitions) {
+           let builder = childWishPriorityBuilder(excluding: builderReservations, prohibitions: prohibitions) {
             priorityBuilderID = builder.personID
             priorityProjectID = builder.projectID
         }
         let foodShortage = villageFoodShortage(plannedFoodSellers: neededFoodSellers)
         if priorityBuilderID == nil, !foodShortage,
-           let builder = firstFarmPriorityBuilder(excluding: neededSellers, prohibitions: prohibitions) {
+           let builder = firstFarmPriorityBuilder(excluding: builderReservations, prohibitions: prohibitions) {
             priorityBuilderID = builder.personID
             priorityProjectID = builder.projectID
         }
         if !forecast { world.priorityBuilderRecord = .init(day: world.day, personID: priorityBuilderID) }
-        var reservedForFarm = neededSellers
+        var reservedForFarm = builderReservations
         if let priorityBuilderID { reservedForFarm.insert(priorityBuilderID) }
         var farmGatherers = foodShortage ? [:] : neededFarmMaterialGatherers(excluding: reservedForFarm)
         if let farmer = firstUnworkedFarmWorker(
@@ -128,14 +183,7 @@ extension GameEngine {
         ) {
             farmGatherers[farmer] = .farm
         }
-        var workReservations = neededSellers.union(farmGatherers.keys)
-        // D-972 supersedes D-414's household-food gate for children only.
-        let children = world.people.filter { person in
-            guard !person.isDead, !hasOngoingSpecialWork(person),
-                  person.divineSleeping != true, person.kind == .child,
-                  world.houses.contains(where: { $0.id == person.homeID }) else { return false }
-            return schools.contains { canReachSchool(person, $0) }
-        }.map(\.id).sorted()
+        var workReservations = neededSellers.union(farmGatherers.keys).union(teacherReservation)
         // D-412/D-413: choose among eligible brickmaking students using the
         // saved random generator and a stable candidate order.
         let brickCandidates = world.people.filter { person in
@@ -288,7 +336,9 @@ extension GameEngine {
             return a == b ? $0.id < $1.id : a > b
         }.first?.id
         }
-        var teacherID = orderedTeacher ?? chooseTeacher(learners)
+        var teacherID = orderedTeacher ??
+            (priorityTeacher?.schoolID == school?.id ? priorityTeacher?.personID : nil) ??
+            chooseTeacher(learners)
         if teacherID == nil, !learners.isEmpty, let teacher = chooseTeacher([]) {
             learners.removeAll { $0 == teacher }
             studyChoices[teacher] = nil
@@ -508,6 +558,12 @@ extension GameEngine {
                     Balance.workerCapacity(level: schools.first(where: { $0.id == schoolID })!.level) {
                 classes.append(.init(teacher: teacher.id, school: schoolID, pupils: []))
             }
+        }
+        if let priorityTeacher,
+           !classes.contains(where: { $0.teacher == priorityTeacher.personID }),
+           let prioritySchool = schools.first(where: { $0.id == priorityTeacher.schoolID }),
+           classes.filter({ $0.school == prioritySchool.id }).count < Balance.workerCapacity(level: prioritySchool.level) {
+            classes.append(.init(teacher: priorityTeacher.personID, school: prioritySchool.id, pupils: []))
         }
         if let teacherID, let school, !classes.contains(where: { $0.teacher == teacherID }),
            classes.filter({ $0.school == school.id }).count < Balance.workerCapacity(level: school.level) {

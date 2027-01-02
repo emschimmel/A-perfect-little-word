@@ -1,6 +1,11 @@
 extension GameEngine {
     func prepareIndependencePlans() {
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            if let target = world.people[i].queenResidentPlannedHouseID,
+               !world.houses.contains(where: { $0.id == target }),
+               world.constructionProject(id: target) == nil {
+                world.people[i].queenResidentPlannedHouseID = nil
+            }
             if let target = world.people[i].independenceMood?.plannedHouseID,
                !world.houses.contains(where: { $0.id == target }),
                world.constructionProject(id: target) == nil {
@@ -24,7 +29,8 @@ extension GameEngine {
                       !world.houseContainsKnownCouple(house.id),
                       !world.people.contains(where: {
                           !$0.isDead && $0.id != person.id &&
-                              $0.independenceMood?.plannedHouseID == house.id
+                              ($0.independenceMood?.plannedHouseID == house.id ||
+                               $0.queenResidentPlannedHouseID == house.id)
                       }) else { return false }
                 return house.id == mood.plannedHouseID || world.people.contains {
                     !$0.isDead && $0.kind == .adult && $0.homeID == house.id && $0.sex != person.sex
@@ -61,14 +67,33 @@ extension GameEngine {
             if old?.homeID != home.id || old?.destinationIDs != destinations ||
                 old?.riskInfluence != influence || old?.personalInfluence != Balance.newAdultMoodInfluence ||
                 old?.constructionSite != constructionSite || old?.eligibleBuilderIDs != builders {
-                let leads = (!destinations.isEmpty || constructionSite != nil) &&
-                    Balance.newAdultMoodInfluence > 0 &&
-                    world.rng.nextUnit() < Balance.newAdultMoodInfluence
+                let personal = Balance.newAdultMoodInfluence
+                guard personal.isFinite, (0...1).contains(personal),
+                      influence.village.isFinite, influence.village >= 0,
+                      influence.household.isFinite, influence.household >= 0,
+                      influence.queen.isFinite, influence.queen >= 0 else {
+                    world.simulationError = "Invalid independence-plan influence."
+                    return
+                }
+                let nonQueen = influence.village + influence.household
+                let remaining = max(0, nonQueen - personal)
+                let factor = nonQueen > 0 ? remaining / nonQueen : 0
+                let village = influence.village * factor
+                let household = influence.household * factor
+                let interest: World.IndependenceMood.Plan.Interest?
+                if !destinations.isEmpty || constructionSite != nil {
+                    let roll = world.rng.nextUnit()
+                    interest = roll < personal ? .personal :
+                        roll < personal + village ? .village :
+                        roll < personal + village + household ? .household : .queen
+                } else {
+                    interest = nil
+                }
                 world.people[i].independenceMood?.plan = .init(
                     homeID: home.id, destinationIDs: destinations,
-                    riskInfluence: influence, personalInfluence: Balance.newAdultMoodInfluence,
-                    personalInterestLeads: leads, constructionSite: constructionSite,
-                    eligibleBuilderIDs: builders
+                    riskInfluence: influence, personalInfluence: personal,
+                    personalInterestLeads: interest == .personal, constructionSite: constructionSite,
+                    eligibleBuilderIDs: builders, leadingInterest: interest
                 )
             }
         }
@@ -77,7 +102,7 @@ extension GameEngine {
     func independenceConstructionRequested() -> Bool {
         world.people.contains {
             !$0.isDead && $0.independenceMood?.plannedHouseID == nil &&
-                $0.independenceMood?.plan?.personalInterestLeads == true &&
+                $0.independenceMood?.plan?.isPersonalInterestLeading == true &&
                 $0.independenceMood?.plan?.constructionSite != nil
         }
     }
@@ -90,7 +115,9 @@ extension GameEngine {
                   adultMayMove(man, to: destination),
                   !world.suitableFathers(for: woman, among: [man]).isEmpty else { return false }
             if world.people.contains(where: {
-                !$0.isDead && $0.id != man.id && $0.independenceMood?.plannedHouseID == destination
+                !$0.isDead && $0.id != man.id &&
+                    ($0.independenceMood?.plannedHouseID == destination ||
+                     $0.queenResidentPlannedHouseID == destination)
             }) { return false }
             if (man.wantsOwnHome == true || man.independenceMood != nil) &&
                 (world.houseContainsKnownParent(destination) || world.houseContainsKnownCouple(destination)) {

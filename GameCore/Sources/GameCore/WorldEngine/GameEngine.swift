@@ -400,7 +400,7 @@ public final class GameEngine {
             }
             if !finishSimulationMinute() { break }
             world.refreshChildWishTracking()
-            if world.minute % 60 == 0 { world.refreshMoodTracking() }
+            world.refreshMoodTracking()
         }
         reconcileScavengerBoundary()
         return snapshot
@@ -493,6 +493,8 @@ public final class GameEngine {
 
     private func finishSimulationMinute() -> Bool {
         if !world.gameOver {
+            world.applyPendingHouseStorageMoodsAtHome()
+            if world.failure != nil { return false }
             advanceQueenCourt(); advanceJester(); advanceCoops(); advanceAnimals()
             reconcileFoodWageCredits()
             updateChildSafety(resolveAdoption: false)
@@ -593,6 +595,8 @@ public final class GameEngine {
         finishBuildingUseDay()
         finishFarmCareDay()
         finishConstructionDay()
+        world.finishQueenMarketMoodDay()
+        if world.failure != nil { return false }
         world.queenSpentToday = 0
         world.productSalesYesterday = world.productSalesToday?.day == world.day ? world.productSalesToday : nil
         world.productStockYesterday = completedProductStock
@@ -700,7 +704,6 @@ public final class GameEngine {
 
     private func meal(isBreakfast: Bool, queenAlreadyFed: Bool = false,
                       householdIDs: Set<ID>? = nil) {
-        world.refreshHouseholdFoodMood() // D-823
         func includesHousehold(_ id: ID) -> Bool {
             householdIDs?.contains(id) ?? true
         }
@@ -721,11 +724,22 @@ public final class GameEngine {
         let fairEaten = isBreakfast ? Set<ID>() : Set(world.people.filter {
             $0.fairMealDay == world.day && !$0.isDead
         }.map(\.id))
-        // D-828: eating out gives the dining household a full-day positive mood boost.
+        // Old saves may contain a completed meal whose mood boost was deferred
+        // until dinner. Newly completed meals record it at the restaurant.
         if !isBreakfast {
-            for booking in restaurantBookings where booking.phase == .eaten {
-                for personID in booking.personIDs {
-                    world.registerRestaurantMoodBoost(personID: personID)
+            for var plan in world.allRestaurantBreakfastPlans where plan.day == world.day {
+                var changed = false
+                for index in plan.bookings.indices where plan.bookings[index].phase == .eaten &&
+                    plan.bookings[index].moodBoostRecorded != true {
+                    for personID in plan.bookings[index].personIDs.sorted() {
+                        world.registerRestaurantMoodBoost(personID: personID)
+                    }
+                    plan.bookings[index].moodBoostRecorded = true
+                    changed = true
+                }
+                if changed {
+                    world.refreshMoodTracking()
+                    world.updateRestaurantBreakfastPlan(plan)
                 }
             }
         }
@@ -896,16 +910,15 @@ public final class GameEngine {
     func applyMealOutcome(_ index: Int, served: Bool) {
         if served {
             // D-823: eating recovers hunger mood.
-            world.registerMoodBoost(personID: world.people[index].id)
             if world.people[index].missedMeals > 0 {
                 world.people[index].missedMeals = 0
+                world.refreshMoodTracking()
                 emit(.starvationRecovery, severity: .normal, person: world.people[index])
             }
             return
         }
         world.people[index].missedMeals += 1
-        // D-823: missed meal gives negative mood.
-        world.registerMoodPenalty(personID: world.people[index].id)
+        world.refreshMoodTracking()
         let person = world.people[index]
         if person.missedMeals >= Balance.fatalMissedMeals {
             guard handleDeathInventory(index) else { return }

@@ -170,7 +170,7 @@ extension GameEngine {
             for person in world.people where !person.isDead {
                 world.registerMoodBoost(personID: person.id, durationMinutes: Balance.minutesPerDay)
             }
-            world.registerQueenMoodBoost(durationMinutes: Balance.minutesPerDay)
+            world.registerQueenFeastMood()
             emit(.feastStarted, severity: .normal, details: [
                 .init(key: "day", text: nil, number: world.day, entityID: nil),
                 .init(key: "stallCount", text: nil, number: stalls.count, entityID: nil),

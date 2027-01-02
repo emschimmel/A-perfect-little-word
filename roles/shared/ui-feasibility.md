@@ -9,6 +9,13 @@ clock, popovers and inspector; inspect the installed SDK and toolchain.
 The API check ran on the planning Mac. The front-end Mac is macOS 14+; Xcode is not used (D-400),
 so its visual checks are done by running the built `.app`.
 
+## Contract v99 (worker task details)
+
+The worker table can show the assigned construction target and craft product
+using optional snapshot fields and existing localized product names. Older
+snapshots may lack these details. LAN protocol 51 requires v99; interactive
+and compatibility validation remain open.
+
 ## Contract v98 (household influence distribution)
 
 The engine projects D-944 fractions per house. App and web display the same

@@ -215,7 +215,17 @@ extension GameEngine {
                       pupilJob.buildingID == school.id,
                       let study = pupilJob.studySkill,
                       let pupilArrival = arrivalOffset(world.people[pupilIndex], at: school) else { continue }
+                world.refreshWorkConditionMood(personIndex: teacherIndex, relevantSkillLevel: teacherSkill,
+                                               buildingLevel: school.level)
                 let minutes = 1 - max(teacherArrival, pupilArrival)
+                let moodMinutes = minutes * world.moodTeacherBonusMultiplier(
+                    teacherID: teacherID, studySkill: study)
+                let pupilMoodMinutes = moodMinutes * world.moodLearningMultiplier(for: pupilID)
+                guard moodMinutes.isFinite, moodMinutes >= 0,
+                      pupilMoodMinutes.isFinite, pupilMoodMinutes >= 0 else {
+                    world.simulationError = "Invalid teacher mood credit for resident \(teacherID)."
+                    return
+                }
                 taughtMinutes = max(taughtMinutes, minutes)
                 let divine = job.divineSchool != nil || pupilJob.divineSchool != nil
                 recordedPupils.insert(pupilID)
@@ -230,16 +240,33 @@ extension GameEngine {
                         $0.schoolID == school.id && $0.teacherID == teacherID &&
                         $0.pupilID == pupilID && $0.studySkill == study &&
                         $0.teacherSkill == teacherSkill && $0.schoolLevel == school.level &&
+                        $0.teacherMoodMinutes != nil && $0.pupilMoodMinutes != nil &&
                         ($0.divineLesson == true) == divine
-                    }) {
+                    }), let previousMoodMinutes = entries[existing].teacherMoodMinutes,
+                       let previousPupilMoodMinutes = entries[existing].pupilMoodMinutes {
+                        guard entries[existing].minutes.isFinite, entries[existing].minutes > 0,
+                              previousMoodMinutes.isFinite, previousMoodMinutes >= 0,
+                              previousPupilMoodMinutes.isFinite, previousPupilMoodMinutes >= 0 else {
+                            world.simulationError = "Invalid saved school lesson credit for resident \(pupilID)."
+                            return
+                        }
                         entries[existing].minutes += minutes
+                        entries[existing].teacherMoodMinutes = previousMoodMinutes + moodMinutes
+                        entries[existing].pupilMoodMinutes = previousPupilMoodMinutes + pupilMoodMinutes
+                        guard entries[existing].minutes.isFinite,
+                              entries[existing].teacherMoodMinutes?.isFinite == true,
+                              entries[existing].pupilMoodMinutes?.isFinite == true else {
+                            world.simulationError = "School lesson credit overflow for resident \(pupilID)."
+                            return
+                        }
                         entries[existing].lastLessonMinute = world.minute
                     } else {
                         entries.append(.init(day: world.day, schoolID: school.id,
                                              teacherID: teacherID, pupilID: pupilID,
                                              studySkill: study, teacherSkill: teacherSkill,
                                              schoolLevel: school.level, minutes: minutes,
-                                             lastLessonMinute: world.minute, divineLesson: divine))
+                                             lastLessonMinute: world.minute, divineLesson: divine,
+                                             teacherMoodMinutes: moodMinutes, pupilMoodMinutes: pupilMoodMinutes))
                     }
                     world.people[index].schoolLessonAttendance = entries
                     world.people[index].schoolPencilTarget = .init(
@@ -283,11 +310,12 @@ extension GameEngine {
                 $0.day == world.day && $0.pupilID == person.id && $0.minutes > 0
             }
             guard !entries.isEmpty else { continue }
-            var totals: [(skill: Skill, progress: Double)] = []
+            var totals: [(skill: Skill, legacy: Double, recorded: Double)] = []
             for entry in entries {
                 guard entry.minutes.isFinite, entry.minutes > 0,
                       entry.teacherSkill >= 0, entry.teacherSkill <= Balance.maximumWorkSkill,
-                      entry.schoolLevel >= Balance.starterLevel else {
+                      entry.schoolLevel >= Balance.starterLevel,
+                      entry.pupilMoodMinutes == nil || entry.teacherMoodMinutes != nil else {
                     world.simulationError = "Invalid saved divine school participation."
                     return
                 }
@@ -295,9 +323,19 @@ extension GameEngine {
                 let bonus = Double(Balance.schoolProgressPerBuildingLevel) *
                     (Double(entry.schoolLevel) - Double(Balance.starterLevel))
                 let rate = Double(Balance.schoolProgressPerLevel) + Double(entry.teacherSkill) + bonus
+                let moodMinutes = entry.teacherMoodMinutes ?? entry.minutes *
+                    world.moodTeacherBonusMultiplier(teacherID: entry.teacherID, studySkill: entry.studySkill)
+                guard moodMinutes.isFinite, moodMinutes >= 0 else {
+                    world.simulationError = "Invalid saved teacher mood credit."
+                    return
+                }
+                let weightedMinutes = entry.pupilMoodMinutes ?? moodMinutes
+                guard weightedMinutes.isFinite, weightedMinutes >= 0 else {
+                    world.simulationError = "Invalid saved pupil mood credit."
+                    return
+                }
                 var amount = Balance.residentFullDayXP * rate /
-                    Double(Balance.schoolProgressPerLevel) * entry.minutes / duration
-                amount *= world.moodTeacherBonusMultiplier(teacherID: entry.teacherID, studySkill: entry.studySkill) // D-823
+                    Double(Balance.schoolProgressPerLevel) * weightedMinutes / duration
                 if let teacher = world.people.first(where: { $0.id == entry.teacherID }) {
                     amount *= world.fairWorkMultiplier(for: teacher, recordedWork: true) // D-894
                 }
@@ -306,17 +344,27 @@ extension GameEngine {
                     return
                 }
                 if let target = totals.firstIndex(where: { $0.skill == entry.studySkill }) {
-                    totals[target].progress += amount
+                    if entry.pupilMoodMinutes == nil {
+                        totals[target].legacy += amount
+                    } else {
+                        totals[target].recorded += amount
+                    }
                 } else {
-                    totals.append((skill: entry.studySkill, progress: amount))
+                    totals.append((skill: entry.studySkill,
+                                   legacy: entry.pupilMoodMinutes == nil ? amount : 0,
+                                   recorded: entry.pupilMoodMinutes == nil ? 0 : amount))
                 }
             }
             for total in totals {
-                guard total.progress.isFinite, total.progress >= 0 else {
+                guard total.legacy.isFinite, total.legacy >= 0,
+                      total.recorded.isFinite, total.recorded >= 0 else {
                     world.simulationError = "Divine school progress overflow."
                     return
                 }
-                awardResidentXP(index, skill: total.skill, amount: total.progress, schoolLearning: true)
+                awardResidentXP(index, skill: total.skill, amount: total.legacy, schoolLearning: true)
+                if world.failure != nil { return }
+                awardResidentXP(index, skill: total.skill, amount: total.recorded,
+                                schoolLearning: true, moodAlreadyApplied: true)
                 if world.failure != nil { return }
             }
         }
@@ -389,9 +437,9 @@ extension GameEngine {
         if world.people[index].kind == .child && newLevel >= Balance.adulthoodSkillLevel {
             world.people[index].kind = .adult
             world.people[index].wantsOwnHome = true // D-416; moves resolve at midnight (D-397).
+            world.people[index].queenIndependenceMoodPending = true
             world.beginIndependenceMood(personID: world.people[index].id)
             emit(.adulthood, severity: .normal, person: world.people[index])
-            world.registerQueenMoodBoost(durationMinutes: 360) // D-822: becomes independent (skill 10)
         }
     }
 

@@ -60,6 +60,7 @@ extension GameEngine {
            world.minute < day.closeMinute,
            let home = route(market.position, world.main.position),
            world.minute + Int(ceil(home.minutes)) + Balance.bridgeTransitionMinutes <= Balance.dinnerMinute {
+            world.beginQueenMarketMoodDay()
             day.queenShoppingDone = true
             var units: [(offer: Int, food: FoodKind?)] = []
             for i in day.offers.indices where sellerPresent(day.offers[i], market: market) {
@@ -160,20 +161,15 @@ extension GameEngine {
             }
             // D-822: opportunity = queen at market and something left to buy.
             if totalBuyableValue > 0 {
+                world.recordQueenMarketOpportunity(bought: queenBoughtValue > 0)
+                if world.failure != nil { return }
                 let ratio = Double(queenBoughtValue) / Double(totalBuyableValue)
                 if queenBoughtValue > 0 {
                     let duration: Int
                     if ratio <= 0.33 { duration = 360 }
                     else if ratio <= 0.66 { duration = 720 }
                     else { duration = Balance.minutesPerDay }
-                    world.registerQueenMoodBoost(durationMinutes: duration)
-                    world.queenMarketOpportunityStreakNoBuy = 0
-                } else {
-                    world.queenMarketOpportunityStreakNoBuy = (world.queenMarketOpportunityStreakNoBuy ?? 0) + 1
-                    if (world.queenMarketOpportunityStreakNoBuy ?? 0) >= 2 {
-                        world.registerQueenMoodPenaltyStep() // 1 step down
-                        world.queenMarketOpportunityStreakNoBuy = 0
-                    }
+                    world.registerQueenMoodBoost(durationMinutes: duration, replaceDuration: true)
                 }
             }
             for i in day.offers.indices where day.offers[i].sold > previousSales[i] {
@@ -197,7 +193,7 @@ extension GameEngine {
                   !world.people[i].isDead, world.people[i].job?.kind == .market,
                   world.people[i].job?.buildingID == marketID,
                   world.people[i].job?.finished == false, world.people[i].journey == nil,
-                  world.people[i].residentBusTrip == nil,
+                  world.people[i].residentBusTrip == nil, world.people[i].newspaperFoodTrip == nil,
                   world.people[i].position == market.position else { return nil }
             let arrival = offer.arrivedAt ?? -1
             return arrival < time ? (i, arrival) : nil
@@ -272,11 +268,25 @@ extension GameEngine {
     // sell. All sellers at a closing market leave together (D-354).
     func releaseDepartingMarketSellers() {
         let feast = WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day)
+        // D-817: a newspaper trip owns the traveller and its journey. A
+        // market reservation made meanwhile stays intact until they return
+        // home; closing marks it for ordinary settlement, not diversion.
+        for day in world.marketDays ?? [] where feast || world.minute >= day.closeMinute {
+            for offer in day.offers {
+                guard let i = world.people.firstIndex(where: { $0.id == offer.sellerID }),
+                      !world.people[i].isDead, world.people[i].newspaperFoodTrip != nil,
+                      world.people[i].job?.kind == .market,
+                      world.people[i].job?.divineMarket == nil else { continue }
+                world.people[i].job?.finished = true
+                world.people[i].visitorReturningHome = true
+            }
+        }
         if feast {
             for i in world.people.indices where !world.people[i].isDead &&
                 world.people[i].job?.kind == .market &&
                 world.people[i].job?.divineMarket == nil &&
                 world.people[i].job?.finished == false &&
+                world.people[i].newspaperFoodTrip == nil &&
                 world.people[i].residentBusTrip != nil {
                 world.people[i].job?.finished = true
                 world.people[i].visitorReturningHome = true
@@ -286,7 +296,8 @@ extension GameEngine {
             day.offers.compactMap { offer in
                 guard let i = world.people.firstIndex(where: { $0.id == offer.sellerID }),
                       !world.people[i].isDead, world.people[i].job?.kind == .market,
-                      world.people[i].job?.divineMarket == nil else { return nil }
+                      world.people[i].job?.divineMarket == nil,
+                      world.people[i].newspaperFoodTrip == nil else { return nil }
                 let person = world.people[i]
                 guard offer.remaining > 0 || offer.proceeds > 0 ||
                         person.residentBusTrip != nil ||
@@ -404,6 +415,7 @@ extension GameEngine {
             let person = world.people[i]
             guard !person.isDead, person.job?.kind == .market, person.job?.finished == true,
                   person.visitorReturningHome == true, person.residentBusTrip == nil,
+                  person.newspaperFoodTrip == nil,
                   !pendingZeroFractionArrivals.contains(person.id),
                   person.journey == nil, !offered.contains(person.id),
                   let position = person.position,

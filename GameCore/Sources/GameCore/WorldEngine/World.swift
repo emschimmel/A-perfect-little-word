@@ -94,6 +94,9 @@ public struct World: Codable, Sendable {
         // True if either participant was following a divine school order.
         // Optional for attendance recorded before divine lessons existed.
         var divineLesson: Bool? = nil
+        // Weighted at the time of teaching; nil for earlier saved lessons.
+        var teacherMoodMinutes: Double? = nil
+        var pupilMoodMinutes: Double? = nil
     }
 
     struct SchoolPencilTarget: Codable, Sendable {
@@ -468,8 +471,17 @@ public struct World: Codable, Sendable {
     var queenCourt: QueenCourt? = nil
     // D-824: temporary positive mood boost expiry (absolute minute). Nil in older saves.
     var queenMoodBoostUntilMinute: Int? = nil
+    // A positive step from angry is neutral rather than immediately happy.
+    var queenMoodNeutralBoostUntilMinute: Int? = nil
     // D-822: consecutive opportunity days with buyRatio == 0.
     var queenMarketOpportunityStreakNoBuy: Int? = nil
+    struct QueenMarketMoodDay: Codable, Sendable {
+        var day: Int
+        var hadOpportunity: Bool
+        var bought: Bool
+        var legacy: Bool
+    }
+    var queenMarketMoodDay: QueenMarketMoodDay? = nil
     var queenMoodPenaltyUntilMinute: Int? = nil
     struct CastleBridge: Codable, Sendable {
         var state: DrawbridgeState = .closed
@@ -1240,6 +1252,26 @@ public struct World: Codable, Sendable {
         let productionToday = dailyDataDay == day ? person.productionToday : nil
         let workplaceID: ID? = person.isDead || feastStall != nil ? nil : workplace?.id
         let workplaceName: String? = person.isDead || feastStall != nil ? nil : workplace?.name
+        let constructionTargetName: String?
+        let craftingProduct: VisitorItemKind?
+        if !person.isDead, feastStall == nil, let job = person.job, !job.finished {
+            if job.kind == .builder, let targetID = job.buildingID {
+                constructionTargetName = houses.first(where: { $0.id == targetID })?.name ??
+                    buildings.first(where: { $0.id == targetID })?.name ??
+                    constructionProject(id: targetID)?.building.name
+            } else {
+                constructionTargetName = nil
+            }
+            if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
+                let raw = job.productFarmItem?.rawValue ?? job.productTool?.rawValue ?? job.product?.rawValue
+                craftingProduct = raw.flatMap(VisitorItemKind.init(rawValue:))
+            } else {
+                craftingProduct = nil
+            }
+        } else {
+            constructionTargetName = nil
+            craftingProduct = nil
+        }
         let studyTarget: Skill? = person.job?.kind == .student ? person.job?.studySkill : nil
         let currentPosition: GridPoint? = isOutdoors ? (feastStallPosition ?? person.position) : nil
         let umbrella = isOutdoors && (weather == .rain || weather == .storm)
@@ -1284,7 +1316,8 @@ public struct World: Codable, Sendable {
             knownSiblingID: person.immigrantSibling?.siblingID,
             knownFamilyHomeID: person.birthHomeID ?? person.immigrantSibling?.familyHomeID,
             knownAdoptiveHomeID: person.adoptiveHomeID,
-            fairSouvenir: fairSouvenir)
+            fairSouvenir: fairSouvenir, constructionTargetName: constructionTargetName,
+            craftingProduct: craftingProduct)
     }
 
     func activeImmigrantLanguage(_ language: String?, arrivalDay: Int?) -> String? {
@@ -1551,7 +1584,7 @@ public struct World: Codable, Sendable {
                 stalls: stalls, mealPurchases: purchases,
                 queenPosition: state.queenPosition, jesterPosition: state.jesterPosition)
         }()
-        var result = WorldSnapshot(schemaVersion: 98, villageName: villageName, queenGoodMood: queenGoodMood,
+        var result = WorldSnapshot(schemaVersion: 99, villageName: villageName, queenGoodMood: queenGoodMood,
             immigrationEnabled: immigrationNextArrivalDay != nil, generalRiskLevel: generalRiskLevel ?? 0, day: day,
             dayProgress: Double(minute) / Double(Balance.minutesPerDay), isPaused: false, speed: 1,
             season: seasonView, roads: StarterLayout.sorted(Set(roads)), squareCells: StarterLayout.sorted(Set(squareCells)), workers: workerViews, houses: houseViewsWithDailyData, buildings: buildingViews,

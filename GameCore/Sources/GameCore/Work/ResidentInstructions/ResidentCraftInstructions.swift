@@ -237,7 +237,11 @@ extension GameEngine {
         if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
             return .failure(.unsupportedInterruption)
         }
-        return residentCraftWork(residentID: residentID, kind: task.kind)
+        let result = residentCraftWork(residentID: residentID, kind: task.kind)
+        if case .success = result {
+            world.registerMoodPenalty(personID: residentID)
+        }
+        return result
     }
 
     private struct CraftOrder {

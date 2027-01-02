@@ -45,7 +45,8 @@ extension GameEngine {
                 world.simulationError = "Divine craft work-minute counter overflow for resident \(world.people[i].id)."
                 continue
             }
-            let mood = workMultiplier ?? world.moodProductionMultiplier(for: person)
+            refreshResidentWorkConditionMood(i, skill: job.kind.skill, workplaceID: workplace.id)
+            let mood = workMultiplier ?? world.moodProductionMultiplier(for: world.people[i])
             let weighted = (order.moodWeightedMinutes ?? Double(max(0, workedMinutes - 1))) + mood
             let output = Double(job.output) * weighted / Double(Balance.visitorCraftingBatchMinutes)
             guard mood.isFinite, mood >= 0, weighted.isFinite, weighted >= 0,

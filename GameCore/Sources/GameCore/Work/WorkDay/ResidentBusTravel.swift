@@ -426,14 +426,16 @@ extension GameEngine {
             let applied: Bool
             switch instruction {
             case .work(let option):
-                switch staged.issueScavengerResidentWorkInstruction(residentID: world.people[i].id, option: option) {
+                switch staged.executeScavengerResidentWorkInstruction(
+                    residentID: world.people[i].id, option: option, applyMoodPenalty: false
+                ) {
                 case .success(let result):
                     applied = result.outcome == .ordered || result.outcome == .residentDied
                 case .failure:
                     applied = false
                 }
             case .home:
-                if case .success = staged.visitorSendResidentHome(residentID: world.people[i].id) {
+                if case .success = staged.executeVisitorSendResidentHome(residentID: world.people[i].id) {
                     applied = true
                 } else {
                     applied = false

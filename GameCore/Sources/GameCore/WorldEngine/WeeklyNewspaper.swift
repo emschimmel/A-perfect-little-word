@@ -48,10 +48,8 @@ extension GameEngine {
                                             kind: .request, product: product, subtype: subtype,
                                             amount: needed))
                 }
-                let reserve = product == .food ? adultLearningFoodTarget(house) :
-                    (world.effectiveRisk(for: house) < Double(Balance.riskMaximum)
-                        ? min(Balance.newspaperNonFoodGiftReserve, stock) : 0)
-                var offer = max(0, stock - reserve)
+                var offer = newspaperHouseholdSurplus(house, residents: residents,
+                                                      product: product, stock: stock, beforeBreakfast: true)
                 if product == .food, offer > 0 {
                     guard let index = world.houses.firstIndex(where: { $0.id == house.id }),
                           let food = houseFoodInventory(at: index),
@@ -67,12 +65,23 @@ extension GameEngine {
                                             amount: offer))
                 }
             }
-            if let foodRequest = candidates.first(where: { $0.kind == .request && $0.product == .food }) {
-                advertisements.append(foodRequest)
-            } else if !candidates.isEmpty {
-                var rng = SplitMix64.derived(seed: world.seed ^ 0x4E45_5753_4144_5301,
-                                             world.day, Int(house.id))
-                advertisements.append(candidates[Int.random(in: candidates.indices, using: &rng)])
+            // The latest designer choice supersedes D-976: select at most one
+            // request and one offer independently, keeping the catalogue order.
+            var rng = SplitMix64.derived(seed: world.seed ^ 0x4E45_5753_4144_5301,
+                                         world.day, Int(house.id))
+            let requests = candidates.indices.filter { candidates[$0].kind == .request }
+            let offers = candidates.indices.filter { candidates[$0].kind == .offer }
+            var selected: [Int] = []
+            if let foodRequest = requests.first(where: { candidates[$0].product == .food }) {
+                selected.append(foodRequest)
+            } else if !requests.isEmpty {
+                selected.append(requests[Int.random(in: requests.indices, using: &rng)])
+            }
+            if !offers.isEmpty {
+                selected.append(offers[Int.random(in: offers.indices, using: &rng)])
+            }
+            for index in selected.sorted() {
+                advertisements.append(candidates[index])
             }
         }
         for product in products {
@@ -98,6 +107,34 @@ extension GameEngine {
             }
         }
         return advertisements
+    }
+
+    func newspaperHouseholdSurplus(_ house: World.House, residents: [World.Person],
+                                  product: NewspaperAdvertisedProduct, stock: Int,
+                                  beforeBreakfast: Bool) -> Int {
+        let breakfast = beforeBreakfast ? newspaperBreakfastNeed(residents, stock: 0) : 0
+        if product == .food {
+            let afterBreakfast = max(0, stock - breakfast)
+            return max(0, afterBreakfast - adultLearningFoodTarget(house))
+        }
+
+        var reserve = world.effectiveRisk(for: house) < Double(Balance.riskMaximum)
+            ? min(Balance.newspaperNonFoodGiftReserve, stock) : 0
+        let upgrade = upgradeRequirements(house)
+        switch product {
+        case .wood: reserve = max(reserve, upgrade?.wood ?? 0)
+        case .iron: reserve = max(reserve, upgrade?.iron ?? 0)
+        case .bricks: reserve = max(reserve, upgrade?.bricks ?? 0)
+        case .stone: reserve = max(reserve, craftStoneReserve(house))
+        case .shovel, .pencil, .pickaxe, .gun:
+            if let tool = World.ToolKind(rawValue: product.rawValue) {
+                reserve = max(reserve, residents.filter { needsTool(tool, person: $0) }.count)
+            }
+        // TODO(design): Which other non-food household needs require a reserve?
+        // MarketPreparation has the same unresolved question.
+        default: break
+        }
+        return max(0, stock - reserve)
     }
 
     private func newspaperBreakfastNeed(_ residents: [World.Person], stock: Int) -> Int {

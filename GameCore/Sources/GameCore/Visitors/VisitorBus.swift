@@ -10,6 +10,15 @@ public struct VisitorBusPreview: Codable, Equatable, Sendable {
     public let stops: [BusStopView]
     public let route: [GridPoint]
     public let arrivalMinutes: Double
+    public var timetable: [VisitorBusArrival]? = nil
+    public var timetableDay: Int? = nil
+    public var timetableMinute: Int? = nil
+    public var timetableComplete: Bool? = nil
+}
+
+public struct VisitorBusArrival: Codable, Equatable, Sendable {
+    public let buildingID: ID
+    public let minutes: Double
 }
 
 public struct RemoteVisitorBusAction: Codable, Equatable, Sendable {
@@ -197,10 +206,79 @@ extension GameEngine {
                         offsetX: $0.offsetX, offsetY: $0.offsetY,
                         isStation: $0.buildingID == 0)
         }
-        func result(_ minutes: Double) -> Result<VisitorBusPreview, VisitorBusError> {
-            .success(.init(stops: views, route: route, arrivalMinutes: minutes))
+        func result(_ minutes: Double, remaining: ArraySlice<BusRoute.Leg>,
+                    wait: Double, atStation: Bool = false,
+                    newRound: Bool = false) -> Result<VisitorBusPreview, VisitorBusError> {
+            var preview = VisitorBusPreview(stops: views, route: route, arrivalMinutes: minutes)
+            var arrivals = [VisitorBusArrival(buildingID: originStopID, minutes: minutes)]
+            var elapsed = minutes + wait
+            var legs = Array(remaining)
+            var needsDeparture = atStation
+            var stopWait = newRound ? Balance.busStopWaitMinutes : service.activeStopWaitMinutes
+            var completed = false
+            var completedRound = false
+            func day(at time: Double) -> Int? {
+                guard time.isFinite, time >= 0,
+                      let offset = Int(exactly: floor((Double(world.minute) + time) /
+                                                      Double(Balance.minutesPerDay))) else { return nil }
+                let (day, overflow) = world.day.addingReportingOverflow(offset)
+                return overflow ? nil : day
+            }
+            guard let arrivalDay = day(at: minutes) else { return .success(preview) }
+            if WorldCalendar.isFeastDay(day: arrivalDay) {
+                if minutes > 0 && (arrivalDay != world.day || service.phase != .travelling ||
+                    !service.legs.indices.contains(service.legIndex) ||
+                    (service.legs[service.legIndex].destinationBuildingID ?? 0) != originStopID) {
+                    return .success(preview)
+                }
+                completed = true
+            }
+            while !completed {
+                if needsDeparture {
+                    guard let departureDay = day(at: elapsed),
+                          !WorldCalendar.isFeastDay(day: departureDay) else { break }
+                    let next: [BusRoute.Leg]
+                    do { next = try planNextRound() }
+                    catch { return .success(preview) }
+                    if world.fairResidentMovementBoundary?.stopsBusDeparture(legs: next) == true { break }
+                    let atStationMinute = Double(world.minute) + ceil(elapsed)
+                    let offset = Double(busIndex * 30)
+                    let departure = ceil((atStationMinute - offset) / 60) * 60 + offset
+                    elapsed = ceil(elapsed) + max(0, departure - atStationMinute)
+                    guard let day = day(at: elapsed), !WorldCalendar.isFeastDay(day: day) else { break }
+                    legs = next
+                    needsDeparture = false
+                    stopWait = Balance.busStopWaitMinutes
+                }
+                guard !legs.isEmpty else { break }
+                for leg in legs {
+                    elapsed += leg.travelMinutes
+                    let id = leg.destinationBuildingID ?? 0
+                    if id == originStopID {
+                        completedRound = true
+                        completed = true
+                        break
+                    }
+                    guard let arrivalDay = day(at: elapsed) else { return .success(preview) }
+                    arrivals.append(.init(buildingID: id, minutes: elapsed))
+                    if WorldCalendar.isFeastDay(day: arrivalDay) { completed = true; break }
+                    if leg.destinationBuildingID == nil {
+                        needsDeparture = true
+                        break
+                    }
+                    elapsed += Double(stopWait)
+                }
+                if !needsDeparture { completed = true }
+            }
+            preview.timetable = arrivals
+            preview.timetableDay = world.day
+            preview.timetableMinute = world.minute
+            preview.timetableComplete = completedRound
+            return .success(preview)
         }
-        if originStopID == 0 && service.phase == .parked { return result(0) }
+        if originStopID == 0 && service.phase == .parked {
+            return result(0, remaining: [], wait: 0, atStation: true)
+        }
         var elapsed = 0.0
         if service.phase != .parked {
             guard service.legs.indices.contains(service.legIndex) else {
@@ -208,7 +286,8 @@ extension GameEngine {
             }
             if service.phase == .waiting {
                 if service.legs[service.legIndex].destinationBuildingID == originStopID {
-                    return result(0)
+                    return result(0, remaining: service.legs.dropFirst(service.legIndex + 1),
+                                  wait: service.waitRemaining)
                 }
                 elapsed = service.waitRemaining
             }
@@ -227,7 +306,11 @@ extension GameEngine {
                     elapsed += leg.travelMinutes
                 }
                 if leg.destinationBuildingID == originStopID ||
-                    (originStopID == 0 && leg.destinationBuildingID == nil) { return result(elapsed) }
+                    (originStopID == 0 && leg.destinationBuildingID == nil) {
+                    return result(elapsed, remaining: service.legs.dropFirst(index + 1),
+                                  wait: leg.destinationBuildingID == nil ? 0 : Double(service.activeStopWaitMinutes),
+                                  atStation: leg.destinationBuildingID == nil)
+                }
                 if leg.destinationBuildingID != nil { elapsed += Double(service.activeStopWaitMinutes) }
             }
         }
@@ -245,9 +328,12 @@ extension GameEngine {
                 route.append(contentsOf: route.last == leg.points.first ? leg.points.dropFirst() : leg.points[...])
             }
         }
-        for leg in nextRound {
+        for (index, leg) in nextRound.enumerated() {
             elapsed += leg.travelMinutes
-            if leg.destinationBuildingID == originStopID { return result(elapsed) }
+            if leg.destinationBuildingID == originStopID {
+                return result(elapsed, remaining: nextRound.dropFirst(index + 1),
+                              wait: Double(Balance.busStopWaitMinutes), newRound: true)
+            }
             if leg.destinationBuildingID != nil { elapsed += Double(Balance.busStopWaitMinutes) }
         }
         return .failure(.stopUnavailable)

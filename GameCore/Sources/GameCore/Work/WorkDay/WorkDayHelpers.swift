@@ -10,6 +10,13 @@ extension GameEngine {
         let person = world.people[personIndex]
         let house = world.houses[houseIndex]
         let accelerated = (world.acceleratedChildIDs ?? []).contains(person.id)
+        let queenResidentSubject: Skill?
+        if case let .educate(childID, subject)? = house.queenResidentPlan?.housingChoice,
+           childID == person.id, house.queenResidentPlan?.interest == .queen {
+            queenResidentSubject = subject
+        } else {
+            queenResidentSubject = nil
+        }
         let broad = educationPrefersBreadth(personIndex: personIndex, houseIndex: houseIndex)
         let interest = world.people[personIndex].educationPlan?.interest
         let householdInterest = interest == .household
@@ -38,7 +45,7 @@ extension GameEngine {
             $0.level == $1.level ? $0.skill.rawValue < $1.skill.rawValue : $0.level < $1.level
         }
         let hasChoice = ordered.first?.skill != ordered.last?.skill
-        let queenAccelerating = accelerated ||
+        let queenAccelerating = accelerated || queenResidentSubject != nil ||
             (!broad && world.strictness == .extremelyStrict && hasChoice &&
              (forecast ? world.strictness : queenDecisionStrictness()) == .extremelyStrict)
         let householdAccelerating = householdInterest && risk == Balance.riskMaximum
@@ -50,7 +57,9 @@ extension GameEngine {
         }
         let tied = sorted.first.map { first in sorted.filter { $0.level == first.level } } ?? []
         let chosen: Skill
-        if !childChoice && mood == .neutral && !queenAccelerating && !householdAccelerating && sorted.count > 1 {
+        if let queenResidentSubject, candidates.contains(where: { $0.skill == queenResidentSubject }) {
+            chosen = queenResidentSubject
+        } else if !childChoice && mood == .neutral && !queenAccelerating && !householdAccelerating && sorted.count > 1 {
             chosen = sorted[Int.random(in: sorted.indices, using: &world.rng)].skill
         } else if childChoice && tied.count > 1 {
             chosen = tied[Int.random(in: tied.indices, using: &world.rng)].skill
@@ -207,7 +216,7 @@ extension GameEngine {
 
     // D-405/D-431: reserve an actual seller before scheduling school or work
     // when food is needed or a household must earn money to buy it.
-    func neededFoodSellerIDs() -> Set<ID> {
+    func neededFoodSellerIDs(excluding reserved: Set<ID> = []) -> Set<ID> {
         let buyers = world.houses.indices.filter { index in
             let house = world.houses[index]
             return house.food < max(householdDailyFoodNeed(house), queenResidentFoodTarget(house)) &&
@@ -236,7 +245,9 @@ extension GameEngine {
                   outward <= Double(Balance.workStartMinute - departure),
                   marketCommonReturnDeparture(from: market.position, homes: [house.position],
                                               earliest: Balance.workStartMinute) != nil else { continue }
-            guard let seller = eligibleMarketSellers(for: house.id).first else { continue }
+            guard let seller = eligibleMarketSellers(for: house.id).first(where: {
+                !reserved.contains($0.id)
+            }) else { continue }
             if needsFoodMoney && house.food < householdDailyFoodNeed(house) {
                 let foodAvailable = world.houses.indices.contains {
                     $0 != index && reachableMarketFoodOfferAmount($0) > 0
@@ -265,7 +276,7 @@ extension GameEngine {
 
     /// Reserve sellers for surplus inputs needed to build the first farm.
     /// Food sellers remain first and a household still supplies at most one.
-    func neededFarmMaterialSellerIDs(excluding foodSellers: Set<ID>) -> Set<ID> {
+    func neededFarmMaterialSellerIDs(excluding foodSellers: Set<ID>, reserved: Set<ID> = []) -> Set<ID> {
         guard let missing = firstFarmMaterialShortfall() else { return [] }
         var sellers = Set<ID>()
         var needed: [ResourceKind: Int] = [.wood: missing.wood, .iron: missing.iron, .stone: missing.stone]
@@ -280,7 +291,9 @@ extension GameEngine {
                   outward <= Double(Balance.workStartMinute - departure),
                   marketCommonReturnDeparture(from: market.position, homes: [house.position],
                                               earliest: Balance.workStartMinute) != nil else { continue }
-            guard let seller = eligibleMarketSellers(for: house.id).first else { continue }
+            guard let seller = eligibleMarketSellers(for: house.id).first(where: {
+                !reserved.contains($0.id)
+            }) else { continue }
             sellers.insert(seller.id)
             needed[resource] = max(0, (needed[resource] ?? 0) - amount)
         }

@@ -138,6 +138,16 @@ extension GameEngine {
                                         index: Int, succeeded: Bool) {
         let booking = plan.bookings[index]
         plan.bookings[index].phase = succeeded ? .eaten : .failed
+        if succeeded {
+            let members = world.people.filter {
+                !$0.isDead && $0.homeID == booking.houseID
+            }.map(\.id).sorted()
+            for id in members {
+                world.registerRestaurantMoodBoost(personID: id)
+            }
+            world.refreshMoodTracking()
+            plan.bookings[index].moodBoostRecorded = true
+        }
         let day = world.day
         let restaurantID = plan.restaurantID
         world.restaurantDinners?.removeAll {

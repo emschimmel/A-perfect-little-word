@@ -5,9 +5,15 @@ extension GameEngine {
     public func issueScavengerResidentWorkInstruction(
         residentID: ID, option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        executeScavengerResidentWorkInstruction(residentID: residentID, option: option, applyMoodPenalty: true)
+    }
+
+    func executeScavengerResidentWorkInstruction(
+        residentID: ID, option: ResidentWorkInstructionOption, applyMoodPenalty: Bool
+    ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
         let staged = GameEngine(world: world)
         staged.world = world
-        switch staged.issueResidentWorkInstruction(residentID: residentID, option: option) {
+        switch staged.executeResidentWorkInstruction(residentID: residentID, option: option) {
         case .failure(let error): return .failure(error)
         case .success(let result):
             if result.outcome == .ordered,
@@ -16,6 +22,9 @@ extension GameEngine {
                 return .failure(.scavengerRewardUnavailable)
             }
             world = staged.world
+            if applyMoodPenalty {
+                world.registerMoodPenalty(personID: residentID)
+            }
             return .success(result)
         }
     }
@@ -97,6 +106,17 @@ extension GameEngine {
         residentID: ID,
         option: ResidentWorkInstructionOption
     ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
+        let result = executeResidentWorkInstruction(residentID: residentID, option: option)
+        if case .success = result {
+            world.registerMoodPenalty(personID: residentID)
+        }
+        return result
+    }
+
+    func executeResidentWorkInstruction(
+        residentID: ID,
+        option: ResidentWorkInstructionOption
+    ) -> Result<ResidentWorkInstructionResult, ResidentWorkInstructionError> {
         if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
             return .failure(.unsupportedInterruption)
         }
@@ -123,7 +143,7 @@ extension GameEngine {
             }
             let staged = GameEngine(projecting: world)
             staged.world.people[index].residentBusTrip = nil
-            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            let result = staged.executeResidentWorkInstruction(residentID: residentID, option: option)
             guard case .success = result, staged.world.failure == nil else {
                 if case .failure = result { return result }
                 return .failure(.simulationFailed)
@@ -139,7 +159,7 @@ extension GameEngine {
             guard staged.stageOutboundErrandInterruption(residentID: residentID) else {
                 return .failure(.unsupportedInterruption)
             }
-            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            let result = staged.executeResidentWorkInstruction(residentID: residentID, option: option)
             guard case .success = result, staged.world.failure == nil else {
                 if case .failure = result { return result }
                 return .failure(.simulationFailed)
@@ -244,7 +264,7 @@ extension GameEngine {
         // veto an explicit divine instruction because of it (D-586).
         staged.world.people[index].schoolAttendedToday = false
         staged.stagingSchoolInterruption = true
-        let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+        let result = staged.executeResidentWorkInstruction(residentID: residentID, option: option)
         guard case .success(let value) = result, staged.world.failure == nil,
               let updated = staged.world.people.firstIndex(where: { $0.id == residentID }) else {
             if case .failure = result { return result }
@@ -286,7 +306,7 @@ extension GameEngine {
             settled = staged.stageCompletedHomeWorkInterruption(residentID: residentID)
         }
         guard settled else { return nil }
-        let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+        let result = staged.executeResidentWorkInstruction(residentID: residentID, option: option)
         guard case .success = result, staged.world.failure == nil else {
             if case .failure = result { return result }
             return .failure(.simulationFailed)
@@ -311,7 +331,7 @@ extension GameEngine {
                 return .failure(.unsupportedInterruption)
             }
             staged.stagingOrdinaryBuilderInterruption = true
-            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            let result = staged.executeResidentWorkInstruction(residentID: residentID, option: option)
             guard case .success = result, staged.world.failure == nil else {
                 if case .failure = result { return result }
                 return .failure(.simulationFailed)
@@ -367,7 +387,7 @@ extension GameEngine {
             guard staged.stageDivineConstructionInterruption(residentID: residentID) else {
                 return .failure(.unsupportedInterruption)
             }
-            let result = staged.issueResidentWorkInstruction(residentID: residentID, option: option)
+            let result = staged.executeResidentWorkInstruction(residentID: residentID, option: option)
             guard case .success = result, staged.world.failure == nil else {
                 if case .failure = result { return result }
                 return .failure(.simulationFailed)

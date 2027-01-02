@@ -33,8 +33,11 @@ later mood modifier does not reduce these matching-risk chances (D-944).
 
 For an affected newly adult resident, D-954 adds a configurable personal mood
 share (default 33% of the total); village and household shares give up this
-amount proportionally, with any shortfall taken from the queen. This individual
-adjustment is not yet implemented and does not change the house-level snapshot.
+amount proportionally, with any shortfall taken from the queen. An actionable
+independence plan draws and saves its leading interest from the adjusted
+distribution; earlier saved plans retain their existing personal decision.
+The adjustment does not change the house-level snapshot. The remaining
+interest-specific housing behaviour and other coherent plans remain incomplete.
 
 The slider positions are settings, not a risk value to display as 0–6. The
 three percentages are shares of influence, not three separate risk probabilities
@@ -44,7 +47,8 @@ construction and other decisions. The queen's influence is not inherently a
 reduction in risk or births. In particular, an extremely strict queen seeks
 the greatest economic value and can favour more residents (D-419). Her chosen
 focus affects decisions when queen interest leads, as decided in D-958–D-962;
-its implementation remains incomplete.
+its implementation remains incomplete. The teacher priority for children
+under `moreResidents` applies regardless of the leading interest (D-978).
 
 The strictness table gives the baseline shares when both risk sliders are at 0:
 

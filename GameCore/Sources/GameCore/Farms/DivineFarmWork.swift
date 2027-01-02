@@ -278,6 +278,12 @@ extension GameEngine {
                 world.simulationError = "Divine farm work-minute counter overflow for resident \(world.people[i].id)."
                 continue
             }
+            let person = world.people[i]
+            let relevantSkill = skill(person, .farming)
+            world.refreshWorkConditionMood(personIndex: i, relevantSkillLevel: relevantSkill,
+                                           buildingLevel: world.buildings[buildingIndex].level)
+            world.refreshOverstockMood(personID: person.id, homeID: person.homeID,
+                                       resource: .food, relevantSkillLevel: relevantSkill)
             let duration = Balance.residentWorkdayMinutes
             let moodMultiplier = workMultiplier ?? world.moodProductionMultiplier(for: world.people[i])
             let weighted = (job.farmWeightedMinutes ?? Double(order.workedMinutes)) + moodMultiplier
@@ -317,12 +323,6 @@ extension GameEngine {
                 order.creditedOutput = earned
                 recordDailyProduction(for: i, resource: .food, amount: delta)
             }
-            let person = world.people[i]
-            let relevantSkill = person.skills.first(where: { $0.skill == .farming })?.level ?? job.skill
-            world.refreshWorkConditionMood(personID: person.id, relevantSkillLevel: relevantSkill,
-                                           buildingLevel: world.buildings[buildingIndex].level)
-            world.refreshOverstockMood(personID: person.id, homeID: person.homeID,
-                                       resource: .food, relevantSkillLevel: relevantSkill)
             order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
             order.workedMinutes = minutes
             world.people[i].job?.farmWeightedMinutes = weighted

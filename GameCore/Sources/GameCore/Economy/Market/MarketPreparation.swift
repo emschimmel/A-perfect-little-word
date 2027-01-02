@@ -372,6 +372,14 @@ extension GameEngine {
         let count = world.occupiedHouseSlots(house.id)
         guard count > 0 else { return false }
         if childWishNeedsUpgrade(house) { return true }
+        if let plan = house.queenResidentPlan, plan.interest == .queen,
+           let decision = plan.decision,
+           [.medium, .moreStrict, .strict, .veryStrict, .extremelyStrict].contains(decision),
+           let choice = plan.housingChoice, choice != .extend {
+            return world.constructionProject(id: house.id).map {
+                !$0.isNew && !$0.needsRestartPayment
+            } ?? false
+        }
         let earlySlots = Int(world.riskEffect(for: house) * Balance.riskUpgradeEarlySlotsPerLevel)
         return count + earlySlots >= Balance.houseCapacity(level: house.level)
     }
@@ -647,6 +655,7 @@ extension GameEngine {
         guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         var sellers = world.people.indices.filter {
             !world.people[$0].isDead && world.people[$0].residentBusTrip == nil &&
+                world.people[$0].newspaperFoodTrip == nil &&
                 world.people[$0].job?.kind == .market &&
                 world.people[$0].job?.finished == false &&
                 world.people[$0].job?.divineMarket == nil &&
@@ -694,7 +703,8 @@ extension GameEngine {
     func sellerPresent(_ offer: World.MarketOffer, market: World.Building) -> Bool {
         guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
               let seller = world.people.first(where: { $0.id == offer.sellerID }) else { return false }
-        return (world.marketDay?.dynamicStalls != true || offer.stall != nil) &&
+        return seller.newspaperFoodTrip == nil &&
+            (world.marketDay?.dynamicStalls != true || offer.stall != nil) &&
             !seller.isDead && seller.position == market.position && seller.journey == nil &&
             seller.residentBusTrip == nil && seller.job?.kind == .market &&
             seller.job?.buildingID == market.id && seller.job?.finished == false
@@ -712,7 +722,8 @@ extension GameEngine {
                 let offer = days[d].offers[o]
                 guard let seller = world.people.first(where: { $0.id == offer.sellerID }),
                       !seller.isDead, seller.job?.finished == false, seller.journey == nil,
-                      seller.residentBusTrip == nil, seller.job?.kind == .market,
+                      seller.residentBusTrip == nil, seller.newspaperFoodTrip == nil,
+                      seller.job?.kind == .market,
                       seller.job?.buildingID == market.id,
                       seller.position == market.position, offer.remaining > 0 else {
                     if offer.stall != nil { changed = true }
@@ -731,7 +742,8 @@ extension GameEngine {
                     (asOf == nil || offer.arrivedAt! <= asOf!) && world.people.contains {
                     $0.id == offer.sellerID && !$0.isDead && $0.job?.finished == false &&
                         $0.job?.kind == .market && $0.job?.buildingID == market.id &&
-                        $0.residentBusTrip == nil && $0.journey == nil && $0.position == market.position
+                        $0.residentBusTrip == nil && $0.newspaperFoodTrip == nil &&
+                        $0.journey == nil && $0.position == market.position
                 }
             }.sorted { a, b in
                 let x = days[d].offers[a], y = days[d].offers[b]

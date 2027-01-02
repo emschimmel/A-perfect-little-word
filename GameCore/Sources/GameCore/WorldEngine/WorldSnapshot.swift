@@ -2,7 +2,7 @@
 //  WorldSnapshot.swift
 //  GameCore
 //
-//  Engine <-> UI data contract, schemaVersion 98 (roles/shared/data-contract.md).
+//  Engine <-> UI data contract, schemaVersion 99 (roles/shared/data-contract.md).
 //
 
 import Foundation
@@ -219,6 +219,10 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var knownAdoptiveHomeID: ID? = nil
     /// The latest unexpired purchased fair souvenir, if any (D-916).
     public var fairSouvenir: FairSouvenirKind? = nil
+    /// Assigned construction site name, or nil when unknown or not building.
+    public var constructionTargetName: String? = nil
+    /// Assigned craft product, or nil when unknown or not crafting.
+    public var craftingProduct: VisitorItemKind? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, sex, kind, age, isDead, activity, activityText, skills
@@ -227,6 +231,7 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
         case routeProgress, routeStepMinutes, isRouteDelayed, highestSkillLevel, earnedToday
         case productionToday, dinnerLocation, isPregnant, conversationLanguage, deathTime
         case skillProgressStorage = "skillProgress", mood, knownParentIDs, knownSiblingID, knownFamilyHomeID, knownAdoptiveHomeID, fairSouvenir
+        case constructionTargetName, craftingProduct
     }
 }
 
@@ -973,7 +978,7 @@ public struct WorldSnapshot: Codable, Sendable {
         case restaurantDinners, feast, fair, hotel, newspaper, riskFormula
     }
 
-    public var schemaVersion: Int       // == 98
+    public var schemaVersion: Int       // == 99
     public var villageName: String?
     public var queenGoodMood: Bool?
     public var immigrationEnabled: Bool

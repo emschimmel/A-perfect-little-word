@@ -95,12 +95,17 @@ extension GameEngine {
             let start = job.farmStartMinute ?? max(Double(Balance.workStartMinute), intervalStart - oldElapsed)
             let duration = Double(job.returnMinute) - start
             guard duration > 0 else { continue }
+            let relevantSkill = skill(person, .farming)
+            world.refreshWorkConditionMood(personIndex: i, relevantSkillLevel: relevantSkill,
+                                           buildingLevel: world.buildings[b].level)
+            world.refreshOverstockMood(personID: person.id, homeID: person.homeID,
+                                       resource: .food, relevantSkillLevel: relevantSkill)
             let previousElapsed = job.farmElapsedMinutes ?? oldElapsed
             let elapsed = min(duration, previousElapsed + end - intervalStart)
             let fairMultiplier = world.fairWorkMultiplier(for: person)
             let previousWeighted = job.farmWeightedMinutes ?? previousElapsed * fairMultiplier
             let multiplier = workMultiplier ??
-                fairMultiplier * world.moodProductionMultiplier(for: person)
+                fairMultiplier * world.moodProductionMultiplier(for: world.people[i])
             let weighted = previousWeighted + (elapsed - previousElapsed) * multiplier
             let output = Double(job.output) * weighted / duration
             guard previousElapsed.isFinite, previousElapsed >= 0, previousElapsed <= duration,
@@ -126,11 +131,6 @@ extension GameEngine {
                 world.simulationError = "Farm food inventory overflow at building \(world.buildings[b].id)."
                 return
             }
-            let relevantSkill = person.skills.first(where: { $0.skill == .farming })?.level ?? job.skill
-            world.refreshWorkConditionMood(personID: person.id, relevantSkillLevel: relevantSkill,
-                                           buildingLevel: world.buildings[b].level)
-            world.refreshOverstockMood(personID: person.id, homeID: person.homeID,
-                                       resource: .food, relevantSkillLevel: relevantSkill)
             if world.buildings[b].farmProductionDay != world.day {
                 world.buildings[b].farmProductionDay = world.day
                 world.buildings[b].farmProductionAmount = 0

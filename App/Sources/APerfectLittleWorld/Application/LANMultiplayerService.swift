@@ -427,6 +427,19 @@ enum LANVisitorTransferMessage: Codable, Sendable {
         case .busPreviewReply(_, let origin, let preview):
             guard origin >= 0 else { return false }
             guard let preview else { return true }
+            if let arrivals = preview.timetable {
+                guard let day = preview.timetableDay, day > 0,
+                      let minute = preview.timetableMinute,
+                      (0..<Balance.minutesPerDay).contains(minute),
+                      let first = arrivals.first, first.buildingID == origin,
+                      first.minutes == preview.arrivalMinutes,
+                      arrivals.allSatisfy({ arrival in
+                          arrival.minutes.isFinite && arrival.minutes >= 0 &&
+                              Int(exactly: ceil(arrival.minutes)) != nil && arrival.buildingID >= 0
+                      }),
+                      zip(arrivals, arrivals.dropFirst()).allSatisfy({ $0.0.minutes <= $0.1.minutes })
+                else { return false }
+            }
             return preview.arrivalMinutes.isFinite && preview.arrivalMinutes >= 0 &&
                 Int64(exactly: ceil(preview.arrivalMinutes)) != nil &&
                 preview.stops.contains(where: { $0.buildingID == origin })
@@ -645,8 +658,8 @@ enum LANMultiplayerIssue {
 @MainActor
 final class LANMultiplayerService: ObservableObject {
     private enum Constants {
-        static let protocolVersion = 50
-        static let snapshotSchemaVersion = 98
+        static let protocolVersion = 51
+        static let snapshotSchemaVersion = 99
         static let railCrossingRegistrationVersion = 2
         static let railTrainStopVersion = 2
         static let railTrainStopHeartbeatNanoseconds: UInt64 = 1_000_000_000

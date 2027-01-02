@@ -154,8 +154,8 @@ extension GameEngine {
                         if let tool = toolKind(for: job.kind) { useTool(i, kind: tool) }
                         if let buildingID = job.buildingID,
                            let level = world.buildings.first(where: { $0.id == buildingID })?.level {
-                            let relevantSkill = world.people[i].skills.first(where: { $0.skill == job.kind.skill })?.level ?? job.skill
-                            world.refreshWorkConditionMood(personID: world.people[i].id, relevantSkillLevel: relevantSkill, buildingLevel: level)
+                            let relevantSkill = skill(world.people[i], job.kind.skill)
+                            world.refreshWorkConditionMood(personIndex: i, relevantSkillLevel: relevantSkill, buildingLevel: level)
                             let produced: ResourceKind = {
                                 switch job.kind {
                                 case .farm: return .food
@@ -290,7 +290,7 @@ extension GameEngine {
                         } else {
                             // Refund the unfinished craft through the existing
                             // interruption path; no partial output is credited.
-                            if case .failure(let error) = visitorSendResidentHome(residentID: world.people[i].id) {
+                            if case .failure(let error) = executeVisitorSendResidentHome(residentID: world.people[i].id) {
                                 world.simulationError = "Cannot safely interrupt delayed resident craft: \(error)"
                             }
                         }

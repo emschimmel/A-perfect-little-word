@@ -993,7 +993,7 @@ extension GameEngine {
     /// offer means no job), keep D-434 offer order, then recompute the day's
     /// closing with D-354's `recalculateMarketClosing` and let the queen's
     /// already chosen trip be reassessed by the existing market-travel code.
-    private func replanJoinPreparedMarketDay(_ i: Int) -> SameDayReplanningGap? {
+    func replanJoinPreparedMarketDay(_ i: Int) -> SameDayReplanningGap? {
         guard world.queenMarketTrip?.day == world.day else { return nil }
         guard let marketID = world.people[i].job?.buildingID,
               let market = world.buildings.first(where: { $0.id == marketID && $0.type == .market }),

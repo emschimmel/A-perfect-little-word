@@ -31,6 +31,10 @@ the next performance begins. Visible mood is projected separately.
   without an offer left for the queen do not count.
 - Two consecutive opportunity days with `buyRatio == 0` lower the queen mood by
   1 step (happy→neutral, neutral→angry) (2026-12-26 clarification).
+- Multiple markets on the same day count as one opportunity day; the no-purchase
+  streak is settled after the final market visit, with day-end fallback. A save
+  already partway through an older market day retains the previous handling for
+  the rest of that day.
 - Any purchase on an opportunity day makes the queen one step happier
   immediately (capped at happy), regardless of amount/ratio (2026-12-26
   clarification). A higher buy ratio gives a longer positive effect
@@ -47,7 +51,9 @@ the next performance begins. Visible mood is projected separately.
 - Small positive events give a temporary positive boost (6 in-game hours):
   child born, new house added, child becomes independent (skill level 10). Only
   the **first** move-out/independence counts as this queen-happy event
-  (2026-12-26 clarification).
+  (2026-12-26 clarification). The boost occurs on the actual first move, not
+  when the child becomes an adult. Older saves retain their earlier adulthood
+  boost rather than receiving another one for the same resident.
 - The jester gives a positive mood boost but not automatically fully happy on
   its own. It may lift **angry→neutral**, but may **not** lift **neutral→happy**
   by itself (2026-12-26, designer confirmed). Fully happy comes from real
@@ -56,7 +62,8 @@ the next performance begins. Visible mood is projected separately.
 
 - When an event changes mood by +1 step immediately, the mood step changes
   immediately and only the relevant timer is refreshed/replaced by that event's
-  rule (no hidden extra stacking) (2026-12-26 clarification).
+  rule (no hidden extra stacking) (2026-12-26 clarification). A positive step
+  from angry is neutral for the boost's duration, not immediately happy.
 - **Gameplay effect (D-822, confirmed direction):** queen mood affects
   strictness/decisions. Angry makes decisions one step stricter; happy makes
   decisions one step milder, relative to the chosen strictness setting.
@@ -72,7 +79,11 @@ Applies to living adults and children. Deceased have no mood.
 ### Common triggers (adults + children)
 - **Hunger/food:** negative when a meal is missed or household food is below 1
   day of required food (proposed threshold: `< adults*10 + children*5` for the
-  day; calibrate). Recovers after eating / when food is sufficient again.
+  day; calibrate). A missed-meal penalty uses the saved missed-meal count and
+  ends when the resident eats again; an ordinary meal is not itself a happy
+  event. Current food-stock mood is derived from the existing risk-scaled
+  household reserve and therefore recovers when the stock does; an older
+  saved temporary penalty still expires normally.
 - **Feast day:** positive boost for the whole feast day for celebrating
   residents (whole-day boost is sufficient; 2026-12-26 clarification).
 - **Fair visit (D-915):** a visiting resident's positive mood lasts until 22:00
@@ -85,7 +96,9 @@ Applies to living adults and children. Deceased have no mood.
   `jesterMakesResidentsExtraCheerful` projection.
 - **Eating out at restaurant (D-828):** when a household's restaurant meal is
   actually served/eaten (not reservation), all living residents in that dining
-  household get a positive boost lasting 24 in-game hours. This should increase
+  household get a positive boost lasting 24 in-game hours. Newly completed
+  meals register it immediately; a completed booking from an older save keeps
+  the former deferred handling for its recorded diners. This should increase
   preference to eat out again when affordable/available and increase desire to
   build more restaurants. Restaurant-build desire is a **soft priority bonus**
   that rises as more people in the village are not happy (2026-12-26
@@ -97,6 +110,8 @@ Applies to living adults and children. Deceased have no mood.
 ### Adult-only triggers
 - **Waiting for a child (D-955):** every adult woman in a household meeting
   D-848 wants a child, even if she already has children or no suitable partner.
+  An extension can create a slot only if the current occupied and reserved
+  slots are below the maximum house capacity.
   Her wait and associated mood reset when the household no longer qualifies
   or pregnancy starts. Every 10 waiting days her mood drops one step, up to
   angry. The same personal influence motivates finding a suitable partner
@@ -127,7 +142,9 @@ Applies to living adults and children. Deceased have no mood.
   the queen. **Partially implemented:** the configuration, mood, and initial
   move planning exist. A personal construction plan records the intended
   resident and survives saving; moving into that completed house clears the
-  mood, but moving into an unrelated newer house does not. Move planning
+  mood, but moving into an unrelated newer house does not. An actionable
+  independence plan draws its leading interest from the proportionally
+  adjusted distribution. Move planning
   reconsiders destinations when the required moving food becomes available or
   the remaining household can safely be left. Reliable couple
   identification, the complete influence model, and verification remain open.
@@ -138,11 +155,14 @@ Applies to living adults and children. Deceased have no mood.
   for work remains possible and existing eligibility and priorities apply.
 - **Queen-imposed command:** any queen-imposed command gives a negative mood hit
   on assignment. Recovery is automatic after **6 in-game hours** (2026-12-26,
-  designer confirmed).
+  designer confirmed). The engine applies it once on an accepted local or
+  remote instruction; executing a previously queued bus instruction does not
+  restart the duration.
 - **Low skill for work:** negative while doing work the worker is poorly
   skilled for (underqualified; motivates learning/training, not profession
   switching). Threshold (2026-12-26, tentative/balance): relevant skill <
-  building level.
+  building level. The work-condition reaction is recorded separately from
+  other temporary penalties and expires when work is no longer recorded.
 - **Low building level:** negative while working in/for a building whose level
   is too low for the worker (upgrade pressure; motivates upgrade, not
   switching). Threshold (2026-12-26, tentative/balance): building level is 3+
@@ -193,7 +213,8 @@ that household's chest/fridge.
   happy/grateful when something is added). This differs from the school-bell
   reaction where only the teacher reacts.
 - **Resident not home at interaction time:** the mood reaction applies when they
-  come home (D-825/D-827).
+  come home (D-825/D-827). Pending reactions are saved per resident and their
+  existing durations start on arrival.
 - **Something added:** positive gratitude boost; more added = happier/stronger
   or longer effect (capped at happy).
 - **Amount taken out endangers household:** negative mood reaction; more danger
@@ -224,8 +245,10 @@ per-resource reserve values where not already defined by risk rules.
   learning bonus, plus **+10%** extra when the teacher has relevant lesson skill
   >= 10. Bonus applies per pupil based on the **active teacher at that lesson
   moment** (definitive). If multiple teachers teach, split the lesson effect
-  across them (2026-12-26 clarification). `TODO(design/balance)`: calibrate
-  after playtesting; wire teacher-context into lesson aggregation.
+  across them (2026-12-26 clarification). New lesson records retain the
+  teacher's and pupil's mood-weighted minutes; older records retain their
+  previous settlement-time calculation. `TODO(design/balance)`: calibrate
+  after playtesting.
 - **Queen strict mode:** the queen ignores mood when giving commands in strict
   mode; the resident still experiences the mood effect.
 - **Birth chance:** a potential mother is an adult, non-pregnant woman in the

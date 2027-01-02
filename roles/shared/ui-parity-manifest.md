@@ -123,6 +123,8 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | workers.sort.home | button | `worker.sort.homeName` | `VillageTables.swift` | Sort by home | partial | `workers-sort-home` | |
 | workers.rename | field/action | editable name | `VillageTables.swift` (`EditableTableName`) | Rename worker when allowed | partial | `workers-rename` | Disabled for dead/not allowed. |
 | workers.skills.expand | button | `resident.skills.more/fewer` | `VillageTables.swift` | Expand/collapse long skills list | partial | `workers-skills-expand` | |
+| workers.construction_target | state | `resident.card.activity`, `resident.workplace.label` | `VillageTables.swift` | Show the snapshot construction target name beside the building activity, or unavailable if unknown | missing | `workers-construction-target` | Includes named new construction and house upgrades when provided by the snapshot. |
+| workers.crafting_product | state | `resident.card.activity`, `walk.crafting.item` | `VillageTables.swift` | Show the snapshot craft product beside an active craft activity, or unavailable if unknown | missing | `workers-crafting-product` | Product names use the existing item translations; do not infer a product from production totals. |
 | workers.row.open_detail | action | row select | `VillageTables.swift` / `EntityDetails.swift` | Open worker detail panel | partial | `workers-open-detail` | |
 | workers.general_risk | slider | `village.risk.general` | `VillageTables.swift` (`RiskSlider`) | Adjust general village risk when allowed | partial | `risk-general` | |
 | worker.detail.follow | button | `Volg op kaart` | `EntityDetails.swift` | Follow worker on map | partial | `worker-follow` | Disabled when dead/no position. |
@@ -246,7 +248,8 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.bus.choose | state | `walk.bus.choose` | `WalkBusRoute.swift` | Choose a destination by its stop on the route map | partial | `walk-bus-choose` | The stop popup no longer offers a bus interior action. |
 | walk.bus.map.icons | state | n/a | `WalkBusRoute.swift` | Show recognizable building-type icons and snapshot names on the route map | missing | `walk-bus-map-icons` | Mac presentation awaits interactive validation. |
 | walk.bus.map.roads | state | n/a | `WalkBusRoute.swift` | Show snapshot roads in light gray under the bus route | missing | `walk-bus-map-roads` | Mac presentation awaits interactive validation. |
-| walk.bus.map.pan | gesture | n/a | `WalkBusRoute.swift` | Zoom and drag the map without changing the route or stop choice | missing | `walk-bus-map-pan` | Mac slider and trackpad zoom await interactive validation. |
+| walk.bus.map.pan | gesture | n/a | `WalkBusRoute.swift` | Zoom and drag the map without changing the route or stop choice | missing | `walk-bus-map-pan` | Mac opens at 0.25 zoom; slider and trackpad zoom await interactive validation. |
+| walk.bus.timetable | state | existing clock and stop labels | `WalkBusRoute.swift` | Show the selected bus's expected stops and times beside the map, starting at the selected stop | missing | `walk-bus-timetable` | Mac and LAN presentation await validation; forecasts can change. |
 | walk.bus.close | button | popup close | `WalkBusRoute.swift` | Close bus UI | partial | `walk-bus-close` | |
 | walk.bus.passenger.souvenir | state | n/a | `WalkBusRideScene.swift` | Show a passenger's current souvenir | missing | `walk-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |
 | map.bus.passenger.souvenir | state | n/a | `SceneBuilder.swift` | Show a bus passenger's current souvenir on the map | missing | `map-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |

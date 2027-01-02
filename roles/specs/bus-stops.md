@@ -11,6 +11,10 @@ this interval cannot be guaranteed once a round exceeds one hour.
 
 ## Bus service and resident travel
 
+- D-980: each building stop has two functional boarding points on opposite
+  sides of the road. Buses keep right and pass one another; the selected side
+  determines the direction. Residents compare both sides using the complete
+  walking, waiting and riding time. Implementation and migration are open.
 - Every house, school, market and plant or animal farm has its own stop; stops
   are not shared (D-725/D-783/D-787).
 - The permanent train station also has a regular route stop; residents and the
@@ -63,6 +67,12 @@ this interval cannot be guaranteed once a round exceeds one hour.
   destination, and waits for the bus. Taking a step cancels the wait; arrival
   at zero boards the player. The player automatically disembarks at the
   destination.
+- The Mac route map opens further zoomed out by default; its existing zoom
+  and pan controls remain available. Interactive validation remains open.
+- Beside the Mac route map, show the selected bus's forecast in travel order,
+  starting with the selected stop and continuing until that stop is reached
+  again. Times are estimates; changes to service can invalidate them. If a
+  forecast is incomplete or unavailable, show the existing bus-unavailable message.
 - Saving while waiting preserves the wait and selected destination (D-727).
 - If a selected stop disappears while waiting, cancel the wait; the bus still
   completes its current round (D-729–D-732). If a destination disappears

@@ -546,6 +546,7 @@ extension GameEngine {
         case .failure(let error): return .failure(error)
         case .success(let plan):
             applyGatheringPlan(plan)
+            world.registerMoodPenalty(personID: residentID)
             return .success(plan.publicPlan)
         }
     }

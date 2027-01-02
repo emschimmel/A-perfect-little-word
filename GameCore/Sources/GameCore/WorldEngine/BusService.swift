@@ -325,6 +325,13 @@ extension GameEngine {
     private func busStopRoadExtension(to position: GridPoint, service: World.BusService,
                                       roads: Set<GridPoint>, reachable: Set<GridPoint>,
                                       occupied: Set<GridPoint>) -> Set<GridPoint>? {
+        var reserved = occupied
+        // D-745: preserve existing boarding locations, including stops staged
+        // earlier in this synchronization but not yet committed to the world.
+        for stop in service.stops {
+            guard let point = busOffset(stop.road, stop.offsetX, stop.offsetY) else { return nil }
+            reserved.insert(point)
+        }
         var protected = StarterLayout.waterCells.union([world.main.position])
         protected.formUnion((world.meadows ?? []).map(\.position))
         protected.formUnion(world.squareCells)
@@ -338,12 +345,12 @@ extension GameEngine {
 
         for (towardX, towardY) in directions {
             guard let targetRoad = busOffset(position, towardX, towardY),
-                  !roads.contains(targetRoad), !occupied.contains(targetRoad),
+                  !roads.contains(targetRoad), !reserved.contains(targetRoad),
                   !protected.contains(targetRoad) else { continue }
             let hasStopSpace = directions.contains { dx, dy in
                 guard (dx, dy) != (-towardX, -towardY),
                       let stopCell = busOffset(targetRoad, dx, dy) else { return false }
-                return !roads.contains(stopCell) && !occupied.contains(stopCell) &&
+                return !roads.contains(stopCell) && !reserved.contains(stopCell) &&
                     !protected.contains(stopCell)
             }
             guard hasStopSpace else { continue }
@@ -363,7 +370,7 @@ extension GameEngine {
                 for (dx, dy) in directions {
                     guard let next = busOffset(point, dx, dy), !visited.contains(next),
                           !protected.contains(next),
-                          roads.contains(next) || !occupied.contains(next) else { continue }
+                          roads.contains(next) || !reserved.contains(next) else { continue }
                     visited.insert(next)
                     parents[next] = point
                     queue.append(next)
@@ -424,6 +431,7 @@ extension GameEngine {
     func migrateBusService() {
         guard world.failure == nil else { return }
         if var saved = world.busService {
+            let original = world
             guard validBusService(saved) else {
                 world.simulationError = "Bus service save state is invalid."
                 return
@@ -440,6 +448,11 @@ extension GameEngine {
                 world.busService = saved
             }
             synchronizeBusStops()
+            if let error = world.failure {
+                // D-745: do not leave a partially migrated service or roads.
+                world = original
+                world.simulationError = error
+            }
             return
         }
         createMissingBusService()
@@ -479,7 +492,7 @@ extension GameEngine {
         do {
             _ = try BusRoute.plan(station: service.station,
                 stops: service.stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
-                roads: roads.union([service.station]), blocked: busRouteBlockedCells,
+                roads: Set(world.roads).union([service.station]), blocked: busRouteBlockedCells,
                 lastStopID: world.trainStation?.id)
         } catch {
             world = original
@@ -546,6 +559,7 @@ extension GameEngine {
 
     private func synchronizeBusStops() {
         guard var service = world.busService else { return }
+        let originalRoads = world.roads
         let targets = world.busStopTargets
         let ids = Set(targets.map(\.id))
         var activeIDs = service.phase == .parked ? Set<ID>() :
@@ -574,6 +588,8 @@ extension GameEngine {
                     service: service, roads: roads, reachable: reachable)
             }
             guard let stop = candidates.first else {
+                // Earlier targets may already have required road extensions.
+                world.roads = originalRoads
                 world.simulationError = "Bus stop placement failed for building \(id)."
                 return
             }

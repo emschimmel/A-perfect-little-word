@@ -11,7 +11,7 @@ struct WalkBusRoute: View {
     var walk: WalkModeState? = nil
     var style: VisualStyle = .lowPoly
     @State private var pan = CGSize.zero
-    @State private var zoom: CGFloat = 1
+    @State private var zoom: CGFloat = 0.25
     @State private var isDragging = false
     @GestureState private var drag = CGSize.zero
     @GestureState private var magnification: CGFloat = 1
@@ -49,6 +49,54 @@ struct WalkBusRoute: View {
             .accessibilityLabel(marker.name ?? "")
     }
 
+    private func time(_ arrival: VisitorBusArrival) -> String? {
+        guard let day = preview.timetableDay, let minute = preview.timetableMinute,
+              day > 0, (0..<Balance.minutesPerDay).contains(minute),
+              arrival.minutes.isFinite, arrival.minutes >= 0,
+              let elapsed = Int(exactly: ceil(arrival.minutes)) else { return nil }
+        let (total, overflow) = minute.addingReportingOverflow(elapsed)
+        guard !overflow else { return nil }
+        let (arrivalDay, dayOverflow) = day.addingReportingOverflow(total / Balance.minutesPerDay)
+        guard !dayOverflow else { return nil }
+        let clock = total % Balance.minutesPerDay
+        let time = String(format: "%02d:%02d", clock / 60, clock % 60)
+        return "\(preferences.text("clock.day.label")) \(arrivalDay) · ~\(time)"
+    }
+
+    private var timetable: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(preferences.text("walk.bus.stop"), systemImage: "clock")
+                .font(.headline)
+            if let arrivals = preview.timetable, !arrivals.isEmpty {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(arrivals.enumerated()), id: \.offset) { index, arrival in
+                            HStack(alignment: .top) {
+                                Text(name(arrival.buildingID))
+                                    .fontWeight(index == 0 ? .semibold : .regular)
+                                Spacer(minLength: 8)
+                                if let displayTime = time(arrival) {
+                                    Text(displayTime).monospacedDigit()
+                                } else {
+                                    Text(preferences.text("walk.bus.unavailable"))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                if preview.timetableComplete == false {
+                    Text(preferences.text("walk.bus.unavailable"))
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text(preferences.text("walk.bus.unavailable"))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(minWidth: 200, idealWidth: 250, maxWidth: 300, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
@@ -69,109 +117,112 @@ struct WalkBusRoute: View {
                 Image(systemName: "plus.magnifyingglass")
             }
 
-            GeometryReader { geometry in
-                let markers = WalkBusMapPresentation.markers(snapshot: snapshot, preferences: preferences)
-                let points = WalkBusMapPresentation.points(snapshot: snapshot, route: preview.route,
-                                                           stops: preview.stops.map(\.road))
-                let focus = preview.stops.first(where: { $0.buildingID == originID })?.road
-                let viewport = WalkBusMapViewport(points: points, focus: focus, size: geometry.size,
-                                                  pan: WalkBusMapViewport.add(pan, drag),
-                                                  zoom: min(3, max(0.25, zoom * magnification)))
-                let scale = viewport.scale
-                let point = viewport.point
+            HStack(alignment: .top, spacing: 16) {
+                GeometryReader { geometry in
+                    let markers = WalkBusMapPresentation.markers(snapshot: snapshot, preferences: preferences)
+                    let points = WalkBusMapPresentation.points(snapshot: snapshot, route: preview.route,
+                                                               stops: preview.stops.map(\.road))
+                    let focus = preview.stops.first(where: { $0.buildingID == originID })?.road
+                    let viewport = WalkBusMapViewport(points: points, focus: focus, size: geometry.size,
+                                                      pan: WalkBusMapViewport.add(pan, drag),
+                                                      zoom: min(3, max(0.25, zoom * magnification)))
+                    let scale = viewport.scale
+                    let point = viewport.point
 
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(red: 0.93, green: 0.96, blue: 0.91))
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color(red: 0.93, green: 0.96, blue: 0.91))
 
-                    Path { path in
-                        for road in WalkBusMapPresentation.roads(snapshot: snapshot) {
-                            let p = point(road)
-                            path.addRect(CGRect(x: p.x - scale / 2, y: p.y - scale / 2,
-                                                width: scale, height: scale))
+                        Path { path in
+                            for road in WalkBusMapPresentation.roads(snapshot: snapshot) {
+                                let p = point(road)
+                                path.addRect(CGRect(x: p.x - scale / 2, y: p.y - scale / 2,
+                                                    width: scale, height: scale))
+                            }
                         }
-                    }
-                    .fill(Color.gray.opacity(0.32))
-                    .allowsHitTesting(false)
+                        .fill(Color.gray.opacity(0.32))
+                        .allowsHitTesting(false)
 
-                    Path { path in
-                        if let first = preview.route.first {
-                            path.move(to: point(first))
-                            for cell in preview.route.dropFirst() { path.addLine(to: point(cell)) }
+                        Path { path in
+                            if let first = preview.route.first {
+                                path.move(to: point(first))
+                                for cell in preview.route.dropFirst() { path.addLine(to: point(cell)) }
+                            }
                         }
-                    }
-                    .stroke(Color(red: 0.35, green: 0.52, blue: 0.78), style: StrokeStyle(lineWidth: max(3, scale * 0.18), lineCap: .round, lineJoin: .round))
-                    .allowsHitTesting(false)
+                        .stroke(Color(red: 0.35, green: 0.52, blue: 0.78), style: StrokeStyle(lineWidth: max(3, scale * 0.18), lineCap: .round, lineJoin: .round))
+                        .allowsHitTesting(false)
 
-                    ForEach(markers) { marker in
-                        buildingMarker(marker)
-                            .position(point(marker.position))
-                    }
+                        ForEach(markers) { marker in
+                            buildingMarker(marker)
+                                .position(point(marker.position))
+                        }
 
-                    ForEach(preview.stops) { stop in
-                        let p = point(stop.road)
-                        let isOrigin = stop.buildingID == originID
-                        let isStation = stop.buildingID == 0
-                        let label = name(stop.buildingID)
-                        Button {
-                                guard !isDragging else { return }
-                                choose(stop.buildingID)
-                            } label: {
-                                ZStack {
-                                    Circle()
-                                        .fill(isOrigin ? Color.orange : (isStation ? Color(red: 0.35, green: 0.60, blue: 0.40) : Color(red: 0.22, green: 0.47, blue: 0.86)))
-                                        .frame(width: WalkBusMapMarkerLayout.iconSize, height: WalkBusMapMarkerLayout.iconSize)
-                                    Circle()
-                                        .stroke(Color.white, lineWidth: 2)
-                                        .frame(width: WalkBusMapMarkerLayout.iconSize, height: WalkBusMapMarkerLayout.iconSize)
-                                    if isOrigin {
-                                        Image(systemName: "figure.stand")
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundStyle(.white)
-                                    } else if isStation {
-                                        Image(systemName: "bus.fill")
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundStyle(.white)
+                        ForEach(preview.stops) { stop in
+                            let p = point(stop.road)
+                            let isOrigin = stop.buildingID == originID
+                            let isStation = stop.buildingID == 0
+                            let label = name(stop.buildingID)
+                            Button {
+                                    guard !isDragging else { return }
+                                    choose(stop.buildingID)
+                                } label: {
+                                    ZStack {
+                                        Circle()
+                                            .fill(isOrigin ? Color.orange : (isStation ? Color(red: 0.35, green: 0.60, blue: 0.40) : Color(red: 0.22, green: 0.47, blue: 0.86)))
+                                            .frame(width: WalkBusMapMarkerLayout.iconSize, height: WalkBusMapMarkerLayout.iconSize)
+                                        Circle()
+                                            .stroke(Color.white, lineWidth: 2)
+                                            .frame(width: WalkBusMapMarkerLayout.iconSize, height: WalkBusMapMarkerLayout.iconSize)
+                                        if isOrigin {
+                                            Image(systemName: "figure.stand")
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(.white)
+                                        } else if isStation {
+                                            Image(systemName: "bus.fill")
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(.white)
+                                        }
                                     }
                                 }
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isOrigin)
-                            .help(label)
-                            .overlay(alignment: .top) {
-                                Text(label)
-                                    .font(.system(size: 10, weight: isOrigin ? .semibold : .regular))
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, 3)
-                                    .frame(width: WalkBusMapMarkerLayout.labelWidth, height: WalkBusMapMarkerLayout.labelHeight)
-                                    .background(.white.opacity(0.88), in: Capsule())
-                                    .foregroundStyle(isOrigin ? .orange : .primary)
-                                    .offset(y: WalkBusMapMarkerLayout.labelOffset)
-                                    .allowsHitTesting(false)
-                            }
-                        .position(p)
-                        .accessibilityLabel(label)
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .contentShape(Rectangle())
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 5)
-                        .updating($drag) { value, state, _ in state = value.translation }
-                        .onChanged { _ in isDragging = true }
-                        .onEnded { value in
-                            pan = WalkBusMapViewport.add(pan, value.translation)
-                            DispatchQueue.main.async { isDragging = false }
+                                .buttonStyle(.plain)
+                                .disabled(isOrigin)
+                                .help(label)
+                                .overlay(alignment: .top) {
+                                    Text(label)
+                                        .font(.system(size: 10, weight: isOrigin ? .semibold : .regular))
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.horizontal, 3)
+                                        .frame(width: WalkBusMapMarkerLayout.labelWidth, height: WalkBusMapMarkerLayout.labelHeight)
+                                        .background(.white.opacity(0.88), in: Capsule())
+                                        .foregroundStyle(isOrigin ? .orange : .primary)
+                                        .offset(y: WalkBusMapMarkerLayout.labelOffset)
+                                        .allowsHitTesting(false)
+                                }
+                            .position(p)
+                            .accessibilityLabel(label)
                         }
-                )
-                .simultaneousGesture(
-                    MagnificationGesture()
-                        .updating($magnification) { value, state, _ in state = value }
-                        .onEnded { value in zoom = min(3, max(0.25, zoom * value)) }
-                )
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 5)
+                            .updating($drag) { value, state, _ in state = value.translation }
+                            .onChanged { _ in isDragging = true }
+                            .onEnded { value in
+                                pan = WalkBusMapViewport.add(pan, value.translation)
+                                DispatchQueue.main.async { isDragging = false }
+                            }
+                    )
+                    .simultaneousGesture(
+                        MagnificationGesture()
+                            .updating($magnification) { value, state, _ in state = value }
+                            .onEnded { value in zoom = min(3, max(0.25, zoom * value)) }
+                    )
+                }
+                .frame(minHeight: 420, maxHeight: .infinity)
+                timetable
             }
-            .frame(minHeight: 420, maxHeight: .infinity)
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

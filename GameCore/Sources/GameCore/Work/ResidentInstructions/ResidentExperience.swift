@@ -155,10 +155,24 @@ extension GameEngine {
         }
     }
 
+    func refreshResidentWorkConditionMood(_ index: Int, skill: Skill, workplaceID: ID? = nil) {
+        guard let buildingID = workplaceID ?? world.people[index].job?.buildingID,
+              let buildingLevel = world.buildings.first(where: { $0.id == buildingID })?.level ??
+                world.houses.first(where: { $0.id == buildingID })?.level ??
+                world.constructionProject(id: buildingID)?.building.level ??
+                world.firstMarketProject.flatMap({ $0.building.id == buildingID ? $0.building.level : nil }) else {
+            return
+        }
+        let level = world.people[index].skills.first(where: { $0.skill == skill })?.level ?? 0
+        world.refreshWorkConditionMood(personIndex: index,
+                                       relevantSkillLevel: level, buildingLevel: buildingLevel)
+    }
+
     /// D-632: actual activity grants XP; legacy D-259 school remainder is
     /// converted once, preserving its fraction of the current threshold.
     func awardResidentXP(_ index: Int, skill: Skill, amount: Double, workplaceID: ID? = nil,
-                         schoolLearning: Bool = false, actualWork: Bool = false) {
+                         schoolLearning: Bool = false, actualWork: Bool = false,
+                         moodAlreadyApplied: Bool = false) {
         guard amount.isFinite, amount >= 0 else {
             world.simulationError = "Invalid resident skill XP."
             return
@@ -204,11 +218,15 @@ extension GameEngine {
             world.simulationError = "Invalid saved resident skill XP."
             return
         }
+        if actualWork {
+            refreshResidentWorkConditionMood(index, skill: skill, workplaceID: workplaceID)
+        }
         if level < Balance.maximumWorkSkill {
             let fairMultiplier = schoolLearning &&
                 (world.people[index].fairLearningBonusDays ?? []).contains(world.day)
                 ? 1 + Balance.fairChildLearningBonus : 1
-            let adjustedAmount = amount * world.moodLearningMultiplier(for: world.people[index].id) * fairMultiplier
+            let moodMultiplier = moodAlreadyApplied ? 1 : world.moodLearningMultiplier(for: world.people[index].id)
+            let adjustedAmount = amount * moodMultiplier * fairMultiplier
             xp += adjustedAmount
             guard xp.isFinite else {
                 world.simulationError = "Resident skill XP overflow."
@@ -237,9 +255,9 @@ extension GameEngine {
             world.people[index].skills[levelIndex].level >= Balance.adulthoodSkillLevel {
             world.people[index].kind = .adult
             world.people[index].wantsOwnHome = true
+            world.people[index].queenIndependenceMoodPending = true
             world.beginIndependenceMood(personID: world.people[index].id)
             emit(.adulthood, severity: .normal, person: world.people[index])
-            world.registerQueenMoodBoost(durationMinutes: 360) // D-822: becomes independent (skill 10)
         }
     }
 }

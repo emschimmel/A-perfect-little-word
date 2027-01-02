@@ -195,6 +195,13 @@ struct VillageTables: View {
                                 }
                                 Text("\(preferences.text("resident.card.age")): \(preferences.text(worker.kind.rawValue))")
                                 Text("\(preferences.text("resident.card.activity")): \(preferences.text(AppLocalization.PresentationKeys.activity(worker.activity)))")
+                                if worker.activity == .building {
+                                    Text("\(preferences.text("resident.workplace.label")): \(worker.constructionTargetName ?? DetailPresentation.unavailable(preferences))")
+                                }
+                                if worker.activity == .craftingWood || worker.activity == .craftingIron || worker.activity == .craftingStone {
+                                    let product = worker.craftingProduct.map { WalkCommerceText.item($0, language: preferences.language) }
+                                    Text("\(preferences.text("walk.crafting.item")): \(product ?? DetailPresentation.unavailable(preferences))")
+                                }
                                 if DetailPresentation.isAboardBus(worker, in: snapshot) {
                                     Label(preferences.text("bus.resident.aboard"), systemImage: "bus.fill")
                                         .foregroundStyle(.secondary)
@@ -225,7 +232,9 @@ struct VillageTables: View {
                             }
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(preferences.text("Woont in")): \(DetailPresentation.home(worker, in: snapshot) ?? detailText("resident.home.none", preferences))")
-                                Text("\(preferences.text(DetailPresentation.workplaceLabelKey(worker, in: snapshot))): \(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("resident.work.none", preferences))")
+                                if worker.activity != .building {
+                                    Text("\(preferences.text(DetailPresentation.workplaceLabelKey(worker, in: snapshot))): \(DetailPresentation.workplace(worker, in: snapshot, preferences: preferences) ?? detailText("resident.work.none", preferences))")
+                                }
                             }
                         }
                     }

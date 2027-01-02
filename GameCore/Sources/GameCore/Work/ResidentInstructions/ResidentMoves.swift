@@ -109,12 +109,18 @@ extension GameEngine {
                     !residents.contains { $0.kind == .adult }
                 if !rescue && world.people.contains(where: {
                     !$0.isDead && $0.id != world.people[i].id &&
-                        $0.independenceMood?.plannedHouseID == world.houses[h].id
+                        ($0.independenceMood?.plannedHouseID == world.houses[h].id ||
+                         $0.queenResidentPlannedHouseID == world.houses[h].id)
                 }) { return false }
                 if (world.people[i].wantsOwnHome == true ||
                     world.people[i].independenceMood != nil) &&
                     !rescue && (world.houseContainsKnownParent(world.houses[h].id) ||
                                 world.houseContainsKnownCouple(world.houses[h].id)) { return false }
+                let personal = world.people[i].independenceMood?.plan.map {
+                    $0.isPersonalInterestLeading && $0.destinationIDs.contains(world.houses[h].id)
+                } == true || world.people[i].independenceMood?.plannedHouseID == world.houses[h].id
+                if !rescue && invitedHome != world.houses[h].id && !personal && !residents.isEmpty &&
+                    world.riskEffect(for: world.houses[source]) == 0 { return false }
                 return freeSlots(homeID: world.houses[h].id) >= (world.people[i].pregnancyDueDay == nil ? 1 : 2)
             }.sorted { a, b in
                 func atRisk(_ h: Int) -> Bool {
@@ -123,11 +129,12 @@ extension GameEngine {
                 }
                 let aRisk = atRisk(a), bRisk = atRisk(b)
                 if aRisk != bRisk { return aRisk }
-                if let target = world.people[i].independenceMood?.plannedHouseID {
+                if let target = world.people[i].independenceMood?.plannedHouseID ??
+                    world.people[i].queenResidentPlannedHouseID {
                     if world.houses[a].id == target { return true }
                     if world.houses[b].id == target { return false }
                 }
-                if let plan = world.people[i].independenceMood?.plan, plan.personalInterestLeads {
+                if let plan = world.people[i].independenceMood?.plan, plan.isPersonalInterestLeading {
                     let aPersonal = plan.destinationIDs.contains(world.houses[a].id)
                     let bPersonal = plan.destinationIDs.contains(world.houses[b].id)
                     if aPersonal != bPersonal { return aPersonal }
@@ -154,17 +161,9 @@ extension GameEngine {
             let capacity = Balance.houseCapacity(level: world.houses[source].level)
             let overCapacity = world.occupiedHouseSlots(sourceID) > capacity
             let invited = invitedHome == world.houses[destination].id
-            let personal = world.people[i].independenceMood?.plan.map {
-                $0.personalInterestLeads && $0.destinationIDs.contains(world.houses[destination].id)
-            } == true
-                || world.people[i].independenceMood?.plannedHouseID == world.houses[destination].id
             // D-416: new adults look for a home; D-37 and D-397 still apply.
             // TODO(design): D-407 leaves other family expansion choices open.
             guard rescue || overCapacity || invited || world.people[i].wantsOwnHome == true else { continue }
-            // D-418: a newly adult resident may use any available occupied
-            // home at positive risk; D-37 and capacity still apply.
-            if !rescue && !invited && !personal && !destResidents.isEmpty &&
-                world.riskEffect(for: world.houses[source]) == 0 { continue }
             if world.people[i].wantsOwnHome == true &&
                 world.people[i].independenceMood?.firstMoveCompleted != true {
                 // D-781: the first move waits until the moving food is available.
@@ -180,6 +179,11 @@ extension GameEngine {
                 world.people[i].independenceMood?.firstMoveCompleted = true
             }
             world.people[i].homeID = world.houses[destination].id
+            world.people[i].queenResidentPlannedHouseID = nil
+            if world.people[i].queenIndependenceMoodPending == true {
+                world.people[i].queenIndependenceMoodPending = nil
+                world.registerQueenMoodBoost(durationMinutes: 360)
+            }
             if invited, let inviterID = inviters[world.people[i].id],
                let inviter = world.people.firstIndex(where: {
                    $0.id == inviterID && !$0.isDead && $0.homeID == world.houses[destination].id

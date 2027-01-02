@@ -27,7 +27,8 @@ other rules: D-87, D-394).
   otherwise they gather or produce food (D-414). Children go to school even
   when the household has too little food for study (D-972). If no other
   suitable teacher is available, a food-producing adult can teach waiting
-  children instead.
+  children instead. With the queen's `moreResidents` focus and children
+  present, a suitable teacher has priority even over urgent food work (D-978).
 - School journeys are planned to arrive on time, including earlier breakfast
   and bus travel where needed. On loading an older save after school starts,
   children still at home wait for the next school day rather than leaving

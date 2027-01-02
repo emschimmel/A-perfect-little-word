@@ -2,6 +2,13 @@ import Foundation
 
 extension World {
     struct QueenResidentPlan: Codable, Sendable {
+        enum HousingChoice: Codable, Equatable, Sendable {
+            case extend
+            case familyTransfer
+            case educate(ID, Skill)
+            case moveAdult(ID)
+        }
+
         struct Context: Codable, Equatable, Sendable {
             var residents: [ID]
             var level: Int
@@ -17,6 +24,7 @@ extension World {
             case value(Context, OrdinaryWorkPlan.Interest, QueenStrictness?)
         }
         private var storage: Storage
+        var housingChoice: HousingChoice? = nil
 
         init(context: Context, interest: OrdinaryWorkPlan.Interest, decision: QueenStrictness?) {
             storage = .value(context, interest, decision)

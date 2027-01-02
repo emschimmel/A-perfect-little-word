@@ -176,9 +176,24 @@ extension GameEngine {
     // D-421: reserve only what is needed for the next new house; gathering
     // and ordinary market trades remain the sources of those materials.
     func newHouseMaterialShortfall() -> (wood: Int, iron: Int, stone: Int)? {
-        guard housingDemand(), newHouseCanFreeSlot(), world.houses.allSatisfy({ house in
-            world.occupiedHouseSlots(house.id) >= Balance.houseCapacity(level: house.level)
-        }) else { return nil }
+        let queenNeedsHouse = queenResidentNeedsNewHouse()
+        guard queenNeedsHouse || (housingDemand() && newHouseCanFreeSlot() &&
+            world.houses.allSatisfy({ house in
+                world.occupiedHouseSlots(house.id) >= Balance.houseCapacity(level: house.level)
+            })) else { return nil }
+        if queenNeedsHouse, let project = world.houses.compactMap({ house -> World.ConstructionProject? in
+            guard case let .moveAdult(personID)? = house.queenResidentPlan?.housingChoice,
+                  let person = world.people.first(where: { !$0.isDead && $0.id == personID }) else {
+                return nil
+            }
+            let id = person.independenceMood?.plannedHouseID ?? person.queenResidentPlannedHouseID
+            return id.flatMap { world.constructionProject(id: $0) }
+        }).first {
+            guard project.needsRestartPayment else { return nil }
+            return (max(0, project.wood - world.queenWood),
+                    max(0, project.iron - world.queenIron),
+                    max(0, project.masonry - world.queenStone))
+        }
         let best = world.people.filter { !$0.isDead && $0.kind == .adult }.map { skill($0, .buildingEfficiency) }.max() ?? 0
         guard best >= Balance.minimumWorkSkill else { return nil }
         let costs = projectMaterials(level: Balance.starterLevel, skill: best)
@@ -186,7 +201,7 @@ extension GameEngine {
     }
 
     func maximumHousingPriority() -> Bool {
-        world.houses.contains { house in
+        queenResidentNeedsNewHouse() || world.houses.contains { house in
             housingPriority(for: house) >= Balance.housingMaximumPriorityFraction && householdWantsUpgrade(house)
         }
     }
@@ -235,39 +250,180 @@ extension GameEngine {
         return Double(Balance.housingMarketLeadDays) + ceil(Double(remaining) / Double(dailyYield))
     }
 
+    private func estimatedHousingSupplyDays(
+        _ missing: Int, resource: ResourceKind, home: World.House
+    ) -> Double {
+        guard missing > 0 else { return 0 }
+        let market = estimatedSupplyDays(missing, resource: resource, excluding: home.id)
+        let kind: World.WorkKind
+        let buildingType: BuildingType
+        let minimum: Int
+        switch resource {
+        case .wood:
+            kind = .wood; buildingType = .woodGathererOffice; minimum = Balance.minimumWorkSkill
+        case .iron:
+            kind = .iron; buildingType = .ironGathererOffice; minimum = Balance.minimumWorkSkill
+        case .stone:
+            kind = .stone; buildingType = .stoneGathererOffice; minimum = Balance.minimumWorkSkill
+        case .luxury:
+            kind = .craftStone; buildingType = .stoneMasonry; minimum = Balance.brickCraftMinimumSkill
+        default:
+            return market
+        }
+        let workers = world.people.filter {
+            !$0.isDead && $0.kind == .adult && $0.homeID == home.id &&
+                skill($0, kind.skill) >= minimum
+        }
+        guard let level = workers.map({ skill($0, kind.skill) }).max() else { return market }
+        let buildings = world.buildings.filter { building in
+            guard building.type == buildingType,
+                  let outward = residentTravelMinutes(from: home.position, to: building.position,
+                                                      departingAt: departureMinute),
+                  outward <= Double(Balance.workStartMinute - departureMinute) else { return false }
+            return residentLatestDeparture(from: building.position, to: home.position,
+                                           earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
+        }
+        guard !buildings.isEmpty else { return market }
+        if resource == .luxury {
+            guard let output = buildings.compactMap({
+                WorkRules.output(.craft, effectiveSkill: level, buildingLevel: $0.level,
+                                 mainBuildingLevel: world.mainLevel)
+            }).max(), output > 0 else { return market }
+            let workDays = ceil(Double(missing) / Double(output))
+            guard workDays < Double(Int.max / max(1, Balance.craftingInputPerWorker)) else { return market }
+            let input = Int(workDays) * Balance.craftingInputPerWorker
+            let stone = estimatedHousingSupplyDays(max(0, input - home.stone), resource: .stone, home: home)
+            return min(market, stone + workDays)
+        }
+        guard let object = kind.objectKind,
+              world.gatherables.filter({ $0.kind == object }).count >= Balance.objectsPerWorkday,
+              object.fullDayYield > 0 else { return market }
+        return min(market, ceil(Double(missing) / Double(object.fullDayYield)))
+    }
+
+    func estimatedQueenHousingSupplyDays(_ missing: Int, resource: ResourceKind) -> Double {
+        guard missing > 0 else { return 0 }
+        if world.buildings.contains(where: { $0.type == .market }) {
+            return estimatedSupplyDays(missing, resource: resource, excluding: nil)
+        }
+        guard !world.firstMarketBuilt,
+              let position = world.firstMarketProject?.building.position ?? world.newBuildingPosition()
+        else { return .infinity }
+        let eligibleDay: Int
+        if world.firstMarketProject != nil {
+            eligibleDay = world.day
+        } else if let saved = world.firstMarketEligibleDay {
+            eligibleDay = saved
+        } else {
+            guard world.day < Int.max, world.people.contains(where: { person in
+                !person.isDead && person.kind == .adult && world.houses.contains { house in
+                    house.id == person.homeID && (house.food > 0 || house.wood > 0 || house.iron > 0 ||
+                        house.stone > 0 || house.goods > 0 || house.nails > 0 || house.bricks > 0 ||
+                        !house.tools.isEmpty || !(house.farmItems ?? []).isEmpty)
+                }
+            }) else { return .infinity }
+            eligibleDay = world.day + 1
+        }
+        let bestRate = world.people.compactMap { person -> Double? in
+            guard !person.isDead, person.kind == .adult,
+                  let home = world.houses.first(where: { $0.id == person.homeID }),
+                  let outward = residentTravelMinutes(from: home.position, to: position,
+                                                      departingAt: departureMinute),
+                  outward <= Double(Balance.workStartMinute - departureMinute),
+                  residentLatestDeparture(from: position, to: home.position,
+                                          earliest: Balance.workStartMinute,
+                                          by: Balance.dinnerMinute) != nil else { return nil }
+            let level = skill(person, .buildingEfficiency)
+            guard level >= Balance.minimumWorkSkill else { return nil }
+            return Double(Balance.builderBaseWorkUnits + max(0, level - 1))
+        }.max()
+        guard let bestRate, bestRate > 0 else { return .infinity }
+        let project = world.firstMarketProject
+        let credited = project.map { Double($0.workUnits) + ($0.workUnitRemainder ?? 0) } ?? 0
+        let buildDays = ceil(max(0, Double(Balance.firstMarketWorkUnits) - credited) / bestRate)
+        let projection = GameEngine(projecting: world)
+        let market = project?.building ?? World.Building(
+            id: world.nextID, name: "", type: .market, position: position)
+        projection.world.buildings.append(market)
+        let supply = projection.estimatedSupplyDays(missing, resource: resource, excluding: nil)
+        return Double(max(0, eligibleDay - world.day)) + buildDays + supply
+    }
+
+    func estimatedHousingBuilderDelay(_ builder: World.Person) -> Double? {
+        let wakesAtBreakfast = world.minute == Balance.breakfastMinute &&
+            builder.position == nil && builder.journey == nil
+        guard !builder.isDead, builder.kind == .adult,
+              builder.divineSleeping != true || wakesAtBreakfast,
+              !isFairResidentBusy(builder.id), !hasOngoingSpecialWork(builder),
+              !returningMarketSeller(builder), !returningVisitorOrder(builder),
+              !isFoodWageProfessionProhibited(world.foodWageProhibitions ?? [],
+                                               personID: builder.id, kind: .builder) else { return nil }
+        return Double(max(0, (builder.pregnancyDueDay ?? world.day) - world.day))
+    }
+
     func housingCompletionEstimates(home: World.House, builder: World.Person) -> (newHouse: Double, upgrade: Double) {
         let level = skill(builder, .buildingEfficiency)
-        guard level >= Balance.minimumWorkSkill else { return (.infinity, .infinity) }
+        guard level >= Balance.minimumWorkSkill,
+              let builderDelay = estimatedHousingBuilderDelay(builder),
+              let builderHome = world.houses.first(where: { $0.id == builder.homeID }) else {
+            return (.infinity, .infinity)
+        }
         let rate = Double(Balance.builderBaseWorkUnits + max(0, level - 1))
         let costs = projectMaterials(level: Balance.starterLevel, skill: level)
         var newTime = Double.infinity
-        if newHouseCanFreeSlot(), let position = world.newBuildingPosition(),
-           let outward = residentTravelMinutes(from: home.position, to: position, departingAt: departureMinute),
+        if let position = world.newBuildingPosition(),
+           let outward = residentTravelMinutes(from: builderHome.position, to: position, departingAt: departureMinute),
            outward <= Double(Balance.workStartMinute - departureMinute),
-           residentLatestDeparture(from: position, to: home.position,
+           residentLatestDeparture(from: position, to: builderHome.position,
                                    earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil {
-            let wait = max(estimatedSupplyDays(max(0, costs.0 - world.queenWood), resource: .wood, excluding: nil),
-                           estimatedSupplyDays(max(0, costs.1 - world.queenIron), resource: .iron, excluding: nil),
-                           estimatedSupplyDays(max(0, costs.2 - world.queenStone), resource: .stone, excluding: nil))
-            newTime = wait + ceil(Double(Balance.builderBaseWorkUnits) / rate)
+            let wait = max(estimatedQueenHousingSupplyDays(max(0, costs.0 - world.queenWood), resource: .wood),
+                           estimatedQueenHousingSupplyDays(max(0, costs.1 - world.queenIron), resource: .iron),
+                           estimatedQueenHousingSupplyDays(max(0, costs.2 - world.queenStone), resource: .stone))
+            newTime = max(wait, builderDelay) + ceil(Double(Balance.builderBaseWorkUnits) / rate)
         }
         var upgradeTime = Double.infinity
-        if home.level < Balance.maximumHouseLevel {
+        if home.level < Balance.maximumHouseLevel,
+           let outward = residentTravelMinutes(from: builderHome.position, to: home.position,
+                                               departingAt: departureMinute),
+           outward <= Double(Balance.workStartMinute - departureMinute),
+           residentLatestDeparture(from: home.position, to: builderHome.position,
+                                   earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil {
+            let existing = world.constructionProject(id: home.id)
+            let occupied = world.occupiedHouseSlots(home.id)
             var target = home.level + 1, totalWood = 0, totalIron = 0, totalBricks = 0, totalCoins = 0
             var workDays = 0.0
             while target <= Balance.maximumHouseLevel {
-                let c = houseUpgradeMaterials(level: target, skill: level)
-                totalWood += c.0; totalIron += c.1; totalBricks += c.2
-                totalCoins += target * Balance.constructionCoinsPerLevel
-                workDays += ceil(Double(min(target, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits) / rate)
-                if Balance.houseCapacity(level: target) > Balance.houseCapacity(level: home.level) { break }
+                let project = existing.flatMap { $0.targetLevel == target && !$0.isNew ? $0 : nil }
+                if project == nil || project?.needsRestartPayment == true {
+                    let c = project.map { ($0.wood, $0.iron, $0.masonry) } ??
+                        houseUpgradeMaterials(level: target, skill: level)
+                    totalWood += c.0; totalIron += c.1; totalBricks += c.2
+                    totalCoins += target * Balance.constructionCoinsPerLevel
+                }
+                let required = Double(min(target, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits)
+                let credited = project.map { Double($0.workUnits) + ($0.workUnitRemainder ?? 0) } ?? 0
+                workDays += ceil(max(0, required - credited) / rate)
+                if Balance.houseCapacity(level: target) > occupied { break }
                 target += 1
             }
-            if home.budget >= totalCoins {
-                let wait = max(estimatedSupplyDays(max(0, totalWood - home.wood), resource: .wood, excluding: home.id),
-                               estimatedSupplyDays(max(0, totalIron - home.iron), resource: .iron, excluding: home.id),
-                               estimatedSupplyDays(max(0, totalBricks - home.bricks), resource: .luxury, excluding: home.id))
-                upgradeTime = wait + workDays
+            if target <= Balance.maximumHouseLevel {
+                let coinShortfall = max(0, totalCoins - home.budget)
+                let income = world.people.filter { !$0.isDead && $0.homeID == home.id }
+                    .reduce(0.0) { $0 + Double(max(0, $1.earnedYesterday ?? 0)) }
+                let moneyWait: Double
+                if coinShortfall == 0 {
+                    moneyWait = 0
+                } else if income > 0 {
+                    let debt = max(0, home.housingTaxDebt ?? 0)
+                    moneyWait = ceil((Double(coinShortfall) + Double(debt)) / income)
+                } else {
+                    moneyWait = .infinity
+                }
+                let wait = max(estimatedHousingSupplyDays(max(0, totalWood - home.wood), resource: .wood, home: home),
+                               estimatedHousingSupplyDays(max(0, totalIron - home.iron), resource: .iron, home: home),
+                               estimatedHousingSupplyDays(max(0, totalBricks - home.bricks), resource: .luxury, home: home),
+                               moneyWait)
+                upgradeTime = max(wait, builderDelay) + workDays
             }
         }
         return (newTime, upgradeTime)
@@ -502,7 +658,7 @@ extension GameEngine {
            let owner = world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }).first(where: {
                guard !world.people[$0].isDead, let mood = world.people[$0].independenceMood,
                      mood.plannedHouseID == nil, let plan = mood.plan,
-                     plan.personalInterestLeads, plan.constructionSite == position else { return false }
+                     plan.isPersonalInterestLeading, plan.constructionSite == position else { return false }
                return plan.eligibleBuilderIDs?.contains(worker.id) == true
            }) {
             let costs = projectMaterials(level: Balance.starterLevel, skill: level)

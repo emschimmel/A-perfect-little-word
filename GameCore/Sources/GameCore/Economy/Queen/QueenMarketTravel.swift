@@ -223,6 +223,7 @@ extension GameEngine {
         } else {
             world.simulationError = "Queen cannot find a route home."
         }
+        if world.failure == nil { world.finishQueenMarketMoodDay() }
     }
 
     private func queenNextMarket(_ trip: inout World.QueenMarketTrip) {

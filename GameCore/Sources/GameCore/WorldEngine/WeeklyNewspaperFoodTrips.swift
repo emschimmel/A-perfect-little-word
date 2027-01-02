@@ -106,10 +106,9 @@ extension GameEngine {
     private func newspaperDonorAvailable(_ house: World.House, product: NewspaperAdvertisedProduct,
                                         subtype: String?) -> Int {
         let stock = newspaperStock(house, product: product, subtype: subtype)
-        let reserve = product == .food ? adultLearningFoodTarget(house) :
-            (world.effectiveRisk(for: house) < Double(Balance.riskMaximum)
-                ? min(Balance.newspaperNonFoodGiftReserve, stock) : 0)
-        return max(0, stock - reserve)
+        let residents = world.people.filter { !$0.isDead && $0.homeID == house.id }
+        return newspaperHouseholdSurplus(house, residents: residents, product: product,
+                                        stock: stock, beforeBreakfast: false)
     }
 
     private func newspaperQueenAvailable(product: NewspaperAdvertisedProduct, subtype: String?) -> Int {
@@ -139,6 +138,15 @@ extension GameEngine {
                 world.people[index].newspaperFoodTrip = nil
                 continue
             }
+            if world.people[index].job?.kind == .market,
+               (world.marketDays ?? []).contains(where: { day in
+                   day.offers.contains(where: { $0.sellerID == world.people[index].id }) &&
+                       (WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) ||
+                        world.minute >= day.closeMinute)
+               }) {
+                world.people[index].job?.finished = true
+                world.people[index].visitorReturningHome = true
+            }
             if trip.phase == .planned {
                 if trip.day != world.day || world.people[index].journey != nil ||
                     world.people[index].residentBusTrip != nil {
@@ -164,12 +172,12 @@ extension GameEngine {
                 world.people[index].position = home.position
                 if direction == .deliver {
                     guard !donorIsQueen else {
-                        world.people[index].newspaperFoodTrip = nil
+                        newspaperResumeWork(index)
                         continue
                     }
                     guard let donorIndex = world.houses.firstIndex(where: { $0.id == trip.donorHouseID }),
                           let recipient = world.houses.first(where: { $0.id == trip.recipientHouseID }) else {
-                        world.people[index].newspaperFoodTrip = nil
+                        newspaperResumeWork(index)
                         continue
                     }
                     let product = trip.product ?? .food
@@ -180,7 +188,7 @@ extension GameEngine {
                     guard let property = staged.newspaperTakeProperty(from: donorIndex, product: product,
                         subtype: trip.subtype, upTo: limit, ownerHouseID: trip.recipientHouseID),
                         !property.goods.isEmpty else {
-                        world.people[index].newspaperFoodTrip = nil
+                        newspaperResumeWork(index)
                         continue
                     }
                     staged.world.people[index].marketPropertyBundles.append(property)
@@ -465,17 +473,21 @@ extension GameEngine {
 
     private func newspaperFinishFoodTrip(_ index: Int, trip: World.NewspaperFoodTrip) {
         let staged = GameEngine(projecting: world)
+        let receivedGift = staged.world.people[index].marketPropertyBundles.contains {
+            $0.houseID == trip.recipientHouseID && !$0.goods.isEmpty
+        }
         let homeIndex = staged.world.houses.firstIndex { $0.id == trip.recipientHouseID } ??
             staged.world.houses.firstIndex { $0.id == staged.world.people[index].homeID }
         guard let homeIndex, staged.deliverCarriedMarketProperty(index, houseIndex: homeIndex) else {
             world.simulationError = "Cannot settle newspaper delivery for resident \(world.people[index].id)."
             return
         }
-        // D-824: newspaper gift received by recipient household.
-        for recipient in staged.world.people where !recipient.isDead && recipient.homeID == trip.recipientHouseID {
-            staged.world.registerMoodBoost(personID: recipient.id)
+        if receivedGift {
+            for recipient in staged.world.people where !recipient.isDead && recipient.homeID == trip.recipientHouseID {
+                staged.world.registerMoodBoost(personID: recipient.id)
+            }
+            staged.world.registerMoodBoost(personID: staged.world.people[index].id)
         }
-        staged.world.registerMoodBoost(personID: staged.world.people[index].id)
         let currentHome = staged.world.houses.first { $0.id == staged.world.people[index].homeID }
         if let currentHome, staged.world.people[index].position != currentHome.position {
             staged.world.people[index].newspaperFoodTrip?.phase = .toWork
@@ -489,17 +501,55 @@ extension GameEngine {
         }
         staged.newspaperResumeWork(index)
         world = staged.world
+        newspaperFinishedThisMinute.formUnion(staged.newspaperFinishedThisMinute)
     }
 
     private func newspaperResumeWork(_ index: Int) {
         let residentID = world.people[index].id
         world.people[index].newspaperFoodTrip = nil
+        if world.people[index].job?.kind == .market &&
+            (world.people[index].job?.finished == true || world.minute >= Balance.dinnerMinute) {
+            // A saved reservation stays with the original market day until
+            // the courier physically reaches home, even after market close.
+            world.people[index].job?.finished = true
+            world.people[index].visitorReturningHome = true
+            arriveHome(index, allowErrand: false)
+            newspaperFinishedThisMinute.insert(residentID)
+            return
+        }
         if world.minute < Balance.dinnerMinute &&
             (world.minute >= departureMinute ||
              earlyDepartureResidentIDs().contains(residentID)) {
             if var job = world.people[index].job {
                 job.newspaperLateWorkStartMinute = world.minute
                 world.people[index].job = job
+            }
+            if world.people[index].job?.kind == .market,
+               !world.allMarketOffers.contains(where: { $0.sellerID == residentID }) {
+                if world.queenMarketTrip?.day == world.day {
+                    let originalJob = world.people[index].job
+                    let gap = replanJoinPreparedMarketDay(index)
+                    guard world.failure == nil else {
+                        newspaperFinishedThisMinute.insert(residentID)
+                        return
+                    }
+                    if gap != nil || world.people[index].job == nil {
+                        world.people[index].job = originalJob
+                        switch stagedNormalTaskFromCurrentPosition(residentID: residentID) {
+                        case .success(let replanned):
+                            world = replanned
+                        case .failure(let failure):
+                            world.simulationError = "Cannot replan newspaper courier \(residentID) after market work: \(failure)"
+                        }
+                        newspaperFinishedThisMinute.insert(residentID)
+                        return
+                    }
+                } else {
+                    startJourneys(onlyResidentIDs: [residentID],
+                                  prepareMarkets: true, planBusDeparture: false)
+                    newspaperFinishedThisMinute.insert(residentID)
+                    return
+                }
             }
             startJourneys(onlyResidentIDs: [residentID],
                           prepareMarkets: false, planBusDeparture: false)

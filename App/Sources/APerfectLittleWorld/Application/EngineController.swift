@@ -2285,7 +2285,6 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.workInstruction(error))
         case .success(let result):
-            engine.registerMoodPenalty(personID: residentID) // D-823: queen-imposed command
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()
@@ -2325,7 +2324,6 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.home(error))
         case .success(let plan):
-            engine.registerMoodPenalty(personID: residentID) // D-823: queen-imposed command
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()
@@ -2350,7 +2348,6 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.gathering(error))
         case .success(let plan):
-            engine.registerMoodPenalty(personID: residentID) // D-823: queen-imposed command
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()
@@ -2373,7 +2370,6 @@ final class EngineController: ObservableObject {
         case .failure(let error):
             return .failure(.crafting(error))
         case .success(let plan):
-            engine.registerMoodPenalty(personID: residentID) // D-823: queen-imposed command
             snapshot = engine.snapshot
             ingest(snapshot.newEvents)
             publishState()

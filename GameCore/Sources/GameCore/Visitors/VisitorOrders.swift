@@ -76,6 +76,14 @@ extension GameEngine {
     /// physical arrival. Returns a typed error without mutation otherwise.
     @discardableResult
     public func visitorSendResidentHome(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
+        let result = executeVisitorSendResidentHome(residentID: residentID)
+        if case .success = result {
+            world.registerMoodPenalty(personID: residentID)
+        }
+        return result
+    }
+
+    func executeVisitorSendResidentHome(residentID: ID) -> Result<VisitorOrderPlan, VisitorOrderError> {
         if !world.gameOver, world.failure == nil, isFairResidentBusy(residentID) {
             return .failure(.unsupportedActivity)
         }
@@ -99,7 +107,7 @@ extension GameEngine {
             }
             let staged = GameEngine(projecting: world)
             staged.world.people[index].residentBusTrip = nil
-            let result = staged.visitorSendResidentHome(residentID: residentID)
+            let result = staged.executeVisitorSendResidentHome(residentID: residentID)
             guard case .success = result, staged.world.failure == nil else {
                 if case .failure = result { return result }
                 return .failure(.simulationFailed)

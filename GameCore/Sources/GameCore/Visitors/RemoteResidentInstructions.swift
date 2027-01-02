@@ -234,7 +234,6 @@ extension GameEngine {
         case .goHome:
             switch staged.visitorSendResidentHome(residentID: request.residentID) {
             case .success(let plan):
-                staged.registerMoodPenalty(personID: request.residentID)
                 outcome = .home(plan)
             case .failure(let error):
                 outcome = .homeRejected(error)
@@ -244,7 +243,6 @@ extension GameEngine {
                 residentID: request.residentID, option: option
             ) {
             case .success(let result):
-                staged.registerMoodPenalty(personID: request.residentID)
                 outcome = .work(result)
             case .failure(let error):
                 outcome = .workRejected(error)

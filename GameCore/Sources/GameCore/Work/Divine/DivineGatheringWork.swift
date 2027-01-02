@@ -178,6 +178,7 @@ extension GameEngine {
             return
         }
         let fullDayYield = kind.fullDayYield
+        refreshResidentWorkConditionMood(i, skill: kind.skill)
         let multiplier = world.moodProductionMultiplier(for: world.people[i])
         let weighted = (order.moodWeightedMinutes ?? Double(order.workedMinutes)) + multiplier
         let output = Double(fullDayYield) * weighted / Double(Balance.residentWorkdayMinutes)

@@ -72,18 +72,20 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
   closure requirements remain in force; the effect does not guarantee a meal.
 - Households may advertise surplus goods or ask for goods they need.
   Advertisements can cover all tradeable goods, not just food (D-800/D-803).
-- Each household places at most one advertisement per new issue, requesting or
-  offering one eligible product (D-976). A breakfast food shortage takes
-  precedence; otherwise a seeded household/issue selection picks one candidate.
-  Candidates offer whole food above the risk-sensitive reserve or tradeable
-  stock above a one-unit reserve, or request a breakfast food shortage or one
-  unit of a missing non-food tradeable. Existing issues retain their saved ads.
-  Ads save the household name, product, crafted subtype and amount at
-  publication, but do not reserve inventory.
+- Each household may place at most one request and at most one offer per new
+  issue (D-979). An offer includes a small image of the offered product and
+  must not exceed what the household can spare after its own needs and existing
+  commitments. The earlier total limit of one advertisement is superseded.
+  Existing issues retain their saved ads. Ads save the household name, product,
+  crafted subtype and amount at publication, but do not reserve inventory.
+  Implementation and the conservative surplus calculation remain to be verified.
 - One acute food request per household can trigger a gift only when a resident
   has missed at least two meals; the gift is capped at that household's current
   dinner shortfall. A non-food request is one unit and is fulfilled only while
   that product is still absent. Donors recheck current stock and reserves.
+  The household's known building, stoneworking and needed-tool reserves are
+  also rechecked at transfer, not only when the issue is published. Other
+  non-food needs remain an open design question.
   Below maximum effective risk, a household retains one unit of each non-food
   product; at maximum it may give all advertised surplus. Food uses the
   existing risk-sensitive adult-learning reserve. The seeded willingness

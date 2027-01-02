@@ -2,7 +2,7 @@
 //  MockWorldSnapshot.swift
 //  GameCore
 //
-// Mock snapshot for contract schemaVersion 98; illustrative village data.
+// Mock snapshot for contract schemaVersion 99; illustrative village data.
 //
 
 import Foundation
@@ -14,7 +14,9 @@ public enum MockWorldSnapshot {
         func worker(_ id: ID, _ name: String, _ sex: Sex, _ kind: WorkerKind, _ activity: WorkerActivity,
                     _ text: String, home: ID, homeName: String, skills: [SkillLevel],
                     atSchool: Bool = false, study: Skill? = nil, mood: MoodView? = .neutral,
-                    parents: [ID]? = nil, familyHome: ID? = nil, adoptiveHome: ID? = nil) -> WorkerView {
+                    parents: [ID]? = nil, familyHome: ID? = nil, adoptiveHome: ID? = nil,
+                    constructionTargetName: String? = nil,
+                    craftingProduct: VisitorItemKind? = nil) -> WorkerView {
             WorkerView(id: id, name: name, sex: sex, kind: kind, age: kind == .child ? skills.map(\.level).max() : nil,
                        isDead: false, activity: activity, activityText: text, skills: skills,
                        homeID: home, homeName: homeName, workplaceID: atSchool ? 105 : nil, workplaceName: nil,
@@ -26,17 +28,20 @@ public enum MockWorldSnapshot {
                                              currentXP: $0.nextLevelXP == nil ? 0 : 2.5,
                                              nextLevelXP: $0.nextLevelXP)
                        }, mood: mood, knownParentIDs: parents, knownFamilyHomeID: familyHome,
-                       knownAdoptiveHomeID: adoptiveHome, fairSouvenir: id == 4 ? .balloon : nil)
+                       knownAdoptiveHomeID: adoptiveHome, fairSouvenir: id == 4 ? .balloon : nil,
+                       constructionTargetName: constructionTargetName, craftingProduct: craftingProduct)
         }
 
         let workers = [
-            worker(1, "Tom", .male, .adult, .gatheringWood, "Gathering wood", home: 1, homeName: "Huis Eik",
-                   skills: [SkillLevel(skill: .woodGathering, level: 10)], mood: .happy),
+            worker(1, "Tom", .male, .adult, .craftingWood, "Crafting wood", home: 1, homeName: "Huis Eik",
+                   skills: [SkillLevel(skill: .woodWorking, level: 10)], mood: .happy,
+                   craftingProduct: .woodDecoration),
             worker(2, "Sara", .female, .adult, .teaching, "Teaching", home: 1, homeName: "Huis Eik",
                    skills: [SkillLevel(skill: .ironGathering, level: 10), SkillLevel(skill: .trading, level: 3)],
                    atSchool: true, mood: .neutral),
-            worker(3, "Mo", .male, .adult, .gatheringPlants, "gatheringPlants", home: 2, homeName: "Huis Berk",
-                   skills: [SkillLevel(skill: .farming, level: 20)], mood: .angry),
+            worker(3, "Mo", .male, .adult, .building, "Building", home: 2, homeName: "Huis Berk",
+                   skills: [SkillLevel(skill: .buildingEfficiency, level: 20)], mood: .angry,
+                   constructionTargetName: "Huis Berk"),
             worker(4, "Lina", .female, .child, .studying, "Studying wood gathering", home: 2, homeName: "Huis Berk",
                    skills: [SkillLevel(skill: .woodGathering, level: 2), SkillLevel(skill: .cooking, level: 1)], atSchool: true, study: .cooking, parents: [3], familyHome: 2),
         ]
@@ -120,7 +125,7 @@ public enum MockWorldSnapshot {
             appearance: wall, carriagePosition: StarterLayout.main)
 
         var snapshot = WorldSnapshot(
-            schemaVersion: 98, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
+            schemaVersion: 99, villageName: "Wobbleton", queenGoodMood: true, immigrationEnabled: false,
             generalRiskLevel: 0, day: 1, dayProgress: 10.0 / 24, isPaused: false, speed: 1,
             season: SeasonView(season: .summer, dayInSeason: 1, weather: .sunny, temperatureCelsius: 20,
                                slipChance: 0, hasSnowCover: false, isPondFrozen: false, hasFallenLeaves: false,

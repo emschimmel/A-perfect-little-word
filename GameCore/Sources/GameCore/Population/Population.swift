@@ -43,8 +43,10 @@ extension World {
         }
         let risk = riskEffect(for: home)
         let needed = risk >= Balance.riskEffectReference ? 0 : Int(ceil(Double(required) * max(0, 1 - risk * Balance.riskFoodTolerancePerLevel)))
-        let freeSlots = Balance.houseCapacity(level: home.level) - occupiedHouseSlots(home.id)
-        let canCreateSlotByExtension = home.level < Balance.maximumHouseLevel
+        let occupied = occupiedHouseSlots(home.id)
+        let freeSlots = Balance.houseCapacity(level: home.level) - occupied
+        let canCreateSlotByExtension = home.level < Balance.maximumHouseLevel &&
+            occupied < Balance.houseCapacity(level: Balance.maximumHouseLevel)
         return BirthInputs(adults: adults,
             children: residents.filter { $0.kind == .child }.count,
             hasPartner: adults.contains { $0.sex == .male },
@@ -250,7 +252,7 @@ extension GameEngine {
                 (world.generalRiskLevel ?? 0) == (home.riskLevel ?? 0)
             if !matchingFriendlyRisk,
                let since = world.people[motherIndex].notHappyWithoutChildWishSinceMinute,
-               world.absoluteMinute - since >= Balance.minutesPerDay {
+               world.absoluteMinute - since > Balance.minutesPerDay {
                 chance *= Balance.birthMoodPenaltyMultiplier
             }
             guard world.rng.nextUnit() < chance else { continue }

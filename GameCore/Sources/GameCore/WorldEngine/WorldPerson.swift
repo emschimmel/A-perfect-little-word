@@ -22,6 +22,11 @@ extension World {
         var untilMinute: Int
     }
 
+    struct PendingHouseStorageMood: Codable, Sendable {
+        var positive: Bool
+        var durationMinutes: Int
+    }
+
     struct OrdinaryWorkPlan: Codable, Sendable {
         enum Interest: String, Codable, Sendable { case village, household, queen }
 
@@ -107,6 +112,10 @@ extension World {
 
     struct IndependenceMood: Codable, Sendable {
         struct Plan: Codable, Sendable {
+            enum Interest: String, Codable, Sendable {
+                case personal, village, household, queen
+            }
+
             var homeID: ID
             var destinationIDs: [ID]
             var riskInfluence: RiskInfluenceView
@@ -114,6 +123,11 @@ extension World {
             var personalInterestLeads: Bool
             var constructionSite: GridPoint? = nil
             var eligibleBuilderIDs: [ID]? = nil
+            var leadingInterest: Interest? = nil
+
+            var isPersonalInterestLeading: Bool {
+                leadingInterest.map { $0 == .personal } ?? personalInterestLeads
+            }
         }
 
         var existingHouseIDs: [ID]
@@ -131,6 +145,9 @@ extension World {
         var skills: [SkillLevel]
         var missedMeals = 0
         var isDead = false
+        var pendingHouseStorageMoods: [PendingHouseStorageMood]? = nil
+        var queenIndependenceMoodPending: Bool? = nil
+        var queenResidentPlannedHouseID: ID? = nil
         // Nil for worlds saved before newspaper reading was tracked.
         var newspaperReadDay: Int? = nil
         var newspaperFoodTrip: NewspaperFoodTrip? = nil
@@ -243,6 +260,7 @@ extension World {
         var moodBoostUntilMinute: Int? = nil
         // D-825: temporary negative mood expiry (absolute minute). Nil in older saves.
         var moodPenaltyUntilMinute: Int? = nil
+        var workConditionMoodUntilMinute: Int? = nil
         var childWishSinceMinute: Int? = nil
         var notHappyWithoutChildWishSinceMinute: Int? = nil
         var childWishPlan: ChildWishPlan? = nil

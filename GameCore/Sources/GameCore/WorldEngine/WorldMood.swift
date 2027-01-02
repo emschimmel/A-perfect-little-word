@@ -113,13 +113,25 @@ extension World {
     // D-823: track consecutive not-happy (angry/neutral) duration for birth chance.
     mutating func refreshMoodTracking() {
         let now = absoluteMinute
+        var foodNeeds: [ID: Int] = [:]
+        for person in people where !person.isDead {
+            guard let homeID = person.homeID else { continue }
+            foodNeeds[homeID, default: 0] += person.kind == .adult
+                ? Balance.adultFoodPerDay : Balance.childFoodPerDay
+        }
+        let shortFoodHouses = Set(houses.compactMap { house -> ID? in
+            let need = foodNeeds[house.id] ?? 0
+            return house.food < riskScaledFoodReserveTarget(for: house, dailyNeed: need) ? house.id : nil
+        })
         for i in people.indices {
             guard !people[i].isDead else {
                 people[i].notHappySinceMinute = nil
                 people[i].notHappyWithoutChildWishSinceMinute = nil
                 continue
             }
-            let ordinaryMood = resolvedMood(for: people[i], includeChildWish: false)
+            let shortFood = people[i].homeID.map { shortFoodHouses.contains($0) } ?? false
+            let ordinaryMood = resolvedMood(for: people[i], includeChildWish: false,
+                                            householdFoodShort: shortFood)
             if ordinaryMood == .happy || ordinaryMood == nil {
                 people[i].notHappyWithoutChildWishSinceMinute = nil
             } else if people[i].notHappyWithoutChildWishSinceMinute == nil {
@@ -131,7 +143,7 @@ extension World {
                         return value < wishStart ? value : nil
                     } ?? now
             }
-            let mood = resolvedMood(for: people[i])
+            let mood = resolvedMood(for: people[i], householdFoodShort: shortFood)
             switch mood {
             case .happy:
                 people[i].notHappySinceMinute = nil
@@ -236,10 +248,11 @@ extension World {
     }
 
     // D-823: low skill / low building level gives negative mood during work (tentative).
-    mutating func refreshWorkConditionMood(personID: ID, relevantSkillLevel: Int, buildingLevel: Int) {
-        guard relevantSkillLevel >= 0, buildingLevel >= 0 else { return }
+    mutating func refreshWorkConditionMood(personIndex index: Int, relevantSkillLevel: Int, buildingLevel: Int) {
+        guard relevantSkillLevel >= 0, buildingLevel >= 0,
+              people.indices.contains(index), !people[index].isDead else { return }
         if relevantSkillLevel < buildingLevel || buildingLevel <= relevantSkillLevel - 3 {
-            registerMoodPenalty(personID: personID)
+            people[index].workConditionMoodUntilMinute = absoluteMinute + 1
         }
     }
 
@@ -249,30 +262,30 @@ extension World {
         }
     }
 
-    func riskScaledFoodReserveTarget(for house: House) -> Int {
-        let dailyNeed = householdDailyFoodNeed(houseID: house.id)
+    func riskScaledFoodReserveTarget(for house: House, dailyNeed: Int? = nil) -> Int {
+        let dailyNeed = dailyNeed ?? householdDailyFoodNeed(houseID: house.id)
         let fraction = min(1, max(0, effectiveRisk(for: house) / Balance.riskEffectReference))
         let days = Double(Balance.adultLearningMaximumFoodDays) -
             fraction * Double(Balance.adultLearningMaximumFoodDays - Balance.foodDemandDays)
         return Int(ceil(Double(dailyNeed) * days)) // D-789
     }
 
-    // D-823: low household food gives negative mood (< risk-scaled reserve).
-    mutating func refreshHouseholdFoodMood() {
-        for house in houses {
-            let residentIDs = people.filter { !$0.isDead && $0.homeID == house.id }.map(\.id)
-            guard !residentIDs.isEmpty else { continue }
-            let needed = riskScaledFoodReserveTarget(for: house)
-            if house.food < needed {
-                for id in residentIDs { registerMoodPenalty(personID: id, durationMinutes: 360) }
-            }
+    mutating func registerQueenMoodBoost(durationMinutes: Int = 360, replaceDuration: Bool = false) {
+        let until = absoluteMinute + max(1, durationMinutes)
+        if resolvedQueenMood() == .angry {
+            queenMoodBoostUntilMinute = nil
+            queenMoodNeutralBoostUntilMinute = until
+            return
         }
+        queenMoodBoostUntilMinute = replaceDuration ? until : max(queenMoodBoostUntilMinute ?? until, until)
+        queenMoodNeutralBoostUntilMinute = nil
+        queenMoodPenaltyUntilMinute = nil
     }
 
-    mutating func registerQueenMoodBoost(durationMinutes: Int = 360) {
-        let until = absoluteMinute + max(1, durationMinutes)
+    mutating func registerQueenFeastMood() {
+        let until = absoluteMinute + Balance.minutesPerDay
         queenMoodBoostUntilMinute = max(queenMoodBoostUntilMinute ?? until, until)
-        // A real positive boost cancels a current negative step.
+        queenMoodNeutralBoostUntilMinute = nil
         queenMoodPenaltyUntilMinute = nil
     }
 
@@ -281,19 +294,69 @@ extension World {
         let now = absoluteMinute
         if let until = queenMoodBoostUntilMinute, until > now {
             queenMoodBoostUntilMinute = nil // happy -> neutral
+            queenMoodNeutralBoostUntilMinute = nil
+            queenMoodPenaltyUntilMinute = nil
             return
         }
+        queenMoodNeutralBoostUntilMinute = nil
         let until = now + max(1, durationMinutes)
         queenMoodPenaltyUntilMinute = max(queenMoodPenaltyUntilMinute ?? until, until)
     }
 
-    func resolvedMood(for person: Person, includeChildWish: Bool = true) -> MoodView? {
+    mutating func beginQueenMarketMoodDay() {
+        guard queenMarketMoodDay?.day != day else { return }
+        let legacy = (marketDays ?? []).contains { $0.queenShoppingDone }
+        queenMarketMoodDay = .init(day: day, hadOpportunity: false, bought: false, legacy: legacy)
+    }
+
+    mutating func recordQueenMarketOpportunity(bought: Bool) {
+        guard queenMarketMoodDay?.day == day else {
+            simulationError = "Missing queen market mood day."
+            return
+        }
+        queenMarketMoodDay?.hadOpportunity = true
+        if bought {
+            queenMarketMoodDay?.bought = true
+            queenMarketOpportunityStreakNoBuy = 0
+        } else if queenMarketMoodDay?.legacy == true {
+            recordQueenMarketNoBuyDay()
+        }
+    }
+
+    private mutating func recordQueenMarketNoBuyDay() {
+        let streak = queenMarketOpportunityStreakNoBuy ?? 0
+        guard streak >= 0, streak < 2 else {
+            simulationError = "Invalid queen market mood streak."
+            return
+        }
+        queenMarketOpportunityStreakNoBuy = streak + 1
+        if streak + 1 == 2 {
+            registerQueenMoodPenaltyStep()
+            queenMarketOpportunityStreakNoBuy = 0
+        }
+    }
+
+    mutating func finishQueenMarketMoodDay() {
+        guard let moodDay = queenMarketMoodDay, moodDay.day == day else { return }
+        if !moodDay.legacy && moodDay.hadOpportunity && !moodDay.bought {
+            recordQueenMarketNoBuyDay()
+        }
+        queenMarketMoodDay = nil
+    }
+
+    func resolvedMood(for person: Person, includeChildWish: Bool = true,
+                      householdFoodShort: Bool? = nil) -> MoodView? {
         guard !person.isDead else { return nil }
         if person.independenceMood != nil { return .angry }
         let now = absoluteMinute
         let base: MoodView
         if let until = person.moodBoostUntilMinute, until > now { base = .happy }
+        else if person.missedMeals > 0 { base = .angry }
         else if let until = person.moodPenaltyUntilMinute, until > now { base = .angry }
+        else if let until = person.workConditionMoodUntilMinute, until > now { base = .angry }
+        else if householdFoodShort ?? (houses.first(where: { $0.id == person.homeID }).map {
+            $0.food < riskScaledFoodReserveTarget(for: $0)
+        } ?? false) { base = .angry }
         else { base = .neutral }
         guard includeChildWish, let since = person.childWishSinceMinute else { return base }
         let days = max(0, now - since) / Balance.minutesPerDay
@@ -310,6 +373,9 @@ extension World {
         if let until = queenMoodBoostUntilMinute, until > now {
             return .happy
         }
+        if let until = queenMoodNeutralBoostUntilMinute, until > now {
+            return .neutral
+        }
         let hasPenalty = (queenMoodPenaltyUntilMinute ?? Int.min) > now
         if hasPenalty {
             // D-822: jester may lift angry->neutral but not neutral->happy.
@@ -319,13 +385,48 @@ extension World {
         return .neutral
     }
 
+    mutating func applyPendingHouseStorageMoods(personID: ID) {
+        guard let index = people.firstIndex(where: { $0.id == personID && !$0.isDead }),
+              let pending = people[index].pendingHouseStorageMoods else { return }
+        guard pending.allSatisfy({ $0.durationMinutes > 0 }) else {
+            simulationError = "Invalid pending household storage mood for resident \(personID)."
+            return
+        }
+        people[index].pendingHouseStorageMoods = nil
+        for reaction in pending {
+            if reaction.positive {
+                registerMoodBoost(personID: personID, durationMinutes: reaction.durationMinutes)
+            } else {
+                registerMoodPenalty(personID: personID, durationMinutes: reaction.durationMinutes)
+            }
+        }
+        refreshMoodTracking()
+    }
+
+    mutating func applyPendingHouseStorageMoodsAtHome() {
+        guard people.contains(where: { !$0.isDead && $0.pendingHouseStorageMoods?.isEmpty == false }) else {
+            return
+        }
+        let residents = people.filter { person in
+            guard !person.isDead, person.pendingHouseStorageMoods?.isEmpty == false,
+                  let home = houses.first(where: { $0.id == person.homeID })?.position,
+                  person.journey == nil, person.residentBusTrip == nil else { return false }
+            return person.position == nil || person.position == home
+        }.map(\.id).sorted()
+        for id in residents {
+            applyPendingHouseStorageMoods(personID: id)
+            if failure != nil { return }
+        }
+    }
+
     // D-825/D-827: chest/fridge transfer mood reaction (post-mutation state).
     // Returns the reaction for residents currently present at home, if any.
     mutating func registerHouseStorageMoodReaction(houseID: ID, kind: VisitorItemKind, quantity: Int, take: Bool) -> MoodView? {
         guard let house = houses.first(where: { $0.id == houseID }) else { return nil }
         let residents = people.filter { !$0.isDead && $0.homeID == houseID }
         guard !residents.isEmpty else { return nil }
-        let reaction: MoodView?
+        let reaction: MoodView
+        let duration: Int
         if take {
             let endangered: Bool
             if kind == .food {
@@ -354,21 +455,31 @@ extension World {
                 endangered = stock == 0
             }
             guard endangered else { return nil } // D-825: within safe surplus => no effect
-            let duration = kind == .food ? min(Balance.minutesPerDay, max(360, (riskScaledFoodReserveTarget(for: house) - house.food) * 30)) : 360
-            for person in residents {
-                registerMoodPenalty(personID: person.id, durationMinutes: duration)
-            }
+            duration = kind == .food ? min(Balance.minutesPerDay, max(360, (riskScaledFoodReserveTarget(for: house) - house.food) * 30)) : 360
             reaction = .angry
         } else {
             // D-825: any meaningful addition gives gratitude boost; more = longer, capped 24h.
-            let duration = min(max(360, quantity * 30), Balance.minutesPerDay) // TODO(design/balance)
-            for person in residents {
-                registerMoodBoost(personID: person.id, durationMinutes: duration)
-            }
+            duration = min(max(360, quantity * 30), Balance.minutesPerDay) // TODO(design/balance)
             reaction = .happy
         }
-        // D-827/D-829: reaction applies when residents are already/still home.
-        let someoneHome = residents.contains { $0.position == nil || $0.position == house.position }
+        var someoneHome = false
+        for person in residents {
+            let atHome = person.journey == nil && person.residentBusTrip == nil &&
+                (person.position == nil || person.position == house.position)
+            if atHome {
+                someoneHome = true
+                if reaction == .happy {
+                    registerMoodBoost(personID: person.id, durationMinutes: duration)
+                } else {
+                    registerMoodPenalty(personID: person.id, durationMinutes: duration)
+                }
+            } else if let index = people.firstIndex(where: { $0.id == person.id }) {
+                var pending = people[index].pendingHouseStorageMoods ?? []
+                pending.append(.init(positive: reaction == .happy, durationMinutes: duration))
+                people[index].pendingHouseStorageMoods = pending
+            }
+        }
+        if someoneHome { refreshMoodTracking() }
         return someoneHome ? reaction : nil
     }
 }

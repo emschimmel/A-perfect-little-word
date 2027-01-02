@@ -23,6 +23,7 @@ extension World {
             var endsMinute: Int? = nil
             var terrace: Bool? = nil
             var floor: Int? = nil
+            var moodBoostRecorded: Bool? = nil
         }
 
         var day: Int

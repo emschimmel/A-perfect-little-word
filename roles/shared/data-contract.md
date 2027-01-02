@@ -1,8 +1,14 @@
 # Engine ↔ UI Data Contract
 
-**Version 98 — in progress.** Owner: simulation developer. Consumers: front-end
+**Version 99 — in progress.** Owner: simulation developer. Consumers: front-end
 and persistence. Changes are announced, never made silently; update this file
 and bump the version first.
+
+**v99 change (user request):** `WorkerView.constructionTargetName` identifies
+the assigned construction project, including new buildings and house upgrades.
+`WorkerView.craftingProduct` identifies the product assigned to a craft job.
+Either is nil when unavailable or inapplicable; older snapshots may omit them.
+LAN protocol 51 requires v99. Interactive and compatibility validation remain open.
 
 **v98 change (D-944/D-946):** `HouseView.riskInfluence` includes the bounded
 transfer from village to household while a resident has an active outgrown-work
@@ -1143,6 +1149,8 @@ public struct WorkerView: Codable, Identifiable, Hashable, Sendable {
     public var homeName: String?        // convenience for the table
     public var workplaceID: ID?         // nil = none
     public var workplaceName: String?   // convenience for the table
+    public var constructionTargetName: String? // v99; assigned building project
+    public var craftingProduct: VisitorItemKind? // v99; assigned craft product
     public var studyingSkill: Skill?    // suggested UI extra: current study target
     public var earnedYesterday: Int?    // suggested UI extra: coins earned
     public var dinnerLocation: DinnerLocation? // v22: currently present and fed at dinner
@@ -1277,7 +1285,7 @@ public struct TrainStationView: Codable, Hashable, Sendable {
 
 ```swift
 public struct WorldSnapshot: Codable, Sendable {
-    public var schemaVersion: Int       // == 95 for newly produced snapshots
+    public var schemaVersion: Int       // == 99 for newly produced snapshots
     public var queenGoodMood: Bool?     // nil only for legacy snapshots
     public var roads: [GridPoint]        // includes square; sorted y then x
     public var squareCells: [GridPoint] // sorted y then x
