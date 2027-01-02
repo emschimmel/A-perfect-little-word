@@ -35,6 +35,7 @@ extension GameEngine {
         for house in world.houses.sorted(by: { $0.id < $1.id }) {
             let residents = world.people.filter { !$0.isDead && $0.homeID == house.id }
             guard !residents.isEmpty else { continue }
+            var candidates: [World.NewspaperAdvertisement] = []
             for (product, subtype) in products {
                 let stock = newspaperStock(house, product: product, subtype: subtype)
                 guard stock >= 0 else {
@@ -43,9 +44,9 @@ extension GameEngine {
                 }
                 let needed = product == .food ? newspaperBreakfastNeed(residents, stock: stock) : (stock == 0 ? 1 : 0)
                 if needed > 0 {
-                    advertisements.append(.init(houseID: house.id, houseName: house.name,
-                                                kind: .request, product: product, subtype: subtype,
-                                                amount: needed))
+                    candidates.append(.init(houseID: house.id, houseName: house.name,
+                                            kind: .request, product: product, subtype: subtype,
+                                            amount: needed))
                 }
                 let reserve = product == .food ? adultLearningFoodTarget(house) :
                     (world.effectiveRisk(for: house) < Double(Balance.riskMaximum)
@@ -61,10 +62,17 @@ extension GameEngine {
                     offer = whole
                 }
                 if offer > 0 {
-                    advertisements.append(.init(houseID: house.id, houseName: house.name,
-                                                kind: .offer, product: product, subtype: subtype,
-                                                amount: offer))
+                    candidates.append(.init(houseID: house.id, houseName: house.name,
+                                            kind: .offer, product: product, subtype: subtype,
+                                            amount: offer))
                 }
+            }
+            if let foodRequest = candidates.first(where: { $0.kind == .request && $0.product == .food }) {
+                advertisements.append(foodRequest)
+            } else if !candidates.isEmpty {
+                var rng = SplitMix64.derived(seed: world.seed ^ 0x4E45_5753_4144_5301,
+                                             world.day, Int(house.id))
+                advertisements.append(candidates[Int.random(in: candidates.indices, using: &rng)])
             }
         }
         for product in products {

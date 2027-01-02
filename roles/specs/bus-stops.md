@@ -17,15 +17,20 @@ this interval cannot be guaranteed once a round exceeds one hour.
   Walk visitor may use it with the existing stop rules (D-821).
 - Exactly one bus station is always present. If an existing save has no
   suitable free station site beside a road, extend the road as needed (D-726).
-- The bus makes one round past every stop each in-game hour, at twice walking
-  speed. It waits five real seconds at normal speed (8 in-game minutes) at
-  each stop. Pause and speed affect the wait through game time. If a round
-  runs past the next departure, wait at the station until the next whole hour.
+- Each bus is scheduled to depart hourly, staggered by 30 in-game minutes, at
+  twice walking speed. It waits five real seconds at normal speed (8 in-game
+  minutes) at each stop. Pause and speed affect the wait through game time. If
+  a round runs past its next departure, it waits for its next scheduled departure.
   A round already in progress on loading retains its saved leg timings and
   its original 24-minute stop waits; subsequent rounds use the new timings.
-- The route starts and parks at the station at the village edge. It follows
-  the road graph in a deterministic loop, visiting stops by nearest-next with
-  grid tie-break, then returns to the station. The bus stays on the
+- Each bus starts and parks at the bus station at the village edge. Both follow
+  the same shortest-time road loop in opposite directions: the first bus visits
+  the train station last, the second first (D-975). With many stops the planner
+  uses a fast approximation rather than hold up the game. It visits encountered
+  village stops instead of postponing them where compatible with that order
+  (D-974). Active saved rounds finish on their
+  existing routes. A house's stop may move across the road where useful, without
+  disrupting active journeys or passengers. The bus stays on the
   carriageway, avoids sidewalks and fixtures, and goes around the square
   (D-739–D-741).
 - If a house and stop disappear during a round, finish that round's visit;

@@ -72,9 +72,12 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
   closure requirements remain in force; the effect does not guarantee a meal.
 - Households may advertise surplus goods or ask for goods they need.
   Advertisements can cover all tradeable goods, not just food (D-800/D-803).
-- Each household advertises whole food above its risk-sensitive reserve and
-  stock of every tradeable product above a one-unit reserve. It requests a
-  breakfast food shortage and one unit of each non-food tradeable it lacks.
+- Each household places at most one advertisement per new issue, requesting or
+  offering one eligible product (D-976). A breakfast food shortage takes
+  precedence; otherwise a seeded household/issue selection picks one candidate.
+  Candidates offer whole food above the risk-sensitive reserve or tradeable
+  stock above a one-unit reserve, or request a breakfast food shortage or one
+  unit of a missing non-food tradeable. Existing issues retain their saved ads.
   Ads save the household name, product, crafted subtype and amount at
   publication, but do not reserve inventory.
 - One acute food request per household can trigger a gift only when a resident

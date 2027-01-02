@@ -178,9 +178,8 @@ extension GameEngine {
             return .failure(.stopUnavailable)
         }
         func planNextRound() throws -> [BusRoute.Leg] {
-            try BusRoute.plan(station: service.station,
-                stops: stops.filter { $0.buildingID != 0 }.map { .init(buildingID: $0.buildingID, road: $0.road) },
-            roads: Set(world.roads).union([service.station]), blocked: busRouteBlockedCells)
+            try plannedBusRound(service: service,
+                stops: stops.filter { $0.buildingID != 0 }, busIndex: busIndex)
         }
         let parkedRound: [BusRoute.Leg]?
         if service.phase == .parked {

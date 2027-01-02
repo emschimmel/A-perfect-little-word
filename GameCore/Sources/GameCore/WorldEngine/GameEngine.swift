@@ -28,6 +28,7 @@ public final class GameEngine {
     var cachedFairRouteCells: Set<GridPoint> = []
     var cachedRoutes: [WorldRouteKey: GridRoute.Route] = [:]
     var cachedUnreachableRoutes: Set<WorldRouteKey> = []
+    var cachedBusRoute: BusRoute.Cache?
     var scavengerPlacementProof: ScavengerPlacementProof?
     var scavengerBoundaryLastAttempt: (worldState: Data, day: ScavengerHuntDayState)?
     var visitorActionRunning = false

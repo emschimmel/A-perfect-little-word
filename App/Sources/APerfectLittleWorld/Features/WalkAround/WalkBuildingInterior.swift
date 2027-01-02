@@ -770,6 +770,13 @@ final class WalkBuildingSceneView: SCNView {
         let type = snapshot.buildings.first(where: { $0.id == buildingID })?.type ??
             (meadow == nil ? nil : .farmAnimals)
         if let root = scene?.rootNode {
+            if isHouse {
+                root.enumerateChildNodes { node, _ in
+                    for key in ["homeActivityArm", "watchTelevision", "playHop"] {
+                        node.action(forKey: key)?.speed = CGFloat(snapshot.speed)
+                    }
+                }
+            }
             if type == .restaurant {
                 root.enumerateChildNodes { node, _ in
                     guard node.name == "staff:\(StaffRole.chef.rawValue)" else { return }

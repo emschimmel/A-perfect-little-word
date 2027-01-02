@@ -100,6 +100,52 @@ enum GridRoute {
         return path.reversed()
     }
 
+    static func roadPaths(from start: GridPoint, to targets: Set<GridPoint>,
+                          roads: Set<GridPoint>, blocked: Set<GridPoint>) -> [GridPoint: [GridPoint]] {
+        guard roads.contains(start), !blocked.contains(start) else { return [:] }
+        var distances: [GridPoint: Double] = [start: 0]
+        var previous: [GridPoint: GridPoint] = [:]
+        var remaining = targets
+        let directions = [(-1, -1), (0, -1), (1, -1), (-1, 0),
+                          (1, 0), (-1, 1), (0, 1), (1, 1)]
+        var pending = Queue()
+        pending.insert(Entry(point: start, distance: 0))
+        while !pending.isEmpty && !remaining.isEmpty {
+            let entry = pending.removeFirst()
+            let current = entry.point
+            guard entry.distance == distances[current] else { continue }
+            remaining.remove(current)
+            for (dx, dy) in directions {
+                let (x, xOverflow) = current.x.addingReportingOverflow(dx)
+                let (y, yOverflow) = current.y.addingReportingOverflow(dy)
+                guard !xOverflow, !yOverflow else { continue }
+                let next = GridPoint(x: x, y: y)
+                guard roads.contains(next), !blocked.contains(next) else { continue }
+                if dx != 0 && dy != 0 {
+                    let horizontal = GridPoint(x: x, y: current.y)
+                    let vertical = GridPoint(x: current.x, y: y)
+                    guard roads.contains(horizontal), roads.contains(vertical),
+                          !blocked.contains(horizontal), !blocked.contains(vertical) else { continue }
+                }
+                let candidate = entry.distance + (dx != 0 && dy != 0 ? sqrt(2.0) : 1.0)
+                guard candidate < (distances[next] ?? .infinity) else { continue }
+                distances[next] = candidate
+                previous[next] = current
+                pending.insert(Entry(point: next, distance: candidate))
+            }
+        }
+        var paths: [GridPoint: [GridPoint]] = [:]
+        for target in targets where !remaining.contains(target) {
+            var path = [target]
+            while let last = path.last, last != start {
+                guard let prior = previous[last] else { break }
+                path.append(prior)
+            }
+            if path.last == start { paths[target] = Array(path.reversed()) }
+        }
+        return paths
+    }
+
     static func roadDistance(of points: [GridPoint]) -> Double {
         zip(points, points.dropFirst()).reduce(0) { distance, pair in
             let (a, b) = pair

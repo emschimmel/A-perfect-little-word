@@ -15,6 +15,15 @@ enum BusRoute {
         let travelMinutes: Double
     }
 
+    struct Cache {
+        let station: GridPoint
+        let stops: [Stop]
+        let roads: Set<GridPoint>
+        let blocked: Set<GridPoint>
+        let lastStopID: ID?
+        let legs: [Leg]
+    }
+
     static func travelMinutes(on leg: Leg, distance: Double) -> Double {
         let totalDistance = GridRoute.roadDistance(of: leg.points)
         return totalDistance > 0 ? leg.travelMinutes * distance / totalDistance : 0
@@ -61,7 +70,7 @@ enum BusRoute {
     }
 
     static func plan(station: GridPoint, stops: [Stop], roads: Set<GridPoint>,
-                     blocked: Set<GridPoint>) throws -> [Leg] {
+                     blocked: Set<GridPoint>, lastStopID: ID? = nil) throws -> [Leg] {
         guard roads.contains(station), !blocked.contains(station) else {
             throw PlanningError.invalidStation
         }
@@ -77,33 +86,121 @@ enum BusRoute {
             }
         }
 
-        var remaining = ordered
-        var current = station
+        let last = ordered.first { $0.buildingID == lastStopID }
+        let regular = ordered.filter { $0.buildingID != lastStopID }
+        let vertices = [station] + regular.map(\.road) + (last.map { [$0.road] } ?? [])
+        let targetRoads = Set(vertices)
+        var paths = Array(repeating: Array(repeating: [GridPoint](), count: vertices.count),
+                          count: vertices.count)
+        var distances = Array(repeating: Array(repeating: 0.0, count: vertices.count),
+                              count: vertices.count)
+        for i in vertices.indices {
+            let found = GridRoute.roadPaths(from: vertices[i], to: targetRoads,
+                                            roads: roads, blocked: blocked)
+            for j in vertices.indices where j >= i {
+                guard let path = found[vertices[j]] else {
+                    if j == 0 { throw PlanningError.unreachableStation }
+                    let stop = j <= regular.count ? regular[j - 1] : last!
+                    throw PlanningError.unreachableStop(stop.buildingID)
+                }
+                paths[i][j] = path
+                paths[j][i] = Array(path.reversed())
+                distances[i][j] = GridRoute.roadDistance(of: path)
+                distances[j][i] = distances[i][j]
+            }
+        }
+
+        let count = regular.count
+        let finish = last == nil ? 0 : count + 1
+        var order: [Int] = []
+        if count <= 9 {
+            let full = (1 << count) - 1
+            var memo: [Int: Double] = [:]
+            var choice: [Int: Int] = [:]
+            func shortest(from current: Int, visited: Int) -> Double {
+                if visited == full { return distances[current][finish] + distances[finish][0] }
+                let key = visited * (count + 1) + current
+                if let value = memo[key] { return value }
+                var best = Double.infinity
+                for next in 1...count where visited & (1 << (next - 1)) == 0 {
+                    let candidate = distances[current][next] +
+                        shortest(from: next, visited: visited | (1 << (next - 1)))
+                    if candidate < best {
+                        best = candidate
+                        choice[key] = next
+                    }
+                }
+                memo[key] = best
+                return best
+            }
+            _ = shortest(from: 0, visited: 0)
+            var current = 0, visited = 0
+            while visited != full {
+                let key = visited * (count + 1) + current
+                guard let next = choice[key] else { throw PlanningError.unreachableStation }
+                order.append(next)
+                visited |= 1 << (next - 1)
+                current = next
+            }
+        } else {
+            var remaining = Array(1...count)
+            var current = 0
+            while !remaining.isEmpty {
+                let index = remaining.indices.min {
+                    distances[current][remaining[$0]] < distances[current][remaining[$1]]
+                }!
+                current = remaining.remove(at: index)
+                order.append(current)
+            }
+            // Bounded 2-opt improves the greedy loop without exponential work.
+            for _ in 0..<3 {
+                var improved = false
+                for i in order.indices {
+                    for j in (i + 1)..<order.count {
+                        let before = i == 0 ? 0 : order[i - 1]
+                        let after = j + 1 == order.count ? finish : order[j + 1]
+                        if distances[before][order[j]] + distances[order[i]][after] <
+                            distances[before][order[i]] + distances[order[j]][after] {
+                            let segment = Array(order[i...j].reversed())
+                            order.replaceSubrange(i...j, with: segment)
+                            improved = true
+                        }
+                    }
+                }
+                if !improved { break }
+            }
+        }
+        if last != nil { order.append(finish) }
+        order.append(0)
+
         var legs: [Leg] = []
-        while !remaining.isEmpty {
-            var best: (index: Int, points: [GridPoint], distance: Double)?
-            for (index, stop) in remaining.enumerated() {
-                guard let points = GridRoute.roadCells(from: current, to: stop.road,
-                                                       roads: roads, blocked: blocked) else { continue }
-                let distance = GridRoute.roadDistance(of: points)
-                // Equal distances keep the coordinate/ID order established above.
-                if let currentBest = best, distance >= currentBest.distance { continue }
-                best = (index, points, distance)
+        var visited: Set<ID> = []
+        var current = 0
+        var pending = [station]
+        for destination in order {
+            let path = paths[current][destination]
+            for (pointIndex, point) in path.enumerated() {
+                if pointIndex > 0 { pending.append(point) }
+                for stop in ordered where stop.road == point && !visited.contains(stop.buildingID) {
+                    if stop.buildingID == lastStopID && destination != finish { continue }
+                    visited.insert(stop.buildingID)
+                    legs.append(Leg(destinationBuildingID: stop.buildingID, points: pending,
+                                    travelMinutes: travelMinutes(distance: GridRoute.roadDistance(of: pending))))
+                    pending = [point]
+                }
             }
-            guard let best else {
-                throw PlanningError.unreachableStop(remaining[0].buildingID)
-            }
-            let stop = remaining.remove(at: best.index)
-            legs.append(Leg(destinationBuildingID: stop.buildingID, points: best.points,
-                            travelMinutes: travelMinutes(distance: best.distance)))
-            current = stop.road
+            current = destination
         }
-        guard let home = GridRoute.roadCells(from: current, to: station, roads: roads, blocked: blocked) else {
-            throw PlanningError.unreachableStation
-        }
-        legs.append(Leg(destinationBuildingID: nil, points: home,
-                        travelMinutes: travelMinutes(distance: GridRoute.roadDistance(of: home))))
+        legs.append(Leg(destinationBuildingID: nil, points: pending,
+                        travelMinutes: travelMinutes(distance: GridRoute.roadDistance(of: pending))))
         return legs
+    }
+
+    static func reversed(_ legs: [Leg]) -> [Leg] {
+        legs.indices.reversed().map { index in
+            Leg(destinationBuildingID: index == 0 ? nil : legs[index - 1].destinationBuildingID,
+                points: Array(legs[index].points.reversed()), travelMinutes: legs[index].travelMinutes)
+        }
     }
 
     static func travelMinutes(distance: Double) -> Double {

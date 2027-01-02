@@ -78,64 +78,73 @@ struct WalkNewspaperView: View {
             }
             Divider()
             Text(preferences.text("news.adverts")).font(.headline)
-            if issue.hasFairAdvertisement == true {
-                Text(preferences.text("news.fairAd"))
-                    .fontWeight(.semibold)
-            }
-            if let day = issue.upcomingFeastDay {
-                let formattedDay = day.formatted(
-                    .number.locale(Locale(identifier: preferences.language.rawValue)))
-                Text(AppLocalization.format("news.feastAd", language: preferences.language, formattedDay))
-                    .fontWeight(.semibold)
-            }
-            if let restaurants = issue.restaurantAdvertisements {
-                ForEach(restaurants, id: \.restaurantID) { restaurant in
-                    Text(AppLocalization.format("news.restaurantAd", language: preferences.language,
-                                                restaurant.restaurantName))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 10)],
+                      alignment: .leading, spacing: 10) {
+                if issue.hasFairAdvertisement == true {
+                    advertisementCard(preferences.text("news.fairAd"))
                 }
-            }
-
-            if let advertisements = issue.advertisements {
-                if advertisements.isEmpty {
-                    Text(preferences.text("news.adsEmpty"))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(Array(advertisements.enumerated()), id: \.offset) { _, advertisement in
-                        let amount = advertisement.amount.formatted(
-                            .number.locale(Locale(identifier: preferences.language.rawValue)))
-                        let product = advertisement.subtype.map { preferences.text("news.item.\($0)") }
-                            ?? preferences.text("walk.item.\(advertisement.product.rawValue)")
-                        if advertisement.isQueen == true {
-                            Text(AppLocalization.format("news.queenOffer", language: preferences.language,
-                                                        snapshot.queen.name, amount, product))
-                        } else {
+                if let day = issue.upcomingFeastDay {
+                    let formattedDay = day.formatted(
+                        .number.locale(Locale(identifier: preferences.language.rawValue)))
+                    advertisementCard(AppLocalization.format("news.feastAd", language: preferences.language, formattedDay))
+                }
+                if let restaurants = issue.restaurantAdvertisements {
+                    ForEach(restaurants, id: \.restaurantID) { restaurant in
+                        advertisementCard(AppLocalization.format("news.restaurantAd", language: preferences.language,
+                                                                 restaurant.restaurantName))
+                    }
+                }
+                if let advertisements = issue.advertisements {
+                    if advertisements.isEmpty {
+                        Text(preferences.text("news.adsEmpty"))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(advertisements.enumerated()), id: \.offset) { _, advertisement in
+                            let amount = advertisement.amount.formatted(
+                                .number.locale(Locale(identifier: preferences.language.rawValue)))
+                            let product = advertisement.subtype.map { preferences.text("news.item.\($0)") }
+                                ?? preferences.text("walk.item.\(advertisement.product.rawValue)")
                             let key = advertisement.kind == .offer ? "news.productOffer" : "news.productRequest"
-                            Text(AppLocalization.format(key, language: preferences.language,
-                                                        advertisement.houseName, amount, product))
+                            let text = advertisement.isQueen == true
+                                ? AppLocalization.format("news.queenOffer", language: preferences.language,
+                                                         snapshot.queen.name, amount, product)
+                                : AppLocalization.format(key, language: preferences.language,
+                                                         advertisement.houseName, amount, product)
+                            advertisementCard(text)
                         }
                     }
-                }
-            } else if let advertisements = issue.foodAdvertisements {
-                if advertisements.isEmpty {
-                    Text(preferences.text("news.adsEmpty"))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(Array(advertisements.enumerated()), id: \.offset) { _, advertisement in
-                        let amount = advertisement.amount.formatted(
-                            .number.locale(Locale(identifier: preferences.language.rawValue)))
-                        let key = advertisement.kind == .offer ? "news.foodOffer" : "news.foodRequest"
-                        Text(AppLocalization.format(key, language: preferences.language,
-                                                    advertisement.houseName, amount))
+                } else if let advertisements = issue.foodAdvertisements {
+                    if advertisements.isEmpty {
+                        Text(preferences.text("news.adsEmpty"))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(advertisements.enumerated()), id: \.offset) { _, advertisement in
+                            let amount = advertisement.amount.formatted(
+                                .number.locale(Locale(identifier: preferences.language.rawValue)))
+                            let key = advertisement.kind == .offer ? "news.foodOffer" : "news.foodRequest"
+                            advertisementCard(AppLocalization.format(key, language: preferences.language,
+                                                                     advertisement.houseName, amount))
+                        }
                     }
+                } else {
+                    Text(preferences.text("news.adsUnknown"))
+                        .foregroundStyle(.secondary)
                 }
-            } else {
-                Text(preferences.text("news.adsUnknown"))
-                    .foregroundStyle(.secondary)
             }
             Text(preferences.text("news.adsPending"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private func advertisementCard(_ text: String) -> some View {
+        Text(text)
+            .font(.system(.body, design: .serif))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 76)
+            .padding(10)
+            .background(Color(red: 0.98, green: 0.96, blue: 0.90))
+            .overlay(Rectangle().stroke(Color.brown.opacity(0.75), lineWidth: 1.5))
     }
 }
 

@@ -478,6 +478,54 @@ struct BuildingInteriorBuilder {
         let isNight = snapshot.dayProgress >= 19.0 / 24 || snapshot.dayProgress < 7.0 / 24
         return isNight && person.activity == .idle && bedroomIndex(for: person) != nil
     }
+
+    private enum HouseActivity {
+        case sofa(Int)
+        case kitchen
+        case desk(floor: Int, room: Int)
+        case playroom(floor: Int, room: Int)
+        case garden(Int)
+    }
+
+    private var houseActivities: [ID: HouseActivity] {
+        guard !isSchool else { return [:] }
+        let people = occupants.filter { $0.dinnerLocation == nil && !showsSleeping($0) }
+            .sorted { $0.id < $1.id }
+        var result: [ID: HouseActivity] = [:]
+        var sofaCount = 0
+        var gardenCount = 0
+        var kitchenOccupied = false
+        for person in people {
+            if person.kind == .child {
+                if let bedroom = bedroomIndex(for: person),
+                   let bedroomFloor = (1..<floorCount).first(where: { bedroomRange(on: $0).contains(bedroom) }) {
+                    let room = bedroom - bedroomRange(on: bedroomFloor).lowerBound
+                    if (person.age ?? 0) < 5 {
+                        result[person.id] = .playroom(floor: bedroomFloor, room: room)
+                    } else if person.id.isMultiple(of: 2) {
+                        result[person.id] = .desk(floor: bedroomFloor, room: room)
+                    } else {
+                        result[person.id] = .garden(gardenCount)
+                        gardenCount += 1
+                    }
+                } else {
+                    result[person.id] = .garden(gardenCount)
+                    gardenCount += 1
+                }
+            } else if sofaCount < 2 {
+                result[person.id] = .sofa(sofaCount)
+                sofaCount += 1
+            } else if !kitchenOccupied {
+                result[person.id] = .kitchen
+                kitchenOccupied = true
+            } else {
+                result[person.id] = .garden(gardenCount)
+                gardenCount += 1
+            }
+        }
+        return result
+    }
+
     // Classroom and bed placement are illustrative; the snapshot has no room or bed assignment.
     func displayFloor(for person: WorkerView) -> Int? {
         if isSchool && playgroundPeople.contains(where: { $0.id == person.id }) { return -1 }
@@ -488,6 +536,13 @@ struct BuildingInteriorBuilder {
         if showsSleeping(person) {
             guard let index = bedroomIndex(for: person) else { return 1 }
             return (1..<floorCount).first(where: { bedroomRange(on: $0).contains(index) }) ?? 1
+        }
+        if let activity = houseActivities[person.id] {
+            switch activity {
+            case .garden: return -1
+            case .desk(let bedroomFloor, _), .playroom(let bedroomFloor, _): return bedroomFloor
+            case .sofa, .kitchen: return 0
+            }
         }
         // The snapshot confirms the building, but not a room. Place remaining
         // occupants on the ground floor as an explicitly illustrative fallback.
@@ -521,8 +576,10 @@ struct BuildingInteriorBuilder {
                 for (index, person) in playgroundPeople.enumerated() { figure(root, person: person, index: index) }
             } else {
                 let diners = occupants.filter { $0.dinnerLocation == .garden }.sorted { $0.id < $1.id }
-                for (index, person) in diners.enumerated() {
-                    figure(root, person: person, index: index, diningIndex: index)
+                let visible = occupants.filter { displayFloor(for: $0) == -1 }.sorted { $0.id < $1.id }
+                for (index, person) in visible.enumerated() {
+                    figure(root, person: person, index: index,
+                           diningIndex: diners.firstIndex(where: { $0.id == person.id }))
                 }
                 for index in diners.indices.prefix(Self.diningSeats.count) {
                     let x = -4.75 + Float(index % 3) * 0.95
@@ -1148,6 +1205,7 @@ struct BuildingInteriorBuilder {
     private func figure(_ root: SCNNode, person: WorkerView, index: Int, diningIndex: Int? = nil) {
         let group = SCNNode(); group.name = "occupant:\(person.id):\(person.activity.rawValue)"
         let scale = WorkerFigureAppearance.interiorAdultScale * WorkerFigureAppearance.childScale(for: person)
+        let homeActivity = houseActivities[person.id]
         var seatedHeight: Float?
         if !isSchool, let diningIndex, diningIndex < Self.diningSeats.count,
            let location = person.dinnerLocation {
@@ -1203,6 +1261,29 @@ struct BuildingInteriorBuilder {
                 // No represented bed (e.g. a visitor or incomplete snapshot).
                 group.position = SCNVector3(Float(index % 5) * 0.65 - 1.3, 0, 1)
             }
+        } else if let homeActivity {
+            switch homeActivity {
+            case .sofa(let seat):
+                group.position = SCNVector3(5.1, 0.65, seat == 0 ? -2.05 : -0.75)
+                group.eulerAngles.y = -.pi / 2
+                seatedHeight = 0.65
+            case .kitchen:
+                group.position = SCNVector3(-3.2, 0, -1.85)
+                group.eulerAngles.y = .pi
+            case .desk(_, let room):
+                group.position = SCNVector3(bedroomCenter(room, on: floor) + 1.35, 0.45, -2.05)
+                group.eulerAngles.y = .pi
+                seatedHeight = 0.45
+            case .playroom(_, let room):
+                group.position = SCNVector3(bedroomCenter(room, on: floor) - 0.8, 0, -0.5)
+            case .garden(let place):
+                let positions: [(Float, Float)] = [
+                    (0.15, 2.6), (1.0, 2.6), (4.2, 2.7),
+                    (4.9, 2.7), (0.15, 1.4), (4.8, 1.3)
+                ]
+                let position = positions[place % positions.count]
+                group.position = SCNVector3(position.0, 0, position.1)
+            }
         } else {
             let phase = VisualMovement.phase(minute: VisualMovement.minute(snapshot),
                                              rate: 2 * .pi / 10, offset: Double(person.id % 17))
@@ -1212,6 +1293,7 @@ struct BuildingInteriorBuilder {
             if !isSchool { group.eulerAngles.y = cos(phase) >= 0 ? 0 : .pi }
         }
         group.scale = SCNVector3(scale, scale, scale)
+        if case .some = homeActivity { group.isPaused = snapshot.isGameOver }
         root.addChildNode(group)
         if person.id == focusedPersonID {
             let marker = SCNNode(geometry: SCNSphere(radius: 0.14))
@@ -1225,7 +1307,7 @@ struct BuildingInteriorBuilder {
         let skin = WorkerFigureAppearance.skinHex(for: person)
         box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, clothing)
         for x: Float in [-0.28, 0.28] {
-            let eating = !isSchool && seatedHeight != nil && x > 0
+            let eating = !isSchool && person.dinnerLocation != nil && seatedHeight != nil && x > 0
             let armParent: SCNNode
             if eating {
                 let shoulder = SCNNode()
@@ -1244,6 +1326,28 @@ struct BuildingInteriorBuilder {
             }
             let arm = box(armParent, "arm", 0.13, 0.54, 0.14,
                           eating ? 0 : x, eating ? -0.26 : 0.42, 0, clothing)
+            if x > 0, let homeActivity {
+                switch homeActivity {
+                case .kitchen, .desk, .playroom:
+                    let movement = SCNAction.sequence([
+                        .rotateTo(x: -1.0, y: 0, z: 0, duration: 0.6),
+                        .rotateTo(x: -0.45, y: 0, z: 0, duration: 0.6)
+                    ])
+                    let action = SCNAction.repeatForever(movement)
+                    action.speed = CGFloat(snapshot.speed)
+                    arm.runAction(action, forKey: "homeActivityArm")
+                case .garden:
+                    let movement = SCNAction.sequence([
+                        .rotateTo(x: 0, y: 0, z: -0.5, duration: 0.5),
+                        .rotateTo(x: 0, y: 0, z: 0.5, duration: 0.5)
+                    ])
+                    let action = SCNAction.repeatForever(movement)
+                    action.speed = CGFloat(snapshot.speed)
+                    arm.runAction(action, forKey: "homeActivityArm")
+                case .sofa:
+                    break
+                }
+            }
             if isSchool && floor == -1 && person.activity == .playing {
                 let angle: CGFloat = x < 0 ? 0.45 : -0.45
                 let wave = SCNAction.sequence([
@@ -1267,8 +1371,18 @@ struct BuildingInteriorBuilder {
                 box(group, "leg", 0.14, 0.25, 0.17, x, 0.12, 0, "#665d70")
             }
         }
-        let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin)
+        let head = SCNNode(geometry: SCNSphere(radius: 0.22)); head.name = "head"
+        head.geometry?.firstMaterial?.diffuse.contents = Palette.color(skin)
         head.position = SCNVector3(0, 0.9, 0); group.addChildNode(head)
+        if let homeActivity, case .sofa = homeActivity {
+            let look = SCNAction.sequence([
+                .rotateTo(x: 0, y: 0.12, z: 0, duration: 2),
+                .rotateTo(x: 0, y: -0.12, z: 0, duration: 2)
+            ])
+            let action = SCNAction.repeatForever(look)
+            action.speed = CGFloat(snapshot.speed)
+            head.runAction(action, forKey: "watchTelevision")
+        }
         let hair = SCNNode(geometry: SCNSphere(radius: 0.22))
         hair.name = "hair"; hair.scale = SCNVector3(1.02, 0.38, 1.02)
         hair.position = SCNVector3(0, 1.08, -0.03)
@@ -1290,15 +1404,19 @@ struct BuildingInteriorBuilder {
         if !showsSleeping(person) {
             FairSouvenirScenery.add(to: group, kind: person.fairSouvenir, partyHatCenterY: 1.27)
         }
-        if isSchool && floor == -1 && person.activity == .playing {
-            // Cosmetic movement in place: the snapshot says the child is
-            // playing here, but does not say which equipment they are using.
+        let playingAtHome: Bool
+        if let homeActivity, case .garden = homeActivity { playingAtHome = person.kind == .child }
+        else { playingAtHome = false }
+        if (isSchool && floor == -1 && person.activity == .playing) || playingAtHome {
+            // Cosmetic movement in place, without assigning a particular piece of equipment.
             let hop = SCNAction.sequence([
                 .moveBy(x: 0, y: 0.18, z: 0, duration: 0.3),
                 .moveBy(x: 0, y: -0.18, z: 0, duration: 0.3),
                 .wait(duration: 0.25 + Double(index % 3) * 0.12)
             ])
-            group.runAction(.repeatForever(hop), forKey: "playHop")
+            let action = SCNAction.repeatForever(hop)
+            if playingAtHome { action.speed = CGFloat(snapshot.speed) }
+            group.runAction(action, forKey: "playHop")
         }
         if isSchool && person.activity == .studying {
             box(group, "activityBook", 0.35, 0.08, 0.25, 0.3, 0.5, 0.2, "#e8c35e")

@@ -11,8 +11,10 @@ struct WalkBusRoute: View {
     var walk: WalkModeState? = nil
     var style: VisualStyle = .lowPoly
     @State private var pan = CGSize.zero
+    @State private var zoom: CGFloat = 1
     @State private var isDragging = false
     @GestureState private var drag = CGSize.zero
+    @GestureState private var magnification: CGFloat = 1
 
     private func name(_ id: ID) -> String {
         if id == 0 { return preferences.text("Busstation") }
@@ -60,13 +62,21 @@ struct WalkBusRoute: View {
                 PopupCloseButton(action: close)
             }
 
+            HStack {
+                Image(systemName: "minus.magnifyingglass")
+                Slider(value: $zoom, in: 0.25...3)
+                    .accessibilityLabel(preferences.text("map.mapZoom"))
+                Image(systemName: "plus.magnifyingglass")
+            }
+
             GeometryReader { geometry in
                 let markers = WalkBusMapPresentation.markers(snapshot: snapshot, preferences: preferences)
                 let points = WalkBusMapPresentation.points(snapshot: snapshot, route: preview.route,
                                                            stops: preview.stops.map(\.road))
                 let focus = preview.stops.first(where: { $0.buildingID == originID })?.road
                 let viewport = WalkBusMapViewport(points: points, focus: focus, size: geometry.size,
-                                                  pan: WalkBusMapViewport.add(pan, drag))
+                                                  pan: WalkBusMapViewport.add(pan, drag),
+                                                  zoom: min(3, max(0.25, zoom * magnification)))
                 let scale = viewport.scale
                 let point = viewport.point
 
@@ -155,6 +165,11 @@ struct WalkBusRoute: View {
                             DispatchQueue.main.async { isDragging = false }
                         }
                 )
+                .simultaneousGesture(
+                    MagnificationGesture()
+                        .updating($magnification) { value, state, _ in state = value }
+                        .onEnded { value in zoom = min(3, max(0.25, zoom * value)) }
+                )
             }
             .frame(minHeight: 420, maxHeight: .infinity)
         }
@@ -229,14 +244,14 @@ struct WalkBusMapViewport {
     let center: CGPoint
     let origin: CGPoint
 
-    init(points: [GridPoint], focus: GridPoint?, size: CGSize, pan: CGSize) {
+    init(points: [GridPoint], focus: GridPoint?, size: CGSize, pan: CGSize, zoom: CGFloat = 1) {
         let xs = points.map { CGFloat($0.x) }
         let ys = points.map { CGFloat($0.y) }
         let minX = xs.min() ?? 0, maxX = xs.max() ?? 0
         let minY = ys.min() ?? 0, maxY = ys.max() ?? 0
         let spanX = max(1, maxX - minX), spanY = max(1, maxY - minY)
         let fit = min(max(1, size.width - 32) / spanX, max(1, size.height - 32) / spanY)
-        scale = min(96, max(WalkBusMapMarkerLayout.minimumCellSize, fit * 2))
+        scale = min(96, max(WalkBusMapMarkerLayout.minimumCellSize, fit * 2)) * zoom
         center = focus.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) } ??
             CGPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2)
         origin = CGPoint(x: size.width / 2 + pan.width, y: size.height / 2 + pan.height)

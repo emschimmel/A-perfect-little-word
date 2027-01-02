@@ -177,11 +177,7 @@ extension GameEngine {
                 }
             }
         }
-        let nextRound = try? BusRoute.plan(
-            station: service.station,
-            stops: stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
-            roads: Set(world.roads).union([service.station]), blocked: busRouteBlockedCells
-        )
+        let nextRound = try? plannedBusRound(service: service, stops: stops, busIndex: busIndex)
         while elapsed < horizon, let nextRound {
             elapsed = ceil(elapsed)
             let absolute = Double(world.minute) + elapsed
@@ -557,9 +553,7 @@ extension GameEngine {
         let live = world.liveBusStopIDs
         let stops = service.stops.filter { live.contains($0.buildingID) }
         guard !stops.isEmpty,
-              let legs = try? BusRoute.plan(station: service.station,
-                  stops: stops.map { .init(buildingID: $0.buildingID, road: $0.road) },
-                  roads: Set(world.roads).union([service.station]), blocked: busRouteBlockedCells),
+              let legs = try? plannedBusRound(service: service, stops: stops, busIndex: busIndex),
               let first = legs.first, first.destinationBuildingID != nil,
               let point = first.points.last else { return nil }
         elapsed = ceil(elapsed)
