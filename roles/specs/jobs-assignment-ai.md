@@ -37,10 +37,15 @@ Define how workers choose or are assigned jobs.
   others about supplies and gathering (D-81).
 - Do not leave a resident waiting for market goods to become available; choose
   other feasible work, gathering or study instead (D-912).
-- Working residents may take an hour out during the day, including a market
-  visit, if they return to work. School/learning and restaurant work are
-  excluded (D-913). The treatment of the time away under existing whole-day
-  construction and production rules remains open.
+- All working residents, including teachers and restaurant workers, may take
+  an hour out, including for a market visit, and must return to work. Outward
+  travel, the errand and the return together fit within that hour; a bus may
+  shorten the journeys. After return the day counts as a full workday,
+  including for construction and production (D-913/D-956). **Partially
+  implemented:** ordinary workers and assigned teachers may visit a market;
+  assigned farm and craft workers also retain their work progress and
+  mood-weighted production. Other assigned work and exceptional interruptions
+  still need implementation and verification.
 - Prioritize survival first, then support for the household, then village needs
   such as education. Households only study when they have enough food (D-414);
   adult study requires two days of household food at low risk, decreasing

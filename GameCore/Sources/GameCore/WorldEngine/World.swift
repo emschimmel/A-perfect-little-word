@@ -176,6 +176,8 @@ public struct World: Codable, Sendable {
         // Such saves can reconstruct progress from their completed units.
         var workedMinutes: Int? = nil
         var creditedOutput: Int? = nil
+        var moodWeightedMinutes: Double? = nil
+        var unavailableOutput: Int? = nil
         var fairBonusRemainder: Double? = nil
         var fairBonusOutput: Int? = nil
     }
@@ -187,6 +189,8 @@ public struct World: Codable, Sendable {
         var cutoff: Int
         var workedMinutes = 0
         var creditedOutput = 0
+        // Older active orders accrued neutral work before mood was tracked.
+        var moodWeightedMinutes: Double? = nil
         var fairBonusRemainder: Double? = nil
         var currentTargetID: ID? = nil
         var unitStarted = false
@@ -256,6 +260,8 @@ public struct World: Codable, Sendable {
         var farmCreditedOutput: Int? = nil
         var farmStartMinute: Double? = nil
         var farmElapsedMinutes: Double? = nil
+        // Weighted work already accrued; absent in saves predating mood effects.
+        var farmWeightedMinutes: Double? = nil
         // Newspaper trips may delay ordinary work; consumed when the resident
         // actually reaches the workplace so travel time is not credited.
         var newspaperLateWorkStartMinute: Int? = nil
@@ -356,6 +362,7 @@ public struct World: Codable, Sendable {
     var generalRiskLevel: Int? = nil // D-417; nil in older saves means zero.
     var strictness: QueenStrictness = .friendly
     var queenFocus: QueenFocus? = QueenFocus.none // D-936; nil in old saves means none.
+    var queenFarmPlan: QueenFarmPlan? = nil
     var pendingChildMoves: [PendingChildMove] = []
     var queenEarned = 0
     var housingTaxAssessedDay: Int? = nil

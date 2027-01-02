@@ -52,6 +52,7 @@ extension GameEngine {
             guard !world.people[i].isDead, world.people[i].pregnancyDueDay == nil,
                   let job = world.people[i].job,
                   let order = job.divineSchool, !job.finished else { continue }
+            if world.people[i].workErrand != nil { continue }
             guard let school = world.buildings.first(where: {
                 $0.id == job.buildingID && $0.type == .school
             }) else {
@@ -72,6 +73,7 @@ extension GameEngine {
                 guard !person.isDead, person.pregnancyDueDay == nil,
                       let other = person.job, !other.finished,
                       other.buildingID == school.id else { return false }
+                if other.kind == .teacher, person.workErrandState?.workplaceID == school.id { return true }
                 return (person.journey == nil && person.position == school.position) ||
                     (person.journey?.purpose == .workplace && person.journey?.points.last == school.position)
             }
@@ -356,6 +358,14 @@ extension GameEngine {
     /// not determine lesson eligibility, partial-day rounding, attendance or
     /// pencil rolls. Those remain the responsibility of the caller.
     func creditSchoolProgress(personIndex index: Int, skill study: Skill, units: Int) {
+        if units > 0 {
+            var learned = world.people[index].schoolStudiedSkills ?? []
+            if !learned.contains(study) {
+                learned.append(study)
+                learned.sort { $0.rawValue < $1.rawValue }
+                world.people[index].schoolStudiedSkills = learned
+            }
+        }
         if !world.people[index].skills.contains(where: { $0.skill == study }) {
             world.people[index].skills.append(SkillLevel(skill: study, level: 0))
         }
@@ -379,6 +389,7 @@ extension GameEngine {
         if world.people[index].kind == .child && newLevel >= Balance.adulthoodSkillLevel {
             world.people[index].kind = .adult
             world.people[index].wantsOwnHome = true // D-416; moves resolve at midnight (D-397).
+            world.beginIndependenceMood(personID: world.people[index].id)
             emit(.adulthood, severity: .normal, person: world.people[index])
             world.registerQueenMoodBoost(durationMinutes: 360) // D-822: becomes independent (skill 10)
         }

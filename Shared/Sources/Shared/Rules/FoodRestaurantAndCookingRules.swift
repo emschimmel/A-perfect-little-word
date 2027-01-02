@@ -34,7 +34,7 @@ public struct FoodRestaurantAndCookingFoodConfig: Codable, Sendable, Equatable {
     public var startFoodMainBuilding: Int
     public var risk: FoodRestaurantAndCookingFoodRiskConfig
 
-    public init(restaurantFoodPerHousehold: Int = 200, sheepFoodPerWool: Int = 10, foodDemandDays: Int = 1, adultLearningMaximumFoodDays: Int = 2, newAdultMovingFood: Int = 5, newAdultMoveMinimumRemainingFood: Int = 15, immigrantHouseFood: Int = 1000, mouseFood: Int = 5, coopHenFood: Int = 20, coopFoodPerCollection: Int = 20, eggFood: Int = 5, newspaperNonFoodGiftReserve: Int = 1, childBreakfastFood: Int = 2, childDinnerFood: Int = 3, adultFoodPerDay: Int = 10, childFoodPerDay: Int = 5, startFoodDaysPerHouse: Int = 4, startFoodMainBuilding: Int = 100, risk: FoodRestaurantAndCookingFoodRiskConfig = .defaults) {
+    public init(restaurantFoodPerHousehold: Int = 200, sheepFoodPerWool: Int = 10, foodDemandDays: Int = 1, adultLearningMaximumFoodDays: Int = 2, newAdultMovingFood: Int = 100, newAdultMoveMinimumRemainingFood: Int = 0, immigrantHouseFood: Int = 1000, mouseFood: Int = 5, coopHenFood: Int = 20, coopFoodPerCollection: Int = 20, eggFood: Int = 5, newspaperNonFoodGiftReserve: Int = 1, childBreakfastFood: Int = 2, childDinnerFood: Int = 3, adultFoodPerDay: Int = 10, childFoodPerDay: Int = 5, startFoodDaysPerHouse: Int = 4, startFoodMainBuilding: Int = 100, risk: FoodRestaurantAndCookingFoodRiskConfig = .defaults) {
         self.restaurantFoodPerHousehold = restaurantFoodPerHousehold
         self.sheepFoodPerWool = sheepFoodPerWool
         self.foodDemandDays = foodDemandDays

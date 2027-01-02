@@ -15,6 +15,7 @@ enum MarketRulesApplier {
         Balance.basicMarketPrice = config.market.basicMarketPrice
         Balance.marketPriceScale = config.market.marketPriceScale
         Balance.housingMarketLeadDays = config.market.housingMarketLeadDays
+        Balance.workErrandMaximumMinutes = config.market.workErrandMaximumMinutes ?? 60
         Balance.restaurantMealPricePerPerson = config.prices.restaurantMealPricePerPerson
         Balance.feastMealPricePerPerson = config.prices.feastMealPricePerPerson
         Balance.toolBasePrice = config.prices.toolBasePrice

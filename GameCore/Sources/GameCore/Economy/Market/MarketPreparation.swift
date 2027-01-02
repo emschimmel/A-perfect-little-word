@@ -371,6 +371,7 @@ extension GameEngine {
     func householdWantsUpgrade(_ house: World.House) -> Bool {
         let count = world.occupiedHouseSlots(house.id)
         guard count > 0 else { return false }
+        if childWishNeedsUpgrade(house) { return true }
         let earlySlots = Int(world.riskEffect(for: house) * Balance.riskUpgradeEarlySlotsPerLevel)
         return count + earlySlots >= Balance.houseCapacity(level: house.level)
     }
@@ -495,13 +496,17 @@ extension GameEngine {
 
     /// Selects the market day a person trades in (their own offer, else the closest to home).
     @discardableResult
-    func selectMarketDay(for i: Int) -> Bool {
+    func selectMarketDay(for i: Int, from position: GridPoint? = nil) -> Bool {
         guard let days = world.marketDays, !days.isEmpty else { return false }
+        if let marketID = world.people[i].workErrandState?.marketID,
+           let k = days.firstIndex(where: { $0.buildingID == marketID }) {
+            world.activeMarketDay = k; return true
+        }
         if let k = days.firstIndex(where: { $0.offers.contains { $0.sellerID == world.people[i].id } }) {
             world.activeMarketDay = k; return true
         }
         guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
-              let market = closestMarket(to: home.position),
+              let market = closestMarket(to: position ?? home.position),
               let k = days.firstIndex(where: { $0.buildingID == market.id }) else {
             world.activeMarketDay = 0; return true
         }

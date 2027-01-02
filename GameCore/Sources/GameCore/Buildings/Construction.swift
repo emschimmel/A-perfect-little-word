@@ -479,7 +479,9 @@ extension GameEngine {
             }
             return project
         }
-        if farmOnly { return nil }
+        if farmOnly {
+            return prepareCapacityProject(.farm, builderLevel: level, reachable: reachable)
+        }
         switch prepareHousingConstruction(home: home, worker: worker, level: level, reachable: reachable) {
         case .project(let project): return project
         case .blocked: return nil
@@ -494,6 +496,29 @@ extension GameEngine {
     private func prepareHousingConstruction(
         home: World.House, worker: World.Person, level: Int, reachable: (GridPoint) -> Bool
     ) -> HousingConstructionChoice {
+        if let position = world.newBuildingPosition(), reachable(position),
+           let owner = world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }).first(where: {
+               guard !world.people[$0].isDead, let mood = world.people[$0].independenceMood,
+                     mood.plannedHouseID == nil, let plan = mood.plan,
+                     plan.personalInterestLeads, plan.constructionSite == position else { return false }
+               return plan.eligibleBuilderIDs?.contains(worker.id) == true
+           }) {
+            let costs = projectMaterials(level: Balance.starterLevel, skill: level)
+            if world.queenWood >= costs.0, world.queenIron >= costs.1, world.queenStone >= costs.2,
+               let name = generateBuildingName(.house) {
+                let building = World.Building(id: world.nextID, name: name, type: .house, position: position)
+                let project = World.ConstructionProject(building: building, isNew: true,
+                    targetLevel: Balance.starterLevel, payerHouseID: nil,
+                    wood: costs.0, iron: costs.1, masonry: costs.2)
+                if startConstructionProject(project) {
+                    world.nextID += 1
+                    world.people[owner].independenceMood?.plannedHouseID = building.id
+                    emit(.buildingWorkStarted, severity: .low, details: buildingFacts(building) +
+                         [EventFact(key: "targetLevel", text: nil, number: project.targetLevel, entityID: nil)])
+                    return .project(project)
+                }
+            }
+        }
         // D-846 (non-urgent, resident/autonomous): upgrade own house first when possible.
         if world.riskEffect(for: home) > 0,
            world.houses.allSatisfy({ house in

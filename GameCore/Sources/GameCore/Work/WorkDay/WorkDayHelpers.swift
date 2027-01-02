@@ -6,6 +6,64 @@ struct WorldRouteKey: Hashable {
 }
 
 extension GameEngine {
+    func childStudySkill(personIndex: Int, houseIndex: Int, schoolID: ID, forecast: Bool) -> Skill {
+        let person = world.people[personIndex]
+        let house = world.houses[houseIndex]
+        let accelerated = (world.acceleratedChildIDs ?? []).contains(person.id)
+        let broad = educationPrefersBreadth(personIndex: personIndex, houseIndex: houseIndex)
+        let interest = world.people[personIndex].educationPlan?.interest
+        let householdInterest = interest == .household
+        let risk = min(Balance.riskMaximum, max(0, house.riskLevel ?? 0))
+        let villageRisk = min(Balance.riskMaximum, max(0, world.generalRiskLevel ?? 0))
+        let childChoice = (householdInterest && risk <= 1) ||
+            (interest == .village && villageRisk <= 1)
+        let mood = world.resolvedMood(for: person)
+        var candidates = Skill.allCases.map { SkillLevel(skill: $0, level: skill(person, $0)) }
+        let limit: Int?
+        if householdInterest {
+            limit = max(1, Balance.riskMaximum - risk)
+        } else if interest == .village {
+            if villageRisk <= 1 {
+                limit = min(Skill.allCases.count, Balance.riskMaximum)
+            } else {
+                limit = min(Skill.allCases.count, 1 + villageRisk)
+            }
+        } else {
+            limit = nil
+        }
+        if let limit, person.skills.count >= limit { candidates = person.skills }
+        let allowed = queenLimitedSchoolSubjects(personIndex: personIndex, candidates: candidates.map(\.skill))
+        candidates.removeAll { !allowed.contains($0.skill) }
+        let ordered = candidates.sorted {
+            $0.level == $1.level ? $0.skill.rawValue < $1.skill.rawValue : $0.level < $1.level
+        }
+        let hasChoice = ordered.first?.skill != ordered.last?.skill
+        let queenAccelerating = accelerated ||
+            (!broad && world.strictness == .extremelyStrict && hasChoice &&
+             (forecast ? world.strictness : queenDecisionStrictness()) == .extremelyStrict)
+        let householdAccelerating = householdInterest && risk == Balance.riskMaximum
+        let focus = queenAccelerating || householdAccelerating ||
+            mood == .angry || (childChoice && mood == .neutral)
+        let sorted = candidates.sorted {
+            if $0.level == $1.level { return $0.skill.rawValue < $1.skill.rawValue }
+            return focus ? $0.level > $1.level : $0.level < $1.level
+        }
+        let tied = sorted.first.map { first in sorted.filter { $0.level == first.level } } ?? []
+        let chosen: Skill
+        if !childChoice && mood == .neutral && !queenAccelerating && !householdAccelerating && sorted.count > 1 {
+            chosen = sorted[Int.random(in: sorted.indices, using: &world.rng)].skill
+        } else if childChoice && tied.count > 1 {
+            chosen = tied[Int.random(in: tied.indices, using: &world.rng)].skill
+        } else {
+            chosen = sorted.first?.skill ?? .woodGathering
+        }
+        if queenAccelerating, let ordinary = ordered.first?.skill, chosen != ordinary {
+            emit(.queenIntervention, severity: .high, person: person, skill: chosen,
+                 details: [EventFact(key: "action", text: "study", number: nil, entityID: schoolID)])
+        }
+        return chosen
+    }
+
     var blockedCells: Set<GridPoint> {
         StarterLayout.waterCells.union([world.main.position] + world.houses.map(\.position) +
             world.buildings.map(\.position) + (world.hotel.map { [$0.position] } ?? []) +
@@ -152,7 +210,7 @@ extension GameEngine {
     func neededFoodSellerIDs() -> Set<ID> {
         let buyers = world.houses.indices.filter { index in
             let house = world.houses[index]
-            return house.food < householdDailyFoodNeed(house) &&
+            return house.food < max(householdDailyFoodNeed(house), queenResidentFoodTarget(house)) &&
                 (house.budget >= Balance.basicMarketPrice || marketOfferResource(index) != nil) &&
                 world.people.contains {
                     !$0.isDead && $0.kind == .adult && $0.homeID == house.id &&
@@ -230,12 +288,13 @@ extension GameEngine {
     }
 
     func firstFarmPriorityBuilder(
-        excluding reserved: Set<ID>, prohibitions: [FoodWageProfessionProhibition]
+        excluding reserved: Set<ID>, prohibitions: [FoodWageProfessionProhibition],
+        urgent: Bool = false
     ) -> (personID: ID, projectID: ID)? {
         let projectExists = workplaceBuildings(.farm).isEmpty && world.allConstructionProjects.contains {
             $0.isNew && WorkplaceGroup.farm.buildingTypes.contains($0.building.type)
         }
-        guard projectExists || firstFarmMaterialShortfall() != nil else { return nil }
+        guard urgent || projectExists || firstFarmMaterialShortfall() != nil else { return nil }
         for i in jobAssignmentOrder() {
             let person = world.people[i]
             guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
@@ -245,9 +304,9 @@ extension GameEngine {
                   !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder),
                   skill(person, .buildingEfficiency) >= Balance.minimumWorkSkill else { continue }
             let costs = projectMaterials(level: Balance.starterLevel, skill: skill(person, .buildingEfficiency))
-            guard projectExists || (world.queenWood >= costs.0 &&
+            guard urgent || projectExists || (world.queenWood >= costs.0 &&
                   world.queenIron >= costs.1 && world.queenStone >= costs.2),
-                  let project = prepareConstruction(for: person, farmOnly: projectExists) else { continue }
+                  let project = prepareConstruction(for: person, farmOnly: true) else { continue }
             return (person.id, project.building.id)
         }
         return nil
@@ -280,6 +339,10 @@ extension GameEngine {
             }) else { continue }
             candidates.append((person.id, candidate.level))
         }
+        return skillWeightedPerson(candidates)
+    }
+
+    func skillWeightedPerson(_ candidates: [(id: ID, level: Int)]) -> ID? {
         if candidates.count == 1 { return candidates[0].id }
         guard !candidates.isEmpty else { return nil }
         let total = candidates.reduce(0) { $0 + $1.level }
@@ -288,7 +351,7 @@ extension GameEngine {
             if roll < candidate.level { return candidate.id }
             roll -= candidate.level
         }
-        world.simulationError = "Invalid first-farm worker selection."
+        world.simulationError = "Invalid skill-weighted worker selection."
         return nil
     }
 

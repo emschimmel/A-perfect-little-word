@@ -166,6 +166,14 @@ extension GameEngine {
             world.simulationError = "Invalid resident skill level."
             return
         }
+        if schoolLearning, level < Balance.maximumWorkSkill {
+            var learned = world.people[index].schoolStudiedSkills ?? []
+            if !learned.contains(skill) {
+                learned.append(skill)
+                learned.sort { $0.rawValue < $1.rawValue }
+                world.people[index].schoolStudiedSkills = learned
+            }
+        }
         var experiences = world.people[index].skillExperience ?? []
         guard Set(experiences.map(\.skill)).count == experiences.count else {
             world.simulationError = "Duplicate resident skill XP."
@@ -222,6 +230,7 @@ extension GameEngine {
             world.people[index].skills[levelIndex].level >= Balance.adulthoodSkillLevel {
             world.people[index].kind = .adult
             world.people[index].wantsOwnHome = true
+            world.beginIndependenceMood(personID: world.people[index].id)
             emit(.adulthood, severity: .normal, person: world.people[index])
             world.registerQueenMoodBoost(durationMinutes: 360) // D-822: becomes independent (skill 10)
         }

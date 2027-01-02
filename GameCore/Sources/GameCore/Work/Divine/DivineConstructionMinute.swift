@@ -1,11 +1,12 @@
 import Foundation
 
 extension GameEngine {
-    func advanceDivineConstructionMinute() {
+    func advanceDivineConstructionMinute(onlyResidentID: ID? = nil) {
         let now = currentMinuteIndex(world)
         for i in sortedResidentIndices(world) {
             let person = world.people[i]
-            guard isResidentActiveForDivineWork(person),
+            guard (onlyResidentID == nil || onlyResidentID == person.id),
+                  person.workErrand == nil, isResidentActiveForDivineWork(person),
                   let job = person.job,
                   var order = job.divineConstruction else { continue }
             var project = job.buildingID.flatMap { world.constructionProject(id: $0) }
@@ -137,11 +138,25 @@ extension GameEngine {
             guard !world.people[i].isDead, world.people[i].job?.buildingID == projectID,
                   world.people[i].job?.divineConstruction != nil,
                   world.people[i].job?.finished != true else { continue }
+            if world.people[i].workErrand != nil,
+               world.people[i].residentBusTrip?.phase == .riding {
+                let busIndex = world.people[i].residentBusTrip?.busIndex ?? 0
+                world.people[i].residentBusTrip?.pendingInstruction = .completedConstruction
+                world.people[i].residentBusTrip?.pendingSkipStopID = currentBusStopID(busIndex: busIndex)
+                world.people[i].residentBusTrip?.pendingRemoteRequestID = nil
+                world.people[i].workErrand = nil
+                world.people[i].job?.finished = true
+                world.people[i].visitorReturningHome = true
+                continue
+            }
+            if world.people[i].workErrand != nil {
+                world.people[i].residentBusTrip = nil
+            }
             finishDivineConstructionOrder(i, shortage: false)
         }
     }
 
-    private func finishDivineConstructionOrder(_ i: Int, shortage: Bool) {
+    func finishDivineConstructionOrder(_ i: Int, shortage: Bool) {
         guard let home = world.houses.first(where: { $0.id == world.people[i].homeID }) else { return }
         let start = world.people[i].position ?? home.position
         guard let path = route(start, home.position) else {
@@ -150,7 +165,8 @@ extension GameEngine {
         }
         var homeJourney = World.Journey(purpose: .home, points: path.points)
         if let prior = world.people[i].journey {
-            guard prior.purpose == .workplace,
+            guard (prior.purpose == .workplace ||
+                    (world.people[i].workErrand != nil && prior.purpose == .shopping)),
                   prior.next >= 1, prior.next < prior.points.count,
                   prior.points[prior.next - 1] == start,
                   prior.remainingOnEdge.isFinite, prior.remainingOnEdge >= 0,
@@ -171,6 +187,7 @@ extension GameEngine {
                 }
             }
         }
+        world.people[i].workErrand = nil
         world.people[i].job?.finished = true
         world.people[i].divineSleeping = shortage ? true : nil
         world.people[i].visitorReturningHome = true

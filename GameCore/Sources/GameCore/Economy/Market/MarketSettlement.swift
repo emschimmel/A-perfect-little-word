@@ -439,17 +439,40 @@ extension GameEngine {
         refreshMarketStalls()
     }
 
-    func beginFoodErrand(_ i: Int) {
+    func beginFoodErrand(_ i: Int, fromWork: Bool = false) {
         guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
-        selectMarketDay(for: i)
+        selectMarketDay(for: i, from: fromWork ? world.people[i].position : nil)
         guard let day = world.marketDay, let market = world.buildings.first(where: { $0.id == day.buildingID }),
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }),
               world.people[i].kind == .adult, !world.people[i].shoppedToday, world.people[i].job?.kind != .market,
-              world.houses[h].budget >= Balance.basicMarketPrice,
-              let outward = route(world.houses[h].position, market.position),
-              let back = route(market.position, world.houses[h].position),
-              world.minute + Int(ceil(outward.minutes)) <= day.closeMinute - Balance.queenShoppingBeforeClose,
-              world.minute + Int(ceil(outward.minutes + back.minutes)) <= Balance.dinnerMinute else { return }
+              world.houses[h].budget >= Balance.basicMarketPrice else { return }
+        let origin = fromWork ? world.people[i].position : world.houses[h].position
+        guard let origin else { return }
+        if fromWork {
+            guard let job = world.people[i].job,
+                  let outward = residentTravelMinutes(from: origin, to: market.position),
+                  outward.isFinite, outward >= 0,
+                  outward <= Double(Balance.workErrandMaximumMinutes) else { return }
+            let outwardMinutes = max(1, Int(ceil(outward)))
+            guard let back = residentTravelMinutes(from: market.position, to: origin,
+                                                   startingAfter: Double(outwardMinutes)),
+                  back.isFinite, back >= 0,
+                  back <= Double(Balance.workErrandMaximumMinutes) else { return }
+            let total = outwardMinutes + max(1, Int(ceil(back)))
+            let workEnd = job.kind == .teacher
+                ? min(job.returnMinute, Balance.schoolEndMinute) : job.returnMinute
+            guard total <= Balance.workErrandMaximumMinutes,
+                  world.minute + outwardMinutes <= day.closeMinute - Balance.queenShoppingBeforeClose,
+                  world.minute + total <= min(workEnd, Balance.dinnerMinute),
+                  job.divineFarm.map({ world.absoluteMinute + total <= $0.cutoff }) != false,
+                  job.divineCraft.map({ world.absoluteMinute + total <= $0.cutoff }) != false,
+                  job.divineConstruction.map({ world.absoluteMinute + total <= $0.cutoff }) != false else { return }
+        } else {
+            guard let outward = route(origin, market.position),
+                  let back = route(market.position, origin),
+                  world.minute + Int(ceil(outward.minutes)) <= day.closeMinute - Balance.queenShoppingBeforeClose,
+                  world.minute + Int(ceil(outward.minutes + back.minutes)) <= Balance.dinnerMinute else { return }
+        }
         let need = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0) {
             $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
         }
@@ -458,7 +481,8 @@ extension GameEngine {
                 $0.price <= world.houses[h].budget && sellerPresent($0, market: market) }
         } ?? false
         let house = world.houses[h]
-        let wantsFood = house.food < need * Balance.marketFoodReserveDays &&
+        let foodTarget = max(need * Balance.marketFoodReserveDays, queenResidentFoodTarget(house))
+        let wantsFood = house.food < foodTarget &&
             day.offers.contains {
                 $0.houseID != house.id && $0.resource == .food &&
                     $0.remaining > 0 && $0.price <= house.budget && sellerPresent($0, market: market)
@@ -476,7 +500,17 @@ extension GameEngine {
             }
         }
         guard wantsFood || wantsTool || wantsMaterials else { return }
-        world.people[i].position = world.houses[h].position
+        if fromWork {
+            guard retainWorkErrandCargo(i), let job = world.people[i].job else {
+                world.simulationError = "Cannot preserve work cargo for resident \(world.people[i].id)."
+                return
+            }
+            world.people[i].workErrandState = .init(
+                day: world.day, origin: origin, marketID: market.id,
+                jobKind: job.kind, workplaceID: job.buildingID, phase: .toMarket
+            )
+        }
+        world.people[i].position = origin
         if world.people[i].job == nil {
             var errand = World.Job(kind: .errand, buildingID: nil, skill: 0)
             errand.finished = true
@@ -484,6 +518,9 @@ extension GameEngine {
         }
         world.people[i].shoppedToday = true
         send(i, to: market.position, purpose: .shopping)
+        if fromWork && world.people[i].journey == nil && world.people[i].residentBusTrip == nil {
+            world.simulationError = "Cannot start work errand for resident \(world.people[i].id)."
+        }
     }
 
     func buyFood(_ i: Int, returnHome: Bool = true, marketTime: Double? = nil) {
@@ -500,6 +537,7 @@ extension GameEngine {
         let need = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }.reduce(0) {
             $0 + ($1.kind == .adult ? Balance.adultFoodPerDay : Balance.childFoodPerDay)
         }
+        let foodTarget = max(need * Balance.marketFoodReserveDays, queenResidentFoodTarget(world.houses[h]))
         // D-354: the seller spends their sale proceeds before household funds.
         let ownOffer = day.offers.firstIndex { $0.sellerID == world.people[i].id }
         func availableMoney() -> Int { world.houses[h].budget + (ownOffer.map { day.offers[$0].proceeds } ?? 0) }
@@ -570,7 +608,7 @@ extension GameEngine {
             let reserve = Int(ceil(Double(missingFood * foodPrice) * (1 - fraction)))
             buyBuildingMaterials(reserve: reserve)
         }
-        while world.houses[h].food + incomingHouseholdFood() < need * Balance.marketFoodReserveDays {
+        while world.houses[h].food + incomingHouseholdFood() < foodTarget {
             let available = day.offers.indices.filter {
                 let offer = day.offers[$0]
                 return offer.houseID != world.houses[h].id && offer.resource == .food &&
@@ -641,7 +679,7 @@ extension GameEngine {
         if !housingFirst && world.houses[h].food + incomingHouseholdFood() >= need {
             // D-431: food comes before materials; keep the coins for the food
             // the household still lacks for its market reserve.
-            let missingFood = max(0, need * Balance.marketFoodReserveDays - world.houses[h].food - incomingHouseholdFood())
+            let missingFood = max(0, foodTarget - world.houses[h].food - incomingHouseholdFood())
             let foodPrice = day.offers.filter { $0.resource == .food && $0.houseID != world.houses[h].id && $0.remaining > 0 && sellerPresent($0, market: market) }.map(\.price).min() ?? world.lastFoodPrice ?? Balance.basicMarketPrice
             buyBuildingMaterials(reserve: missingFood * foodPrice)
         }

@@ -233,10 +233,11 @@ extension GameEngine {
     /// Advances a farm order independently of the ordinary 07:00–18:00 loop.
     /// A farm work unit is the existing full farm workday (07:00–18:00), and
     /// the ordinary D-76 per-worker output is credited proportionally.
-    func advanceDivineFarmMinute() {
+    func advanceDivineFarmMinute(onlyResidentID: ID? = nil, workMultiplier: Double? = nil) {
         let now = currentMinuteIndex(world)
         for i in sortedResidentIndices(world) {
-            guard !world.people[i].isDead,
+            guard (onlyResidentID == nil || onlyResidentID == world.people[i].id),
+                  !world.people[i].isDead, world.people[i].workErrand == nil,
                   let job = world.people[i].job,
                   var order = job.divineFarm else { continue }
 
@@ -277,14 +278,22 @@ extension GameEngine {
                 world.simulationError = "Divine farm work-minute counter overflow for resident \(world.people[i].id)."
                 continue
             }
-            order.workedMinutes = minutes
             let duration = Balance.residentWorkdayMinutes
-            let earned = job.output * (minutes % duration) / duration +
-                (minutes / duration) * job.output
+            let moodMultiplier = workMultiplier ?? world.moodProductionMultiplier(for: world.people[i])
+            let weighted = (job.farmWeightedMinutes ?? Double(order.workedMinutes)) + moodMultiplier
+            let output = Double(job.output) * weighted / Double(duration)
+            guard duration > 0, weighted.isFinite, weighted >= 0,
+                  output.isFinite, output >= 0, output < Double(Int.max) else {
+                world.simulationError = "Invalid divine farm output for resident \(world.people[i].id)."
+                continue
+            }
+            let moodAffected = abs(weighted - Double(minutes)) > 1e-8
+            let earned = Int(minutes % duration == 0 && moodAffected
+                ? output.rounded() : (output + 1e-9).rounded(.down))
             let baseDelta = max(0, earned - order.creditedOutput)
             guard let bonus = fairBonusForWorkMinute(
                 rate: job.output, duration: duration, person: world.people[i],
-                remainder: order.fairBonusRemainder
+                remainder: order.fairBonusRemainder, outputMultiplier: moodMultiplier
             ) else { continue }
             let (delta, deltaOverflow) = baseDelta.addingReportingOverflow(bonus.units)
             guard !deltaOverflow else {
@@ -315,6 +324,8 @@ extension GameEngine {
             world.refreshOverstockMood(personID: person.id, homeID: person.homeID,
                                        resource: .food, relevantSkillLevel: relevantSkill)
             order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
+            order.workedMinutes = minutes
+            world.people[i].job?.farmWeightedMinutes = weighted
             awardResidentXP(i, skill: .farming,
                 amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes), actualWork: true)
             world.people[i].workedToday = true

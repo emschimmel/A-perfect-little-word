@@ -161,6 +161,7 @@ public final class GameEngine {
         if self.world.minute == 0 {
             assessHousingTaxIfNeeded()
         }
+        self.world.refreshChildWishTracking()
         if self.world.minute % 60 == 0 {
             self.world.refreshMoodTracking() // D-823: hourly fallback tick
         }
@@ -219,7 +220,6 @@ public final class GameEngine {
 
     public func setQueenFocus(_ focus: QueenFocus) {
         guard !world.gameOver, world.failure == nil else { return }
-        // TODO(design): D-936 effect open; this setting is stored and displayed only.
         world.queenFocus = focus
     }
 
@@ -392,6 +392,7 @@ public final class GameEngine {
                 if world.failure != nil || world.gameOver { break }
             }
             if !finishSimulationMinute() { break }
+            world.refreshChildWishTracking()
             if world.minute % 60 == 0 { world.refreshMoodTracking() }
         }
         reconcileScavengerBoundary()
@@ -515,6 +516,9 @@ public final class GameEngine {
         meal(isBreakfast: true, queenAlreadyFed: true, householdIDs: laterHouses)
         guard world.failure == nil else { return false }
         guard !world.gameOver else { return true }
+        prepareIndependencePlans()
+        prepareChildWishPlans()
+        prepareQueenResidentPlans()
         for i in world.people.indices where world.people[i].divineSleeping == true &&
             world.people[i].position == nil && world.people[i].journey == nil {
             world.people[i].divineSleeping = nil
@@ -616,6 +620,8 @@ public final class GameEngine {
         startCoopDay()
         resolveChildMoves()
         resolveFamilyMoves()
+        prepareIndependencePlans()
+        prepareChildWishPlans()
         resolveAdultMoves()
         guard world.failure == nil else { return false }
         evaluateChildInterventions()
@@ -898,6 +904,7 @@ public final class GameEngine {
             world.people[index].pregnancyDueDay = nil
             world.people[index].pregnancyBabySex = nil
             world.people[index].pregnancyFatherID = nil
+            world.refreshIndependenceMoods()
             settleMarketReservationOnDeath(for: world.people[index].id)
             emit(.villagerDeath, severity: .critical, person: person, cause: "starvation")
             if world.people.allSatisfy(\.isDead) {

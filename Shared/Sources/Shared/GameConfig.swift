@@ -40,6 +40,7 @@ public struct GameConfig: Codable, Sendable, Equatable {
             daysPerSeason: config.time_and_calendar.season_and_weather.daysPerSeason)
         try config.risk.validate(householdWeights: config.housing_and_construction.housing.risk.riskHouseholdWeights)
         try config.mood.validate(maximumWorkSkill: config.skills_and_school.skills.maximumWorkSkill)
+        try config.market_and_economy.market.validate()
         return config
     }
 

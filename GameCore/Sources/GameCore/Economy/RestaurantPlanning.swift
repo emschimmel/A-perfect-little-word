@@ -26,7 +26,7 @@ extension GameEngine {
         }
         let recentHappyHouseholds = households.filter { world.hasActiveRestaurantMoodBoost(houseID: $0.id) }.count
         let restaurants = world.buildings.filter { $0.type == .restaurant }
-        let capacity = restaurants.reduce(0) { $0 + Balance.workerCapacity(level: $1.level) }
+        let capacity = restaurants.reduce(0) { $0 + Balance.restaurantTables(level: $1.level) }
         let demand = households.count
         var score = recentHappyHouseholds
         if restaurants.isEmpty && demand > 0 { score += demand }

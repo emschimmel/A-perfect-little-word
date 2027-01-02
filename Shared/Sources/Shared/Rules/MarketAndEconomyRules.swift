@@ -1,5 +1,9 @@
 import Foundation
 
+public enum MarketConfigurationError: Error {
+    case invalidWorkErrandMaximumMinutes
+}
+
 public struct MarketAndEconomyMarketConfig: Codable, Sendable, Equatable {
     public var firstMarketCost: Int
     public var firstMarketWorkUnits: Int
@@ -9,8 +13,9 @@ public struct MarketAndEconomyMarketConfig: Codable, Sendable, Equatable {
     public var basicMarketPrice: Int
     public var marketPriceScale: Int
     public var housingMarketLeadDays: Int
+    public var workErrandMaximumMinutes: Int?
 
-    public init(firstMarketCost: Int = 10, firstMarketWorkUnits: Int = 100, marketOfferSlots: Int = 10, marketPriorityKinds: [String] = [".food", ".wood", ".stone", ".iron"], marketFoodReserveDays: Int = 2, basicMarketPrice: Int = 10, marketPriceScale: Int = 100, housingMarketLeadDays: Int = 1) {
+    public init(firstMarketCost: Int = 10, firstMarketWorkUnits: Int = 100, marketOfferSlots: Int = 10, marketPriorityKinds: [String] = [".food", ".wood", ".stone", ".iron"], marketFoodReserveDays: Int = 2, basicMarketPrice: Int = 10, marketPriceScale: Int = 100, housingMarketLeadDays: Int = 1, workErrandMaximumMinutes: Int? = 60) {
         self.firstMarketCost = firstMarketCost
         self.firstMarketWorkUnits = firstMarketWorkUnits
         self.marketOfferSlots = marketOfferSlots
@@ -19,8 +24,15 @@ public struct MarketAndEconomyMarketConfig: Codable, Sendable, Equatable {
         self.basicMarketPrice = basicMarketPrice
         self.marketPriceScale = marketPriceScale
         self.housingMarketLeadDays = housingMarketLeadDays
+        self.workErrandMaximumMinutes = workErrandMaximumMinutes
     }
     public static let defaults = MarketAndEconomyMarketConfig()
+
+    public func validate() throws {
+        guard workErrandMaximumMinutes.map({ (1...60).contains($0) }) != false else {
+            throw MarketConfigurationError.invalidWorkErrandMaximumMinutes
+        }
+    }
 }
 
 public struct MarketAndEconomyPricesConfig: Codable, Sendable, Equatable {

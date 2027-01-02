@@ -73,11 +73,13 @@ extension GameEngine {
     }
 
     /// Credit everyone before any same-minute departure collects stock.
-    func advanceFarmWorkMinute(arrivals: [ID: Double] = [:]) {
+    func advanceFarmWorkMinute(arrivals: [ID: Double] = [:], onlyResidentID: ID? = nil,
+                               workMultiplier: Double? = nil) {
         guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day) else { return }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             let person = world.people[i]
-            guard !person.isDead, let job = person.job, job.kind == .farm,
+            guard (onlyResidentID == nil || onlyResidentID == person.id),
+                  !person.isDead, let job = person.job, job.kind == .farm,
                   job.divineFarm == nil, !job.finished,
                   world.minute > Balance.workStartMinute, world.minute <= job.returnMinute,
                   person.journey == nil, let id = job.buildingID,
@@ -92,25 +94,29 @@ extension GameEngine {
             let start = job.farmStartMinute ?? max(Double(Balance.workStartMinute), intervalStart - oldElapsed)
             let duration = Double(job.returnMinute) - start
             guard duration > 0 else { continue }
-            let elapsed = min(duration, (job.farmElapsedMinutes ?? oldElapsed) + end - intervalStart)
-            // Accumulated fractional minutes can fall a rounding error short of
-            // the full interval (exposed by D-595 arrival times); treat as complete.
-            let multiplier = world.fairWorkMultiplier(for: person)
-            let produced: Int
-            if multiplier == 1 {
-                produced = elapsed >= duration - 1e-9 ? job.output : Int((Double(job.output) * elapsed / duration).rounded(.down))
-            } else {
-                let boostedOutput = Double(job.output) * multiplier
-                guard boostedOutput.isFinite, boostedOutput >= 0, boostedOutput < Double(Int.max) else {
-                    world.simulationError = "Invalid farm output for resident \(person.id)."
-                    return
-                }
-                produced = elapsed >= duration - 1e-9 ? Int(boostedOutput.rounded(.down)) :
-                    Int((boostedOutput * elapsed / duration).rounded(.down))
+            let previousElapsed = job.farmElapsedMinutes ?? oldElapsed
+            let elapsed = min(duration, previousElapsed + end - intervalStart)
+            let fairMultiplier = world.fairWorkMultiplier(for: person)
+            let previousWeighted = job.farmWeightedMinutes ?? previousElapsed * fairMultiplier
+            let multiplier = workMultiplier ??
+                fairMultiplier * world.moodProductionMultiplier(for: person)
+            let weighted = previousWeighted + (elapsed - previousElapsed) * multiplier
+            let output = Double(job.output) * weighted / duration
+            guard previousElapsed.isFinite, previousElapsed >= 0, previousElapsed <= duration,
+                  weighted.isFinite, weighted >= 0,
+                  output.isFinite, output >= 0, output < Double(Int.max) else {
+                world.simulationError = "Invalid farm output for resident \(person.id)."
+                return
             }
+            let moodAffected = abs(weighted - elapsed * fairMultiplier) > 1e-8
+            // Match other production's rounding at the end of a full day;
+            // retain the existing fair-only rounding for neutral workers.
+            let produced = Int(elapsed >= duration - 1e-9 && moodAffected
+                ? output.rounded() : (output + 1e-9).rounded(.down))
             let delta = max(0, produced - (job.farmCreditedOutput ?? 0))
             world.people[i].job?.farmStartMinute = start
             world.people[i].job?.farmElapsedMinutes = elapsed
+            world.people[i].job?.farmWeightedMinutes = weighted
             world.people[i].job?.farmCreditedOutput = max(job.farmCreditedOutput ?? 0, produced)
             world.people[i].workedToday = true
             recordFarmSettlementWork(i, job: job, qualifies: true)

@@ -86,6 +86,7 @@ extension GameEngine {
               order.minutesRemaining <= Balance.residentCraftTaskMinutes,
               order.workedMinutes.map({ $0 >= 0 }) != false,
               order.creditedOutput.map({ $0 >= 0 }) != false,
+              order.unavailableOutput.map({ $0 >= 0 }) != false,
               order.fairBonusOutput.map({ $0 >= 0 }) != false,
               job.output >= 0,
               let reservedRaw = job.reservedCraftInput, reservedRaw >= 0,
@@ -130,8 +131,12 @@ extension GameEngine {
         let usedRaw = rawNumerator / batchMinutes +
             (rawNumerator % batchMinutes == 0 ? 0 : 1)
         let formulaOutput = job.output * workedMinutes / batchMinutes
+        let creditedBase = order.moodWeightedMinutes == nil
+            ? max(formulaOutput, order.creditedOutput ?? 0) : (order.creditedOutput ?? 0)
+        let unavailable = order.unavailableOutput ?? 0
+        guard unavailable <= creditedBase else { return nil }
         let (bonusAdjustedOutput, outputOverflow) =
-            max(formulaOutput, order.creditedOutput ?? 0).addingReportingOverflow(order.fairBonusOutput ?? 0)
+            (creditedBase - unavailable).addingReportingOverflow(order.fairBonusOutput ?? 0)
         guard !outputOverflow else { return nil }
         let carriedOutput = person.carriedResource == .luxury ? person.carriedAmount : 0
         let earnedOutput = max(bonusAdjustedOutput, carriedOutput)

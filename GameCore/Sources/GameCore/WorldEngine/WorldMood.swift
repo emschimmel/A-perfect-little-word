@@ -3,6 +3,58 @@ import Foundation
 extension World {
     var absoluteMinute: Int { (day - 1) * Balance.minutesPerDay + minute }
 
+    func houseContainsKnownParent(_ houseID: ID, excluding personID: ID? = nil) -> Bool {
+        let residents = Set(people.filter {
+            !$0.isDead && $0.homeID == houseID && $0.id != personID
+        }.map(\.id))
+        return people.contains { !knownParentIDs(of: $0).isDisjoint(with: residents) }
+    }
+
+    func houseContainsKnownCouple(_ houseID: ID, excluding personID: ID? = nil) -> Bool {
+        let residents = people.filter {
+            !$0.isDead && $0.kind == .adult && $0.homeID == houseID && $0.id != personID
+        }
+        let men = Set(residents.filter { $0.sex == .male }.map(\.id))
+        let women = Set(residents.filter { $0.sex == .female }.map(\.id))
+        if residents.contains(where: { resident in
+            let opposite = resident.sex == .male ? women : men
+            return !(Set(resident.knownPartnerIDs ?? [])).isDisjoint(with: opposite)
+        }) { return true }
+        return people.contains { person in
+            let parents = knownParentIDs(of: person)
+            return !parents.isDisjoint(with: men) && !parents.isDisjoint(with: women)
+        }
+    }
+
+    mutating func beginIndependenceMood(personID: ID) {
+        guard let i = people.firstIndex(where: { $0.id == personID }),
+              let home = people[i].homeID else { return }
+        let adoptiveHousehold = people[i].adoptiveHomeID == home && people.contains {
+            !$0.isDead && $0.kind == .adult && $0.id != personID && $0.homeID == home
+        }
+        guard houseContainsKnownParent(home) ||
+                houseContainsKnownCouple(home, excluding: personID) || adoptiveHousehold else { return }
+        people[i].independenceMood = .init(existingHouseIDs: houses.map(\.id).sorted(),
+                                           firstMoveCompleted: false)
+    }
+
+    mutating func refreshIndependenceMoods() {
+        for i in people.indices {
+            guard !people[i].isDead, let mood = people[i].independenceMood,
+                  let home = people[i].homeID,
+                  !houseContainsKnownParent(home, excluding: people[i].id),
+                  !houseContainsKnownCouple(home, excluding: people[i].id) else { continue }
+            let opposite = people.contains {
+                !$0.isDead && $0.kind == .adult && $0.id != people[i].id &&
+                    $0.homeID == home && $0.sex != people[i].sex
+            }
+            if opposite || mood.plannedHouseID == home {
+                people[i].independenceMood = nil
+                people[i].wantsOwnHome = false
+            }
+        }
+    }
+
     // D-824: register a small positive mood boost (+1 step, capped at happy).
     // Duration is 6 in-game hours; repeated boosts refresh the expiry.
     mutating func registerMoodBoost(personID: ID, durationMinutes: Int = Balance.moodBoostDurationMinutes) {
@@ -41,6 +93,10 @@ extension World {
 
     func moodProductionMultiplier(for personID: ID) -> Double {
         guard let person = people.first(where: { $0.id == personID && !$0.isDead }) else { return 1.0 }
+        return moodProductionMultiplier(for: person)
+    }
+
+    func moodProductionMultiplier(for person: Person) -> Double {
         switch resolvedMood(for: person) {
         case .happy: return Balance.moodHappyProductionMultiplier
         case .angry: return Balance.moodAngryProductionMultiplier
@@ -58,7 +114,23 @@ extension World {
     mutating func refreshMoodTracking() {
         let now = absoluteMinute
         for i in people.indices {
-            guard !people[i].isDead else { people[i].notHappySinceMinute = nil; continue }
+            guard !people[i].isDead else {
+                people[i].notHappySinceMinute = nil
+                people[i].notHappyWithoutChildWishSinceMinute = nil
+                continue
+            }
+            let ordinaryMood = resolvedMood(for: people[i], includeChildWish: false)
+            if ordinaryMood == .happy || ordinaryMood == nil {
+                people[i].notHappyWithoutChildWishSinceMinute = nil
+            } else if people[i].notHappyWithoutChildWishSinceMinute == nil {
+                let old = people[i].notHappySinceMinute
+                let wishStart = people[i].childWishSinceMinute
+                people[i].notHappyWithoutChildWishSinceMinute =
+                    old.flatMap { value in
+                        guard let wishStart else { return value }
+                        return value < wishStart ? value : nil
+                    } ?? now
+            }
             let mood = resolvedMood(for: people[i])
             switch mood {
             case .happy:
@@ -70,6 +142,36 @@ extension World {
                 people[i].notHappySinceMinute = nil
             }
         }
+    }
+
+    mutating func refreshChildWishTracking() {
+        let eligibleHouses = Set(houses.filter { house in
+            let inputs = birthInputs(for: house)
+            return (inputs.freeSlots > 0 || inputs.canCreateSlotByExtension) &&
+                house.food >= inputs.foodRequired
+        }.map(\.id))
+        for i in people.indices {
+            guard !people[i].isDead, people[i].kind == .adult, people[i].sex == .female,
+                  people[i].pregnancyDueDay == nil,
+                  let home = people[i].homeID, eligibleHouses.contains(home) else {
+                people[i].childWishSinceMinute = nil
+                continue
+            }
+            if people[i].childWishSinceMinute == nil {
+                people[i].childWishSinceMinute = absoluteMinute
+            }
+        }
+    }
+
+    func childWishInfluence(for person: Person, house: House) -> Double {
+        guard let since = person.childWishSinceMinute else { return 0 }
+        let days = max(0, absoluteMinute - since) / Balance.minutesPerDay
+        let index = Balance.childWishWaitingDays.filter { days > $0 }.count
+        let fraction = Double(min(max(0, house.riskLevel ?? 0), Balance.riskMaximum)) /
+            Double(Balance.riskMaximum)
+        let minimum = Balance.childWishMinimumInfluences[index]
+        let maximum = Balance.childWishMaximumInfluences[index]
+        return minimum + (maximum - minimum) * fraction
     }
 
     func isNotHappyForAtLeast(minutes: Int, personID: ID) -> Bool {
@@ -185,12 +287,22 @@ extension World {
         queenMoodPenaltyUntilMinute = max(queenMoodPenaltyUntilMinute ?? until, until)
     }
 
-    func resolvedMood(for person: Person) -> MoodView? {
+    func resolvedMood(for person: Person, includeChildWish: Bool = true) -> MoodView? {
         guard !person.isDead else { return nil }
+        if person.independenceMood != nil { return .angry }
         let now = absoluteMinute
-        if let until = person.moodBoostUntilMinute, until > now { return .happy }
-        if let until = person.moodPenaltyUntilMinute, until > now { return .angry }
-        return .neutral
+        let base: MoodView
+        if let until = person.moodBoostUntilMinute, until > now { base = .happy }
+        else if let until = person.moodPenaltyUntilMinute, until > now { base = .angry }
+        else { base = .neutral }
+        guard includeChildWish, let since = person.childWishSinceMinute else { return base }
+        let days = max(0, now - since) / Balance.minutesPerDay
+        let steps = min(2, days / Balance.childWishMoodStepDays)
+        switch (base, steps) {
+        case (_, 0), (.angry, _): return base
+        case (.happy, 1): return .neutral
+        default: return .angry
+        }
     }
 
     func resolvedQueenMood() -> MoodView? {
@@ -278,17 +390,19 @@ public extension GameEngine {
 
 extension GameEngine {
     func fairBonusForWorkMinute(
-        rate: Int, duration: Int, person: World.Person, remainder: Double?
+        rate: Int, duration: Int, person: World.Person, remainder: Double?,
+        outputMultiplier: Double = 1
     ) -> (units: Int, remainder: Double)? {
         let prior = remainder ?? 0
         guard rate >= 0, duration > 0, prior.isFinite, prior >= 0, prior < 1,
+              outputMultiplier.isFinite, outputMultiplier >= 0,
               Balance.fairAdultWorkBonus.isFinite, Balance.fairAdultWorkBonus >= 0 else {
             world.simulationError = "Invalid fair work credit for resident \(person.id)."
             return nil
         }
         guard !person.isDead, (person.fairWorkBonusDays ?? []).contains(world.day),
               Balance.fairAdultWorkBonus > 0 else { return (0, prior) }
-        let accrued = prior + Double(rate) * Balance.fairAdultWorkBonus / Double(duration)
+        let accrued = prior + Double(rate) * outputMultiplier * Balance.fairAdultWorkBonus / Double(duration)
         guard accrued.isFinite, accrued >= 0, accrued < Double(Int.max) else {
             world.simulationError = "Fair work credit overflow for resident \(person.id)."
             return nil

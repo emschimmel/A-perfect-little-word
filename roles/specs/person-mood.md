@@ -95,6 +95,42 @@ Applies to living adults and children. Deceased have no mood.
   hook into build planning.
 
 ### Adult-only triggers
+- **Waiting for a child (D-955):** every adult woman in a household meeting
+  D-848 wants a child, even if she already has children or no suitable partner.
+  Her wait and associated mood reset when the household no longer qualifies
+  or pregnancy starts. Every 10 waiting days her mood drops one step, up to
+  angry. The same personal influence motivates finding a suitable partner
+  and, when needed, making room through house expansion. At household risk 6
+  the influence is 2% on days 0–10, 10% on
+  days 11–20, 20% on days 21–30 and 33% from day 31. At risk 0 it is 0%
+  for the first 30 days and 5% thereafter. Interpolate linearly between
+  risks 0 and 6 for each interval. This is decision influence, not an
+  alteration to the existing pregnancy probability: the child-wish mood
+  must not lower it, while unrelated mood effects still apply. If D-954
+  also applies, the wish to leave the parental home takes precedence.
+  **Partially implemented:** tracking, mood, and initial plans exist. A
+  household upgrade plan is reconsidered when its funds, materials, project
+  state or eligible builders change. An eligible builder from another
+  household can carry out the upgrade. End-to-end planning and verification
+  remain open.
+- **Newly adult living with parents (D-954/D-957):** the resident is angry until
+  they live with someone of the opposite sex in a house without parents,
+  whether their own parents or someone else's, or
+  move into a new house built for them, including one built by someone else.
+  A newly adult resident never wants to live in a house with an existing
+  male–female couple (D-963); the wish to leave takes precedence over the
+  wish to have a child. Adoptive-parent identity is not required for this
+  housing wish.
+  The provisional personal mood share is
+  configured as `mood.newAdultMoodInfluence` (0–1, default `0.33`); take it
+  proportionally from village and household influence and any shortfall from
+  the queen. **Partially implemented:** the configuration, mood, and initial
+  move planning exist. A personal construction plan records the intended
+  resident and survives saving; moving into that completed house clears the
+  mood, but moving into an unrelated newer house does not. Move planning
+  reconsiders destinations when the required moving food becomes available or
+  the remaining household can safely be left. Reliable couple
+  identification, the complete influence model, and verification remain open.
 - **Work already outgrown (D-945/D-946):** when a worker performs work with
   relevant skill level 20 or higher, their mood worsens and they prefer different
   work. This contributes to the household's interest in an alternative and
@@ -179,7 +215,9 @@ per-resource reserve values where not already defined by risk rules.
 - **Production:** applies to all production work (gathering, crafting, farming,
   hunting, etc.). Happy gives **+10%** bonus, angry gives **-10%** malus;
   neutral is normal (2026-12-26, designer confirmed). `TODO(design/balance)`:
-  calibrate after playtesting.
+  calibrate after playtesting. Ordinary and divine farms accumulate the
+  applicable mood effect as work proceeds, including across saves; divine
+  gathering and crafting also accrue it per worked minute.
 - **Learning/study:** applies to all learning. Happy children/adults learn
   faster; angry learn slower. Modifiers (2026-12-26, tentative/balance): happy
   **+10%**, angry **-10%**, neutral normal. A happy teacher gives **+5%**

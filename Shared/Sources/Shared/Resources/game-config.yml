@@ -307,6 +307,7 @@ market_and_economy:
     basicMarketPrice: 10
     marketPriceScale: 100
     housingMarketLeadDays: 1
+    workErrandMaximumMinutes: 60  # D-913/D-956: heenreis, boodschap en terugreis samen.
   # Prijzen/uitbetalingen.
   prices:
     restaurantMealPricePerPerson: 50
@@ -334,8 +335,8 @@ food_restaurant_and_cooking:
     sheepFoodPerWool: 10
     foodDemandDays: 1
     adultLearningMaximumFoodDays: 2
-    newAdultMovingFood: 5
-    newAdultMoveMinimumRemainingFood: 15
+    newAdultMovingFood: 100
+    newAdultMoveMinimumRemainingFood: 0
     immigrantHouseFood: 1000
     mouseFood: 5
     coopHenFood: 20
@@ -461,6 +462,11 @@ mood:
   moodBoostDurationMinutes: 360
   moodPenaltyDurationMinutes: 360
   outgrownWorkSkillLevel: 20
+  newAdultMoodInfluence: 0.33
+  childWishWaitingDays: [10, 20, 30]
+  childWishMoodStepDays: 10
+  childWishMinimumInfluences: [0.0, 0.0, 0.0, 0.05]
+  childWishMaximumInfluences: [0.02, 0.10, 0.20, 0.33]
   birthMoodPenaltyMultiplier: 0.75
   moodHappyProductionMultiplier: 1.1
   moodAngryProductionMultiplier: 0.9

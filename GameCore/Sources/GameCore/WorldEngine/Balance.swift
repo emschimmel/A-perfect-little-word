@@ -95,6 +95,11 @@ public enum Balance {
     static var moodBoostDurationMinutes = 360 // D-824: 6 in-game hours (proposed).
     static var moodPenaltyDurationMinutes = 360 // D-823/D-825: 6 in-game hours (TODO(design)).
     static var outgrownWorkSkillLevel = 20 // D-946.
+    static var newAdultMoodInfluence = 0.33 // D-954; provisional and configurable.
+    static var childWishWaitingDays = [10, 20, 30] // D-955.
+    static var childWishMoodStepDays = 10
+    static var childWishMinimumInfluences = [0.0, 0.0, 0.0, 0.05]
+    static var childWishMaximumInfluences = [0.02, 0.10, 0.20, 0.33]
     static var birthMoodPenaltyMultiplier = 0.75 // D-823: not-happy (angry/neutral) mother lowers chance (confirmed 2026-12-26).
     static var moodHappyProductionMultiplier = 1.1 // D-823: +10% (confirmed 2026-12-26).
     static var moodAngryProductionMultiplier = 0.9 // D-823: -10% (confirmed 2026-12-26).
@@ -139,6 +144,7 @@ public enum Balance {
         earliestHouseholdBreakfastMinute + householdBreakfastDuration
     }
     static var workStartMinute = 7 * 60
+    static var workErrandMaximumMinutes = 60 // D-913/D-956.
     static var queenBreakfastMinute = 7 * 60 // D-439
     static var queenEarliestDepartureMinute = 7 * 60 + 30 // D-443
     static var queenBedtimeMinute = 22 * 60 // D-438
@@ -163,8 +169,8 @@ public enum Balance {
     static var workSkillChance = 0.01
     static var foodDemandDays = 1 // D-427 Q19
     static var adultLearningMaximumFoodDays = 2 // D-789
-    static var newAdultMovingFood = 5 // D-781
-    static var newAdultMoveMinimumRemainingFood = 15 // D-781: move waits if <= 15 remains
+    static var newAdultMovingFood = 100 // D-781
+    static var newAdultMoveMinimumRemainingFood = 0
     static var gatheringMinutesPerObject = 0 // D-427 Q19
 
     public static let defaultCollapseAfterDays = 10 // D-718

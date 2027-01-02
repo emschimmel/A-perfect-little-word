@@ -177,24 +177,37 @@ extension GameEngine {
             world.simulationError = "Divine gathering work-minute counter overflow for resident \(world.people[i].id)."
             return
         }
-        order.workedMinutes = minutes
         let fullDayYield = kind.fullDayYield
-        let (earnedNumerator, earnedOverflow) = fullDayYield.multipliedReportingOverflow(by: minutes)
-        guard !earnedOverflow else {
-            world.simulationError = "Divine gathering output counter overflow for resident \(world.people[i].id)."
+        let multiplier = world.moodProductionMultiplier(for: world.people[i])
+        let weighted = (order.moodWeightedMinutes ?? Double(order.workedMinutes)) + multiplier
+        let output = Double(fullDayYield) * weighted / Double(Balance.residentWorkdayMinutes)
+        guard fullDayYield >= 0, order.creditedOutput >= 0, Balance.residentWorkdayMinutes > 0,
+              weighted.isFinite, weighted >= 0, output.isFinite, output >= 0,
+              output < Double(Int.max) else {
+            world.simulationError = "Invalid divine gathering output for resident \(world.people[i].id)."
             return
         }
-        let totalEarned = earnedNumerator / Balance.residentWorkdayMinutes
+        let moodAffected = abs(weighted - Double(minutes)) > 1e-8
+        let roundedOutput = minutes % Balance.residentWorkdayMinutes == 0 && moodAffected
+            ? output.rounded() : (output + 1e-9).rounded(.down)
+        guard roundedOutput < Double(Int.max) else {
+            world.simulationError = "Divine gathering output overflow for resident \(world.people[i].id)."
+            return
+        }
+        let totalEarned = Int(roundedOutput)
         let baseDelta = max(0, totalEarned - order.creditedOutput)
         guard let bonus = fairBonusForWorkMinute(
             rate: fullDayYield, duration: Balance.residentWorkdayMinutes,
-            person: world.people[i], remainder: order.fairBonusRemainder
+            person: world.people[i], remainder: order.fairBonusRemainder,
+            outputMultiplier: multiplier
         ) else { return }
         let (delta, deltaOverflow) = baseDelta.addingReportingOverflow(bonus.units)
         guard !deltaOverflow else {
             world.simulationError = "Divine gathering bonus overflow for resident \(world.people[i].id)."
             return
         }
+        order.workedMinutes = minutes
+        order.moodWeightedMinutes = weighted
         order.fairBonusRemainder = bonus.remainder == 0 ? nil : bonus.remainder
         awardResidentXP(i, skill: kind.skill,
             amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes), actualWork: true)

@@ -6,6 +6,7 @@ extension World {
         enum PendingInstruction: Codable, Sendable {
             case work(ResidentWorkInstructionOption)
             case home
+            case completedConstruction
         }
         var originStopID: ID
         var destinationStopID: ID
@@ -414,6 +415,12 @@ extension GameEngine {
         }
         world.people[i].position = alightingPoint
         if let instruction = trip.pendingInstruction, stop.stop.buildingID != trip.pendingSkipStopID {
+            if case .completedConstruction = instruction {
+                world.people[i].residentBusTrip = nil
+                world.people[i].journey = nil
+                finishDivineConstructionOrder(i, shortage: false)
+                return nil
+            }
             let staged = GameEngine(projecting: world)
             staged.world.people[i].residentBusTrip = nil
             if trip.pendingRemoteRequestID != nil, staged.world.visitorInventory == nil {
@@ -435,6 +442,8 @@ extension GameEngine {
                 } else {
                     applied = false
                 }
+            case .completedConstruction:
+                applied = false
             }
             if applied && staged.world.failure == nil {
                 if let requestID = trip.pendingRemoteRequestID,

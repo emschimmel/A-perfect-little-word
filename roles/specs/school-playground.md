@@ -59,8 +59,24 @@ other rules: D-87, D-394).
   while the village and a queen with
   the `learnMore` focus prefer breadth for children and adults when their
   respective interest leads. Breadth is partially implemented for children and
-  for adults who already have a suitable study option. The risk-dependent
-  household preference and a personal preference for children remain open.
+  adults, including adults without an earlier specific study demand. Remaining
+  plan interactions and end-to-end verification are open.
+- D-948 sets the child subject limits and mood direction: household risk 0
+  allows up to 6 subjects, risk 1 up to 5, decreasing by one per level to 1;
+  risk 6 enforces one. At risk 0–1 a child has more say and may choose fewer.
+  Under village interest risk 0 permits 1–6 subjects, preferably near one;
+  at risk 0 and 1 the child chooses according to mood (D-950). Risk 1 also
+  permits at most six subjects (D-951). Each higher village-risk level adds
+  one desired subject (D-949).
+  A full applicable subject maximum prevents adding another. Worse mood makes
+  the child choose their strongest subject; better mood makes a weaker subject
+  more likely. Household limits, maximum-risk focus and angry-mood focus are
+  implemented, as are village limits. When the child has personal choice,
+  neutral or angry mood selects the strongest available subject and happy mood
+  the weakest, with seeded tie-breaking (D-952). Outside personal choice,
+  neutral children draw uniformly among permitted subjects; happy and angry
+  children choose the weakest and strongest respectively (D-953). Queen
+  powers and the maximum-risk household focus remain in force.
 - A child with no non-Cooking skill can consider the other school subjects at
   level zero too; Cooking is not the only initial study option (D-735).
 - The teacher is free after 14:15 and may walk around the village or go to the market.

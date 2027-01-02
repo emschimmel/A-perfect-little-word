@@ -122,16 +122,21 @@ enum FairSiteAvailability {
 extension World {
     /// The reservation does not grant access or establish Walk collision.
     var fairSiteReservation: FairSite? {
-        guard let edition = fairEditionStartDay,
-              let plan = fairState?.sitePlan, plan.editionStartDay == edition,
-              let site = plan.site, site.fitsGrid, let station = trainStation else { return nil }
-        let (minimumY, stationOverflow) = station.position.y.addingReportingOverflow(3)
-        let (castleClearY, castleOverflow) = main.position.y.addingReportingOverflow(16)
+        Self.fairSiteReservation(edition: fairEditionStartDay, plan: fairState?.sitePlan,
+                                 station: trainStation?.position, castle: main.position)
+    }
+
+    static func fairSiteReservation(edition: Int?, plan: FairSitePlan?,
+                                    station: GridPoint?, castle: GridPoint) -> FairSite? {
+        guard let edition, let plan, plan.editionStartDay == edition,
+              let site = plan.site, site.fitsGrid, let station else { return nil }
+        let (minimumY, stationOverflow) = station.y.addingReportingOverflow(3)
+        let (castleClearY, castleOverflow) = castle.y.addingReportingOverflow(16)
         guard !stationOverflow, !castleOverflow,
               site.origin.y >= max(minimumY, castleClearY) else { return nil }
         // SceneBuilder's existing ground extends 1,500 cells around the castle.
-        let x = Double(site.origin.x) - Double(main.position.x)
-        let y = Double(site.origin.y) - Double(main.position.y)
+        let x = Double(site.origin.x) - Double(castle.x)
+        let y = Double(site.origin.y) - Double(castle.y)
         guard x >= -1499, x + Double(FairSite.width) <= 1499,
               y >= -1499, y + Double(FairSite.depth) <= 1499 else { return nil }
         return site
@@ -143,8 +148,12 @@ extension World {
     }
 
     func fairResidentTripClearance(before edition: Int? = nil) -> Set<GridPoint> {
+        Self.fairResidentTripClearance(fairResidentTrips ?? [], before: edition)
+    }
+
+    static func fairResidentTripClearance(_ trips: [FairResidentTrip], before edition: Int? = nil) -> Set<GridPoint> {
         var reserved: Set<GridPoint> = []
-        for trip in fairResidentTrips ?? [] where edition.map({ trip.day < $0 }) ?? true {
+        for trip in trips where edition.map({ trip.day < $0 }) ?? true {
             if let cells = trip.movementBoundarySite?.cells {
                 reserved.formUnion(FairSite.expanded(cells))
             }
@@ -171,15 +180,20 @@ extension GameEngine {
     }
 
     func fairSiteAvailability() -> FairSiteAvailability {
-        guard let edition = world.fairEditionStartDay else {
+        // Avoid copying the entire World in the deeply nested route planner.
+        guard let edition = WorldCalendar.fairEditionStartDay(day: world.day),
+              world.fairState?.decision(for: edition)?.held != false else {
             return .outsideFairWeek
         }
         guard let plan = world.fairState?.sitePlan,
-              plan.editionStartDay == edition, let site = world.fairSiteReservation else { return .unavailable }
+              plan.editionStartDay == edition,
+              let site = World.fairSiteReservation(edition: edition, plan: plan,
+                  station: world.trainStation?.position, castle: world.main.position) else { return .unavailable }
         // A plan saved by an older version may already overlap an unfinished
         // earlier-edition journey. Hide its fence until that journey ends.
         guard let cells = site.cells,
-              cells.isDisjoint(with: world.fairResidentTripClearance(before: edition)) else {
+              cells.isDisjoint(with: World.fairResidentTripClearance(world.fairResidentTrips ?? [],
+                                                                     before: edition)) else {
             return .obstructed
         }
         return site.intersectsExpanded(fairSiteObstacleAnchors(includeActors: false)) ? .obstructed : .reserved(site)

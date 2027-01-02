@@ -50,8 +50,8 @@ Define birth, aging, adulthood, death, and adoption.
   suitable fathers live in the household, the saved random sequence selects
   the father, who is recorded (D-900). Unknown relationships do not block a
   pregnancy, but known biological siblings are excluded (D-901/D-903).
-  Adoption alone does not exclude a pregnancy; adoptive parent registration
-  remains open. Existing relationships must not be guessed from
+  Adoption alone does not exclude an adult relationship or pregnancy with an
+  adoptive parent (D-957). Existing relationships must not be guessed from
   co-residence alone. New births record the mother and the father selected at
   pregnancy start; a pre-existing pregnancy can have an unknown father.
   The birth home is recorded; unambiguous birth events recover the mother and
@@ -66,6 +66,11 @@ Define birth, aging, adulthood, death, and adoption.
   survive a save and reload; old saves can still lack them.
 - Eligible households have a 20% base chance per daily check to start a
   pregnancy. Risk and queen modifiers still apply, capped at 100% (D-777).
+- A woman's ongoing wish for a child can motivate finding a suitable partner
+  and making room (D-955), even before a partner is present. This does not
+  change the pregnancy probability or remove its eligibility conditions.
+  Tracking, mood and initial partner/house-expansion plans are implemented;
+  end-to-end planning and verification remain incomplete.
 - When the queen's interest leads a plan for more residents, creating space
   can precede the attempt; the plan-influence draw is separate from the
   pregnancy chance (D-945). See [risk-level.md](risk-level.md).

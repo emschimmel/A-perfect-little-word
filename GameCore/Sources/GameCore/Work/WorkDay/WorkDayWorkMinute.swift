@@ -39,6 +39,7 @@ extension GameEngine {
             // Settled below with every other arrival of this minute (D-617).
         }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            reconcileWorkErrand(i)
             if world.people[i].journey?.purpose == .fair { continue }
             if world.people[i].newspaperFoodTrip != nil ||
                 newspaperFinishedThisMinute.contains(world.people[i].id) { continue }
@@ -65,7 +66,7 @@ extension GameEngine {
             }
             let feastBusContinuation = feastClosure && world.people[i].residentBusTrip != nil
             let feastHomewardJourney = feastClosure && world.people[i].journey?.purpose == .home
-            if !feastBusContinuation && !feastHomewardJourney &&
+            if !feastBusContinuation && !feastHomewardJourney && world.people[i].workErrand == nil &&
                 (world.people[i].job?.divineCraft != nil || world.people[i].job?.divineGathering != nil ||
                 (world.people[i].job?.divineFarm != nil && world.people[i].job?.finished != true) ||
                 (world.people[i].job?.divineMarket != nil && world.people[i].job?.finished != true) ||
@@ -76,6 +77,7 @@ extension GameEngine {
             if returnsOnly && !returningMarketSeller(world.people[i]) && !returningVisitorOrder(world.people[i]) &&
                 world.people[i].residentBusTrip == nil && world.people[i].job?.kind != .restaurant { continue }
             guard !world.people[i].isDead else { continue }
+            recordWorkErrandMinute(i)
             var job = world.people[i].job
             if job == nil && feastClosure {
                 var journeyOnly = World.Job(kind: .errand, buildingID: nil, skill: 0)
@@ -237,6 +239,11 @@ extension GameEngine {
                 case .shopping: shoppers.append((i, 1 - time))
                 case .eggs: if let coopID = journey.targetID { eggCollectors.append((i, coopID, 1 - time)) }
                 case .workplace:
+                    if world.people[i].workErrandState?.phase == .returning {
+                        finishWorkErrand(i)
+                        if world.failure != nil { return nil }
+                        continue
+                    }
                     // D-612: a traveller whose place was taken by a divine
                     // order chooses another normal task instead.
                     if !feastClosure, job.kind != .market, resolveWorkplaceArrival(i) { continue }
@@ -383,6 +390,11 @@ extension GameEngine {
             for event in tied {
                 let i = event.index
                 if event.seller && world.people[i].job?.kind != .market { continue }
+                if world.people[i].workErrand != nil {
+                    settleWorkErrandMarketArrival(i, marketTime: marketTime)
+                    if world.failure != nil { return }
+                    continue
+                }
                 if selectMarketDay(for: i), let day = world.marketDay,
                    marketTime >= Double(Balance.workStartMinute),
                    marketTime <= Double(day.closeMinute - Balance.queenShoppingBeforeClose),

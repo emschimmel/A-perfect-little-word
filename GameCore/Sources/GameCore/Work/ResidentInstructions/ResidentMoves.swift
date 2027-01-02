@@ -68,6 +68,18 @@ extension GameEngine {
 
     /// Resolve adult moves at midnight before adoption and child deadlines (D-385/D-389).
     func resolveAdultMoves() {
+        var invitedDestinations: [ID: ID] = [:]
+        var inviters: [ID: ID] = [:]
+        for woman in world.people.sorted(by: { $0.id < $1.id }) {
+            guard woman.childWishSinceMinute != nil, let plan = woman.childWishPlan,
+                  plan.personalInterestLeads, !plan.context.hasPartner,
+                  plan.context.freeSlots > 0, woman.homeID == plan.context.homeID,
+                  let man = childWishPartners(for: woman).first(where: {
+                      invitedDestinations[$0.id] == nil
+                  }) else { continue }
+            invitedDestinations[man.id] = plan.context.homeID
+            inviters[man.id] = woman.id
+        }
         // Adults are processed by ID (D-397); a child-only house at risk comes first
         // (D-37), then a partner (D-427 Q11), then the lowest house ID.
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
@@ -76,9 +88,31 @@ extension GameEngine {
                   let source = world.houses.firstIndex(where: { $0.id == sourceID }) else { continue }
             let remaining = world.people.filter { !$0.isDead && $0.homeID == sourceID && $0.id != world.people[i].id }
             guard !remaining.contains(where: { $0.kind == .child }) || remaining.contains(where: { $0.kind == .adult }) else { continue }
+            let personID = world.people[i].id
+            let invitedHome: ID?
+            if let destination = invitedDestinations[personID], let inviterID = inviters[personID],
+               let inviter = world.people.first(where: {
+                   $0.id == inviterID && !$0.isDead && $0.homeID == destination &&
+                       $0.childWishSinceMinute != nil && $0.childWishPlan?.personalInterestLeads == true
+               }), childWishPartners(for: inviter).contains(where: { $0.id == personID }) {
+                invitedHome = destination
+            } else {
+                invitedHome = nil
+            }
             let destinations = world.houses.indices.filter { h in
                 guard world.houses[h].id != sourceID else { return false }
                 guard adultMayMove(world.people[i], to: world.houses[h].id) else { return false }
+                let residents = world.people.filter { !$0.isDead && $0.homeID == world.houses[h].id }
+                let rescue = residents.contains { $0.kind == .child && $0.queenTransferred == true } &&
+                    !residents.contains { $0.kind == .adult }
+                if !rescue && world.people.contains(where: {
+                    !$0.isDead && $0.id != world.people[i].id &&
+                        $0.independenceMood?.plannedHouseID == world.houses[h].id
+                }) { return false }
+                if (world.people[i].wantsOwnHome == true ||
+                    world.people[i].independenceMood != nil) &&
+                    !rescue && (world.houseContainsKnownParent(world.houses[h].id) ||
+                                world.houseContainsKnownCouple(world.houses[h].id)) { return false }
                 return freeSlots(homeID: world.houses[h].id) >= (world.people[i].pregnancyDueDay == nil ? 1 : 2)
             }.sorted { a, b in
                 func atRisk(_ h: Int) -> Bool {
@@ -87,6 +121,19 @@ extension GameEngine {
                 }
                 let aRisk = atRisk(a), bRisk = atRisk(b)
                 if aRisk != bRisk { return aRisk }
+                if let target = world.people[i].independenceMood?.plannedHouseID {
+                    if world.houses[a].id == target { return true }
+                    if world.houses[b].id == target { return false }
+                }
+                if let plan = world.people[i].independenceMood?.plan, plan.personalInterestLeads {
+                    let aPersonal = plan.destinationIDs.contains(world.houses[a].id)
+                    let bPersonal = plan.destinationIDs.contains(world.houses[b].id)
+                    if aPersonal != bPersonal { return aPersonal }
+                }
+                if let invited = invitedHome {
+                    if world.houses[a].id == invited { return true }
+                    if world.houses[b].id == invited { return false }
+                }
                 // D-427 Q11: prefer a partner, then the lowest-ID destination.
                 if world.riskEffect(for: world.houses[source]) > 0 {
                     func hasPartner(_ h: Int) -> Bool {
@@ -104,15 +151,23 @@ extension GameEngine {
             let rescue = destResidents.contains { $0.kind == .child && $0.queenTransferred == true } && !destResidents.contains { $0.kind == .adult }
             let capacity = Balance.houseCapacity(level: world.houses[source].level)
             let overCapacity = world.occupiedHouseSlots(sourceID) > capacity
+            let invited = invitedHome == world.houses[destination].id
+            let personal = world.people[i].independenceMood?.plan.map {
+                $0.personalInterestLeads && $0.destinationIDs.contains(world.houses[destination].id)
+            } == true
+                || world.people[i].independenceMood?.plannedHouseID == world.houses[destination].id
             // D-416: new adults look for a home; D-37 and D-397 still apply.
             // TODO(design): D-407 leaves other family expansion choices open.
-            guard rescue || overCapacity || world.people[i].wantsOwnHome == true else { continue }
+            guard rescue || overCapacity || invited || world.people[i].wantsOwnHome == true else { continue }
             // D-418: a newly adult resident may use any available occupied
             // home at positive risk; D-37 and capacity still apply.
-            if !rescue && !destResidents.isEmpty && world.riskEffect(for: world.houses[source]) == 0 { continue }
-            if world.people[i].wantsOwnHome == true {
-                // D-781: first move-out takes exactly 5 food only when source keeps >15.
-                guard world.houses[source].food > Balance.newAdultMoveMinimumRemainingFood else { continue }
+            if !rescue && !invited && !personal && !destResidents.isEmpty &&
+                world.riskEffect(for: world.houses[source]) == 0 { continue }
+            if world.people[i].wantsOwnHome == true &&
+                world.people[i].independenceMood?.firstMoveCompleted != true {
+                // D-781: the first move waits until the moving food is available.
+                let available = world.houses[source].food - Balance.newAdultMoveMinimumRemainingFood
+                guard available >= Balance.newAdultMovingFood else { continue }
                 let previousWorld = world
                 guard let food = consumeExactFood(Balance.newAdultMovingFood, fromHouse: source),
                       addFood(food, toHouse: destination) else {
@@ -120,12 +175,26 @@ extension GameEngine {
                     world.simulationError = "Cannot transfer moving food for resident \(world.people[i].id)."
                     return
                 }
+                world.people[i].independenceMood?.firstMoveCompleted = true
             }
             world.people[i].homeID = world.houses[destination].id
+            if invited, let inviterID = inviters[world.people[i].id],
+               let inviter = world.people.firstIndex(where: {
+                   $0.id == inviterID && !$0.isDead && $0.homeID == world.houses[destination].id
+               }) {
+                let moverID = world.people[i].id
+                var moverPartners = Set(world.people[i].knownPartnerIDs ?? [])
+                var inviterPartners = Set(world.people[inviter].knownPartnerIDs ?? [])
+                moverPartners.insert(inviterID)
+                inviterPartners.insert(moverID)
+                world.people[i].knownPartnerIDs = moverPartners.sorted()
+                world.people[inviter].knownPartnerIDs = inviterPartners.sorted()
+            }
             grantFirstOccupancyFoodIfNeeded(houseID: world.houses[destination].id)
-            world.people[i].wantsOwnHome = false
+            if world.people[i].independenceMood == nil { world.people[i].wantsOwnHome = false }
             emit(.move, severity: .normal, person: world.people[i], details: [EventFact(key: "from", text: world.houses[source].name, number: nil, entityID: sourceID), EventFact(key: "to", text: world.houses[destination].name, number: nil, entityID: world.houses[destination].id)])
         }
+        world.refreshIndependenceMoods()
     }
 
     func adultMayMove(_ person: World.Person, to destinationID: ID) -> Bool {

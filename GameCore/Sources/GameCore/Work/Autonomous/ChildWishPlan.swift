@@ -1,30 +1,84 @@
 extension GameEngine {
     func prepareIndependencePlans() {
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
+            if let target = world.people[i].independenceMood?.plannedHouseID,
+               !world.houses.contains(where: { $0.id == target }),
+               world.constructionProject(id: target) == nil {
+                world.people[i].independenceMood?.plannedHouseID = nil
+            }
             let person = world.people[i]
             guard !person.isDead, let mood = person.independenceMood,
                   let home = world.houses.first(where: { $0.id == person.homeID }) else { continue }
+            let remaining = world.people.filter {
+                !$0.isDead && $0.homeID == home.id && $0.id != person.id
+            }
+            let mayLeave = !remaining.contains(where: { $0.kind == .child }) ||
+                remaining.contains(where: { $0.kind == .adult })
+            let canMove = mayLeave && (mood.firstMoveCompleted ||
+                home.food - Balance.newAdultMoveMinimumRemainingFood >= Balance.newAdultMovingFood)
             let destinations = world.houses.filter { house in
-                guard house.id != home.id, freeSlots(homeID: house.id) > 0,
+                guard canMove, house.id != home.id,
+                      freeSlots(homeID: house.id) >= (person.pregnancyDueDay == nil ? 1 : 2),
                       adultMayMove(person, to: house.id),
                       !world.houseContainsKnownParent(house.id),
-                      !world.houseContainsKnownCouple(house.id) else { return false }
-                return !mood.existingHouseIDs.contains(house.id) || world.people.contains {
+                      !world.houseContainsKnownCouple(house.id),
+                      !world.people.contains(where: {
+                          !$0.isDead && $0.id != person.id &&
+                              $0.independenceMood?.plannedHouseID == house.id
+                      }) else { return false }
+                return house.id == mood.plannedHouseID || world.people.contains {
                     !$0.isDead && $0.kind == .adult && $0.homeID == house.id && $0.sex != person.sex
                 }
             }.map(\.id).sorted()
             let influence = world.riskInfluence(for: home)
             let old = mood.plan
+            let site = destinations.isEmpty && mood.plannedHouseID == nil && canMove
+                ? world.newBuildingPosition() : nil
+            let builders = site.map { position in
+                world.people.filter { builder in
+                    guard !builder.isDead, builder.kind == .adult, builder.pregnancyDueDay == nil,
+                          builder.divineSleeping != true, !hasOngoingSpecialWork(builder),
+                          !returningMarketSeller(builder), !returningVisitorOrder(builder),
+                          !isFoodWageProfessionProhibited(world.foodWageProhibitions ?? [],
+                                                          personID: builder.id, kind: .builder),
+                          let builderHome = world.houses.first(where: { $0.id == builder.homeID }) else {
+                        return false
+                    }
+                    let level = skill(builder, .buildingEfficiency)
+                    guard level >= Balance.minimumWorkSkill else { return false }
+                    let costs = projectMaterials(level: Balance.starterLevel, skill: level)
+                    guard world.queenWood >= costs.0, world.queenIron >= costs.1,
+                          world.queenStone >= costs.2,
+                          let outward = residentTravelMinutes(from: builderHome.position, to: position,
+                                                              departingAt: departureMinute),
+                          outward <= Double(Balance.workStartMinute - departureMinute) else { return false }
+                    return residentLatestDeparture(from: position, to: builderHome.position,
+                                                   earliest: Balance.workStartMinute,
+                                                   by: Balance.dinnerMinute) != nil
+                }.map(\.id).sorted()
+            } ?? []
+            let constructionSite = builders.isEmpty ? nil : site
             if old?.homeID != home.id || old?.destinationIDs != destinations ||
-                old?.riskInfluence != influence || old?.personalInfluence != Balance.newAdultMoodInfluence {
-                let leads = !destinations.isEmpty && Balance.newAdultMoodInfluence > 0 &&
+                old?.riskInfluence != influence || old?.personalInfluence != Balance.newAdultMoodInfluence ||
+                old?.constructionSite != constructionSite || old?.eligibleBuilderIDs != builders {
+                let leads = (!destinations.isEmpty || constructionSite != nil) &&
+                    Balance.newAdultMoodInfluence > 0 &&
                     world.rng.nextUnit() < Balance.newAdultMoodInfluence
                 world.people[i].independenceMood?.plan = .init(
                     homeID: home.id, destinationIDs: destinations,
                     riskInfluence: influence, personalInfluence: Balance.newAdultMoodInfluence,
-                    personalInterestLeads: leads
+                    personalInterestLeads: leads, constructionSite: constructionSite,
+                    eligibleBuilderIDs: builders
                 )
             }
+        }
+    }
+
+    func independenceConstructionRequested() -> Bool {
+        world.people.contains {
+            !$0.isDead && $0.independenceMood?.plannedHouseID == nil &&
+                $0.independenceMood?.plan?.personalInterestLeads == true &&
+                $0.independenceMood?.plan?.constructionSite != nil
         }
     }
 
@@ -35,6 +89,19 @@ extension GameEngine {
                   let source = man.homeID, source != destination,
                   adultMayMove(man, to: destination),
                   !world.suitableFathers(for: woman, among: [man]).isEmpty else { return false }
+            if world.people.contains(where: {
+                !$0.isDead && $0.id != man.id && $0.independenceMood?.plannedHouseID == destination
+            }) { return false }
+            if (man.wantsOwnHome == true || man.independenceMood != nil) &&
+                (world.houseContainsKnownParent(destination) || world.houseContainsKnownCouple(destination)) {
+                return false
+            }
+            if man.wantsOwnHome == true && man.independenceMood?.firstMoveCompleted != true {
+                guard let home = world.houses.first(where: { $0.id == source }),
+                      home.food - Balance.newAdultMoveMinimumRemainingFood >= Balance.newAdultMovingFood else {
+                    return false
+                }
+            }
             let residents = world.people.filter { !$0.isDead && $0.homeID == source }
             guard !residents.contains(where: {
                 $0.kind == .adult && $0.sex == .female &&
@@ -60,14 +127,39 @@ extension GameEngine {
             let partners = hasPartner ? [] : childWishPartners(for: person).map(\.id)
             let slots = max(0, freeSlots(homeID: home.id))
             let influence = world.childWishInfluence(for: person, house: home)
+            let needsUpgrade = home.level < Balance.maximumHouseLevel && slots < (hasPartner ? 1 : 2)
+            let upgradeState: World.ChildWishPlan.Context.UpgradeState?
+            if needsUpgrade {
+                let builders = world.people.sorted { $0.id < $1.id }.compactMap { builder -> World.ChildWishPlan.Context.Builder? in
+                    guard !builder.isDead, builder.kind == .adult, builder.pregnancyDueDay == nil,
+                          builder.divineSleeping != true, !hasOngoingSpecialWork(builder),
+                          !returningMarketSeller(builder), !returningVisitorOrder(builder),
+                          !isFoodWageProfessionProhibited(world.foodWageProhibitions ?? [],
+                                                          personID: builder.id, kind: .builder),
+                          let builderHome = world.houses.first(where: { $0.id == builder.homeID }) else { return nil }
+                    let level = skill(builder, .buildingEfficiency)
+                    guard level >= Balance.minimumWorkSkill,
+                          let outward = residentTravelMinutes(from: builderHome.position, to: home.position,
+                                                              departingAt: departureMinute),
+                          outward <= Double(Balance.workStartMinute - departureMinute),
+                          residentLatestDeparture(from: home.position, to: builderHome.position,
+                                                  earliest: Balance.workStartMinute,
+                                                  by: Balance.dinnerMinute) != nil else { return nil }
+                    return .init(id: builder.id, level: level)
+                }
+                upgradeState = .value(wood: home.wood, iron: home.iron, bricks: home.bricks,
+                    budget: home.budget, restartPayment: world.constructionProject(id: home.id)?.needsRestartPayment,
+                    builders: builders)
+            } else {
+                upgradeState = nil
+            }
             let context = World.ChildWishPlan.Context(
                 homeID: home.id, homeLevel: home.level, freeSlots: slots,
                 hasPartner: hasPartner, eligiblePartnerIDs: partners, influence: influence,
-                riskInfluence: world.riskInfluence(for: home)
+                riskInfluence: world.riskInfluence(for: home), upgradeState: upgradeState
             )
             if person.childWishPlan?.context != context {
-                let actionable = (home.level < Balance.maximumHouseLevel && slots < (hasPartner ? 1 : 2)) ||
-                    (!hasPartner && slots > 0 && !partners.isEmpty)
+                let actionable = needsUpgrade || (!hasPartner && slots > 0 && !partners.isEmpty)
                 let leads = actionable && influence > 0 && world.rng.nextUnit() < influence
                 world.people[i].childWishPlan = .init(context: context, personalInterestLeads: leads)
             }
@@ -75,7 +167,7 @@ extension GameEngine {
     }
 
     func childWishNeedsUpgrade(_ house: World.House) -> Bool {
-        world.people.contains { person in
+        house.level < Balance.maximumHouseLevel && world.people.contains { person in
             guard person.homeID == house.id, person.childWishSinceMinute != nil,
                   person.wantsOwnHome != true, let plan = person.childWishPlan,
                   plan.personalInterestLeads, plan.context.homeID == house.id else { return false }

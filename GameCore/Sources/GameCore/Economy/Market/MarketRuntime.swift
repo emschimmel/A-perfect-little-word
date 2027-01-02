@@ -32,6 +32,8 @@ extension GameEngine {
                 }) {
                 beginFoodErrand(i)
             }
+            beginWorkFoodErrands()
+            if world.failure != nil { return }
         }
         for d in 0..<(world.marketDays?.count ?? 0) {
             world.activeMarketDay = d

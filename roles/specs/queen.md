@@ -2,13 +2,20 @@
 
 Status: `Decided` (D-44/D-54/D-86/D-90–D-93, D-398/D-493, D-935–D-936).
 
-D-936 adds a saved player steering focus (`none`, `moreResidents`, `buildFarms`, `learnMore`), defaulting to `none`. D-947 specifies that when queen interest leads with `learnMore`, she prefers broad learning; the remaining effects are open. Focus is currently stored and displayed but has no simulation effect. D-935 makes neutral the visible mood of a living person without an active boost or penalty; deceased residents remain moodless.
+D-936 adds a saved player steering focus (`none`, `moreResidents`, `buildFarms`, `learnMore`), defaulting to `none`. D-958 applies the focus only when queen interest leads. `moreResidents` actively helps families obtain space and sufficient food within the queen's existing powers, without changing pregnancy chances or eligibility (D-961). It does not alter the player-controlled immigration setting or the 30–45-day interval (D-959). Under `learnMore`, the queen prefers broad learning and limits school-learned subjects per person from one at 0% queen influence to six at 100%, interpolated uniformly and rounded to the nearest whole subject. Skills acquired outside school do not count; for old saves count only subjects demonstrably learned at school since tracking began (D-961). Under `buildFarms`, she randomly chooses among one new-farm option and each existing farm's upgrade option, subject to feasibility; this can take priority over immediate food production even when it risks hunger (D-960). The farm choice and its skill-weighted leading interest are saved with the construction plan. `moreResidents` now has a saved household-interest draw, can prioritize an affordable household extension and applies its food target to market errands and purchases; comparison with child relocation and education, school limits and remaining focus interactions still need completion and verification. D-935 makes neutral the visible mood of a living person without an active boost or penalty; deceased residents remain moodless.
 
 When the queen's interest leads a plan for more residents, D-945 compares ways
 to create the necessary housing space, including moving a child, advancing a
 nearly adult child and extending the house. The usual pregnancy chance and
 conditions still apply once a slot is available; see
 [`risk-level.md`](risk-level.md). D-90 powers and child safety are unchanged.
+An already scheduled child transfer that can free a slot at the next birth
+check takes priority over an additional extension. Contested destinations are
+evaluated in the same order as the actual transfers.
+For food planning, the queen aims for one day's food for the current household
+and a child; risk-adjusted birth eligibility remains unchanged.
+For the school-subject limit, a skill initially acquired outside school counts
+once the person also learns it at school (D-962).
 
 ## Rules
 - Queen lives in the main building and cannot die (draft).

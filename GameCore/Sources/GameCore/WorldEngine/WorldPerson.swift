@@ -81,6 +81,47 @@ extension World {
         var queenDecision: QueenStrictness?
     }
 
+    struct ChildWishPlan: Codable, Sendable {
+        struct Context: Codable, Equatable, Sendable {
+            struct Builder: Codable, Equatable, Sendable {
+                var id: ID
+                var level: Int
+            }
+            indirect enum UpgradeState: Codable, Equatable, Sendable {
+                case value(wood: Int, iron: Int, bricks: Int, budget: Int,
+                           restartPayment: Bool?, builders: [Builder])
+            }
+            var homeID: ID
+            var homeLevel: Int
+            var freeSlots: Int
+            var hasPartner: Bool
+            var eligiblePartnerIDs: [ID]
+            var influence: Double
+            var riskInfluence: RiskInfluenceView
+            var upgradeState: UpgradeState? = nil
+        }
+
+        var context: Context
+        var personalInterestLeads: Bool
+    }
+
+    struct IndependenceMood: Codable, Sendable {
+        struct Plan: Codable, Sendable {
+            var homeID: ID
+            var destinationIDs: [ID]
+            var riskInfluence: RiskInfluenceView
+            var personalInfluence: Double
+            var personalInterestLeads: Bool
+            var constructionSite: GridPoint? = nil
+            var eligibleBuilderIDs: [ID]? = nil
+        }
+
+        var existingHouseIDs: [ID]
+        var firstMoveCompleted: Bool
+        var plan: Plan? = nil
+        var plannedHouseID: ID? = nil
+    }
+
     struct Person: Codable, Sendable {
         var id: ID
         var name: String
@@ -99,6 +140,7 @@ extension World {
         var position: GridPoint? = nil
         var residentBusTrip: ResidentBusTrip? = nil
         var plannedBusDeparture: PlannedBusDeparture? = nil
+        var workErrand: WorkErrand? = nil
         // D-531: suppress the automatic shopping errand on arrival after an
         // explicitly requested home journey. Optional for older saved worlds.
         var visitorReturningHome: Bool? = nil
@@ -162,12 +204,14 @@ extension World {
         var slipDelayUntil: Int? = nil
         var shoppedToday = false
         var schoolProgress: [SkillProgress] = []
+        var schoolStudiedSkills: [Skill]? = nil
         // D-632: nil denotes a pre-XP save. School remainder is migrated
         // lazily and proportionally on the first award to each skill.
         var skillExperience: [ResidentSkillExperience]? = nil
         var schoolDaysAttended: Int? = 0 // D-420; nil in older saves.
         var adultAbsentSince: Int? = nil
         var wantsOwnHome: Bool? = nil
+        var independenceMood: IndependenceMood? = nil
         var queenTransferred: Bool? = nil
         var familyTransferFromHomeID: ID? = nil // D-418: prevent immediate transfer loops.
         var pregnancyDueDay: Int? = nil // D-522; absent in older saves.
@@ -177,6 +221,7 @@ extension World {
         var biologicalMotherID: ID? = nil
         var biologicalFatherID: ID? = nil
         var familyParentIDs: [ID]? = nil
+        var knownPartnerIDs: [ID]? = nil
         var birthHomeID: ID? = nil
         var adoptiveHomeID: ID? = nil
         var immigrantSibling: ImmigrantSiblingLink? = nil
@@ -186,6 +231,9 @@ extension World {
         var moodBoostUntilMinute: Int? = nil
         // D-825: temporary negative mood expiry (absolute minute). Nil in older saves.
         var moodPenaltyUntilMinute: Int? = nil
+        var childWishSinceMinute: Int? = nil
+        var notHappyWithoutChildWishSinceMinute: Int? = nil
+        var childWishPlan: ChildWishPlan? = nil
         var outgrownWorkMoods: [OutgrownWorkMood]? = nil
         var ordinaryWorkPlan: OrdinaryWorkPlan? = nil
         var educationPlan: EducationPlan? = nil

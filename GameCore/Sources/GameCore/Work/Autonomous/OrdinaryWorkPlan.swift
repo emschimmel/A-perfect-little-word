@@ -1,4 +1,19 @@
 extension GameEngine {
+    func queenLimitedSchoolSubjects(personIndex: Int, candidates: [Skill]) -> [Skill] {
+        let person = world.people[personIndex]
+        guard let plan = person.educationPlan, plan.interest == .queen,
+              plan.context.focus == .learnMore, let decision = plan.queenDecision else {
+            return candidates
+        }
+        let mayDirect = person.kind == .adult ? decision != .friendly :
+            [.strict, .veryStrict, .extremelyStrict].contains(decision)
+        guard mayDirect else { return candidates }
+        let limit = min(6, max(1, Int((1 + 5 * plan.context.influence.queen).rounded())))
+        let learned = person.schoolStudiedSkills ?? []
+        guard learned.count >= limit else { return candidates }
+        return candidates.filter { learned.contains($0) }
+    }
+
     func educationPrefersBreadth(personIndex: Int, houseIndex: Int) -> Bool {
         let house = world.houses[houseIndex]
         let person = world.people[personIndex]

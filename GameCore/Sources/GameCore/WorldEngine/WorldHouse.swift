@@ -1,6 +1,37 @@
 import Foundation
 
 extension World {
+    struct QueenResidentPlan: Codable, Sendable {
+        struct Context: Codable, Equatable, Sendable {
+            var residents: [ID]
+            var level: Int
+            var occupiedSlots: Int
+            var foodShort: Bool
+            var influence: RiskInfluenceView
+            var strictness: QueenStrictness
+            var queenMood: MoodView?
+            var queenGoodMood: Bool
+        }
+
+        indirect enum Storage: Codable, Sendable {
+            case value(Context, OrdinaryWorkPlan.Interest, QueenStrictness?)
+        }
+        private var storage: Storage
+
+        init(context: Context, interest: OrdinaryWorkPlan.Interest, decision: QueenStrictness?) {
+            storage = .value(context, interest, decision)
+        }
+        var context: Context {
+            switch storage { case let .value(context, _, _): return context }
+        }
+        var interest: OrdinaryWorkPlan.Interest {
+            switch storage { case let .value(_, interest, _): return interest }
+        }
+        var decision: QueenStrictness? {
+            switch storage { case let .value(_, _, decision): return decision }
+        }
+    }
+
     struct House: Codable, Sendable {
         var id: ID
         var name: String
@@ -24,6 +55,7 @@ extension World {
         var occupiedSince: Int? = nil
         var appearance: BuildingAppearance? = nil
         var riskLevel: Int? = nil // D-417; nil in older saves means zero.
+        var queenResidentPlan: QueenResidentPlan? = nil
         var dinner: HouseholdDinner? = nil // Missing in older saves: do not reconstruct.
         var fairConsideredDay: Int? = nil
         var immigrantLanguage: String? = nil

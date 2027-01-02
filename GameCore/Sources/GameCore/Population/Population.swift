@@ -248,8 +248,9 @@ extension GameEngine {
             world.refreshMoodTracking()
             let matchingFriendlyRisk = world.strictness == .friendly &&
                 (world.generalRiskLevel ?? 0) == (home.riskLevel ?? 0)
-            if !matchingFriendlyRisk &&
-                world.isNotHappyForAtLeast(minutes: Balance.minutesPerDay, personID: world.people[motherIndex].id) {
+            if !matchingFriendlyRisk,
+               let since = world.people[motherIndex].notHappyWithoutChildWishSinceMinute,
+               world.absoluteMinute - since >= Balance.minutesPerDay {
                 chance *= Balance.birthMoodPenaltyMultiplier
             }
             guard world.rng.nextUnit() < chance else { continue }
@@ -259,6 +260,7 @@ extension GameEngine {
                 emit(.queenIntervention, severity: .high, person: mother, details: [EventFact(key: "action", text: "forcedBirth", number: nil, entityID: home.id)])
             }
             world.people[motherIndex].pregnancyDueDay = world.day + Balance.pregnancyDays
+            world.people[motherIndex].childWishSinceMinute = nil
             world.people[motherIndex].pregnancyBabySex = sex
             world.people[motherIndex].pregnancyFatherID = fatherID
             emit(.pregnancyStarted, severity: .normal, person: mother, details: [

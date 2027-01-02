@@ -31,6 +31,11 @@ later mood modifier does not reduce these matching-risk chances (D-944).
 
 ## Influence distribution (D-944)
 
+For an affected newly adult resident, D-954 adds a configurable personal mood
+share (default 33% of the total); village and household shares give up this
+amount proportionally, with any shortfall taken from the queen. This individual
+adjustment is not yet implemented and does not change the house-level snapshot.
+
 The slider positions are settings, not a risk value to display as 0–6. The
 three percentages are shares of influence, not three separate risk probabilities
 or reserved maxima. They sum to 100% for every house.
@@ -38,7 +43,8 @@ Risk is not the same as pregnancy probability: it also affects food reserves,
 construction and other decisions. The queen's influence is not inherently a
 reduction in risk or births. In particular, an extremely strict queen seeks
 the greatest economic value and can favour more residents (D-419). Her chosen
-focus may express a direction, but its gameplay effects remain open (D-936).
+focus affects decisions when queen interest leads, as decided in D-958–D-962;
+its implementation remains incomplete.
 
 The strictness table gives the baseline shares when both risk sliders are at 0:
 
@@ -118,6 +124,22 @@ mood and work rules remain applicable.
   moving out to free a household slot. Village-led education favours multiple
   skills for children and adults; queen-led education also favours breadth
   when her focus is `learnMore` (D-947).
+- D-948 specifies a child subject maximum under household interest: 6 at
+  household risk 0, 5 at 1, decreasing by one per level to 1; risk 6 enforces
+  one subject. At risk 0 and 1 the child has more say and may choose fewer.
+  Under village interest risk 0 permits 1–6 subjects, preferably near one;
+  at risk 0 and 1 the child chooses according to mood (D-950). Risk 1 also
+  permits at most six subjects (D-951). Each higher village-risk level adds
+  one desired subject (D-949).
+  Once the applicable maximum is full, no new subject may be learned.
+  Worse mood leads to the strongest subject; better mood makes a weaker subject
+  more likely. Household limits, maximum-risk focus and angry-mood focus are
+  implemented, as are village limits. When the child has personal choice,
+  neutral or angry mood selects the strongest available subject and happy mood
+  the weakest, with seeded tie-breaking (D-952). Outside personal choice,
+  neutral children draw uniformly among permitted subjects; happy and angry
+  children choose the weakest and strongest respectively (D-953). Queen
+  powers and the maximum-risk household focus remain in force.
 - More restaurants than food-producing enterprises is never in the village
   interest (D-947). This is an interest-specific preference, not a global
   cap imposed on household or queen decisions. A standalone coop is not an
