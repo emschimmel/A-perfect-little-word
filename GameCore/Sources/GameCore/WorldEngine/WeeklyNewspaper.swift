@@ -85,10 +85,8 @@ extension GameEngine {
             }
         }
         for product in products {
-            let stock = queenNewspaperStock(product.0, subtype: product.1)
-            let reserve = product.0 == .food ? max(Balance.queenFoodPerDay, morningFoodWageReservation) :
-                min(Balance.newspaperNonFoodGiftReserve, stock)
-            let amount = max(0, stock - reserve)
+            let amount = newspaperQueenAvailable(product: product.0, subtype: product.1)
+            guard world.failure == nil else { return [] }
             guard amount > 0 else { continue }
             var transferable = amount
             if product.0 == .food {

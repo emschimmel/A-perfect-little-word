@@ -14,45 +14,59 @@ extension GameEngine {
             ($0.houseID, $0.product.rawValue, $0.subtype ?? "") <
                 ($1.houseID, $1.product.rawValue, $1.subtype ?? "")
         }
-        for request in requests {
-            guard let recipient = world.houses.first(where: { $0.id == request.houseID }),
-                  newspaperGiftNeed(recipient, product: request.product, subtype: request.subtype) > 0 else { continue }
-            let departure = earlyBreakfastHouseholdIDs().contains(recipient.id)
+        var scheduledRecipients = Set(world.people.compactMap { person -> ID? in
+            guard let trip = person.newspaperFoodTrip, trip.day == world.day else { return nil }
+            return trip.recipientHouseID
+        })
+        let earlyHouses = earlyBreakfastHouseholdIDs()
+        func giftDeparture(for house: World.House) -> Int {
+            let planned = earlyHouses.contains(house.id)
                 ? Balance.earliestHouseholdDepartureMinute
                 : max(departureMinute, Balance.breakfastMinute + Balance.householdBreakfastDuration)
+            return max(world.minute, planned)
+        }
+        for request in requests {
+            guard !scheduledRecipients.contains(request.houseID),
+                  let recipient = world.houses.first(where: { $0.id == request.houseID }) else { continue }
+            let need = newspaperGiftNeed(recipient, product: request.product, subtype: request.subtype)
+            guard world.failure == nil else { return }
+            guard need > 0 else { continue }
+            let recipientDeparture = giftDeparture(for: recipient)
             for offer in offers where offer.houseID != recipient.id &&
                 offer.product == request.product && offer.subtype == request.subtype {
                 let donor = world.houses.first(where: { $0.id == offer.houseID })
                 let donorPosition = offer.isQueen ? world.main.position : donor?.position
                 let donorAvailable = offer.isQueen
-                    ? max(0, queenNewspaperStock(offer.product, subtype: offer.subtype) -
-                        (offer.product == .food ? max(Balance.queenFoodPerDay, morningFoodWageReservation)
-                            : Balance.newspaperNonFoodGiftReserve))
+                    ? newspaperQueenAvailable(product: offer.product, subtype: offer.subtype)
                     : donor.map { newspaperDonorAvailable($0, product: offer.product, subtype: offer.subtype) } ?? 0
+                guard world.failure == nil else { return }
                 let willing = offer.isQueen ? newspaperQueenWilling(recipient) :
                     donor.map(newspaperDonorWilling) ?? false
                 guard donorPosition != nil, donorAvailable > 0, willing else { continue }
                 let recipientCourier = newspaperCourier(in: recipient)
                 let donorCourier = donor.flatMap(newspaperCourier(in:))
                 guard recipientCourier != nil || donorCourier != nil else { continue }
+                func finishesBeforeDinner(from start: GridPoint, via destination: GridPoint,
+                                          departure: Int) -> Bool {
+                    guard let outward = residentTravelMinutes(from: start, to: destination,
+                                                              departingAt: departure),
+                          outward.isFinite, outward >= 0 else { return false }
+                    let arrival = Double(departure) + outward
+                    guard arrival <= Double(Balance.dinnerMinute),
+                          let returning = residentTravelMinutes(from: destination, to: start,
+                                                                startingAfter: arrival - Double(world.minute)),
+                          returning.isFinite, returning >= 0 else { return false }
+                    return arrival + returning <= Double(Balance.dinnerMinute)
+                }
                 let canCollect: Bool = {
-                    guard recipientCourier != nil,
-                          let donorPosition,
-                          let outbound = residentTravelMinutes(from: recipient.position, to: donorPosition,
-                                                               departingAt: departure),
-                          let returning = residentTravelMinutes(from: donorPosition, to: recipient.position,
-                                                                departingAt: departure) else { return false }
-                    return outbound.isFinite && returning.isFinite && outbound >= 0 && returning >= 0 &&
-                        Double(departure) + outbound + returning <= Double(Balance.dinnerMinute)
+                    guard recipientCourier != nil, let donorPosition else { return false }
+                    return finishesBeforeDinner(from: recipient.position, via: donorPosition,
+                                               departure: recipientDeparture)
                 }()
                 let canDeliver: Bool = {
-                    guard !offer.isQueen, donorCourier != nil, let donorPosition,
-                          let outward = residentTravelMinutes(from: donorPosition, to: recipient.position,
-                                                              departingAt: departure),
-                          let returnHome = residentTravelMinutes(from: recipient.position, to: donorPosition,
-                                                                 departingAt: departure) else { return false }
-                    return outward.isFinite && returnHome.isFinite && outward >= 0 && returnHome >= 0 &&
-                        Double(departure) + outward + returnHome <= Double(Balance.dinnerMinute)
+                    guard !offer.isQueen, donorCourier != nil, let donorPosition, let donor else { return false }
+                    return finishesBeforeDinner(from: donorPosition, via: recipient.position,
+                                               departure: giftDeparture(for: donor))
                 }()
                 guard canCollect || canDeliver else { continue }
                 let donorID = donor?.id ?? world.main.id
@@ -64,11 +78,19 @@ extension GameEngine {
                 let direction: World.NewspaperFoodTrip.Direction =
                     !offer.isQueen && canDeliver && (!canCollect || preferDeliver) ? .deliver : .collect
                 guard let courier = direction == .deliver ? donorCourier : recipientCourier else { continue }
+                let departure: Int
+                if direction == .deliver {
+                    guard let donor else { continue }
+                    departure = giftDeparture(for: donor)
+                } else {
+                    departure = recipientDeparture
+                }
                 world.people[courier].newspaperFoodTrip = .init(
                     day: world.day, donorHouseID: donorID, recipientHouseID: recipient.id,
                     maximumAmount: offer.amount, departureMinute: departure, phase: .planned,
                     product: offer.product, subtype: offer.subtype, direction: direction,
                     donorIsQueen: offer.isQueen)
+                scheduledRecipients.insert(recipient.id)
                 break
             }
         }
@@ -91,10 +113,16 @@ extension GameEngine {
 
     private func newspaperGiftNeed(_ house: World.House, product: NewspaperAdvertisedProduct,
                                    subtype: String?) -> Int {
-        guard product == .food else {
-            return newspaperStock(house, product: product, subtype: subtype) == 0 ? 1 : 0
-        }
         let residents = world.people.filter { !$0.isDead && $0.homeID == house.id }
+        guard !residents.isEmpty else { return 0 }
+        let stock = newspaperStock(house, product: product, subtype: subtype)
+        guard stock >= 0 else {
+            world.simulationError = "Invalid newspaper stock at house \(house.id) for \(product.rawValue)."
+            return 0
+        }
+        guard product == .food else {
+            return stock == 0 ? 1 : 0
+        }
         guard residents.contains(where: { $0.missedMeals >= Balance.newspaperAcuteMissedMeals }) else { return 0 }
         let dinner = residents.reduce(0) { total, person in
             total + (person.kind == .adult
@@ -107,15 +135,25 @@ extension GameEngine {
                                         subtype: String?) -> Int {
         let stock = newspaperStock(house, product: product, subtype: subtype)
         let residents = world.people.filter { !$0.isDead && $0.homeID == house.id }
+        guard !residents.isEmpty else { return 0 }
+        guard stock >= 0 else {
+            world.simulationError = "Invalid newspaper stock at house \(house.id) for \(product.rawValue)."
+            return 0
+        }
         return newspaperHouseholdSurplus(house, residents: residents, product: product,
                                         stock: stock, beforeBreakfast: false)
     }
 
-    private func newspaperQueenAvailable(product: NewspaperAdvertisedProduct, subtype: String?) -> Int {
+    func newspaperQueenAvailable(product: NewspaperAdvertisedProduct, subtype: String?) -> Int {
         let stock = queenNewspaperStock(product, subtype: subtype)
-        let reserve = product == .food ? max(Balance.queenFoodPerDay, morningFoodWageReservation)
-            : Balance.newspaperNonFoodGiftReserve
-        return max(0, stock - reserve)
+        guard stock >= 0 else {
+            world.simulationError = "Invalid newspaper stock at the main building for \(product.rawValue)."
+            return 0
+        }
+        let wages = product == .food ? min(stock, outstandingPlannedFoodWages) : 0
+        let remaining = stock - wages
+        let reserve = product == .food ? Balance.queenFoodPerDay : Balance.newspaperNonFoodGiftReserve
+        return max(0, remaining - reserve)
     }
 
     private func newspaperDonorWilling(_ house: World.House) -> Bool {
@@ -181,13 +219,18 @@ extension GameEngine {
                         continue
                     }
                     let product = trip.product ?? .food
-                    let limit = min(trip.maximumAmount,
-                        newspaperDonorAvailable(world.houses[donorIndex], product: product, subtype: trip.subtype),
-                        newspaperGiftNeed(recipient, product: product, subtype: trip.subtype))
+                    let available = newspaperDonorAvailable(world.houses[donorIndex],
+                                                             product: product, subtype: trip.subtype)
+                    let need = newspaperGiftNeed(recipient, product: product, subtype: trip.subtype)
+                    guard world.failure == nil else { return }
+                    let limit = min(trip.maximumAmount, available, need)
                     let staged = GameEngine(projecting: world)
                     guard let property = staged.newspaperTakeProperty(from: donorIndex, product: product,
-                        subtype: trip.subtype, upTo: limit, ownerHouseID: trip.recipientHouseID),
-                        !property.goods.isEmpty else {
+                        subtype: trip.subtype, upTo: limit, ownerHouseID: trip.recipientHouseID) else {
+                        world.simulationError = "Invalid newspaper donor stock at house \(trip.donorHouseID)."
+                        return
+                    }
+                    guard !property.goods.isEmpty else {
                         newspaperResumeWork(index)
                         continue
                     }
@@ -308,6 +351,10 @@ extension GameEngine {
                 let available = staged.newspaperDonorAvailable(staged.world.houses[donor],
                     product: product, subtype: trip.subtype)
                 let need = staged.newspaperGiftNeed(recipient, product: product, subtype: trip.subtype)
+                guard staged.world.failure == nil else {
+                    world.simulationError = staged.world.failure
+                    return
+                }
                 let limit = min(trip.maximumAmount, available, need)
                 guard let property = staged.newspaperTakeProperty(from: donor, product: product,
                     subtype: trip.subtype, upTo: limit, ownerHouseID: trip.recipientHouseID) else {
@@ -327,6 +374,10 @@ extension GameEngine {
             } else if trip.donorIsQueen == true {
                 let available = staged.newspaperQueenAvailable(product: product, subtype: trip.subtype)
                 let need = staged.newspaperGiftNeed(recipient, product: product, subtype: trip.subtype)
+                guard staged.world.failure == nil else {
+                    world.simulationError = staged.world.failure
+                    return
+                }
                 let limit = min(trip.maximumAmount, available, need)
                 guard let property = staged.newspaperTakeQueenProperty(product: product, subtype: trip.subtype,
                     upTo: limit, ownerHouseID: trip.recipientHouseID) else {

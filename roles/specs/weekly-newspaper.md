@@ -96,7 +96,13 @@ need without replacing the market or guaranteeing survival (D-809–D-811).
   carry the gift; special visitor orders, errands and restaurant shifts are
   not eligible. A seeded choice makes the recipient collect or the donor
   deliver when that route is feasible; otherwise the feasible route is used.
+  A round-trip estimate uses the outward arrival time to calculate the return
+  bus connection, and never starts before the current simulation time or the
+  courier's own household departure.
+  New gifts are planned and taken only while both households still have
+  living residents. Goods already in transit retain their saved owner.
   The queen also advertises stock above a 20-food and one-non-food reserve,
+  after retaining food for outstanding planned wages and due builder claims,
   with a 25% seeded willingness chance; a resident physically collects from
   the main building. Changed or sold-out offers are not taken.
 - Transfers use real saved walking/bus journeys, keep the exact product,

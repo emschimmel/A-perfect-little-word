@@ -130,6 +130,9 @@ enum WalkMeadowHorseReturnRoute {
 enum WalkMeadowHorseFollowRoute {
     static func resolve(from start: SCNVector3, to target: SCNVector3, meadow: MeadowView,
                         collision: WalkCollision, settledCollision: WalkCollision) -> [SCNVector3]? {
+        if collision.allows(x: target.x, z: target.z, fromX: start.x, fromZ: start.z) {
+            return [start, target]
+        }
         let x = CGFloat(meadow.position.x), z = CGFloat(meadow.position.y)
         if abs(start.x - x) < 0.5 && abs(start.z - z) < 0.5 {
             guard let homeward = WalkMeadowHorseReturnRoute.resolve(
@@ -140,9 +143,6 @@ enum WalkMeadowHorseFollowRoute {
             guard let first = outward.first,
                   collision.allows(x: first.x, z: first.z, fromX: start.x, fromZ: start.z) else { return nil }
             return [start] + outward
-        }
-        if collision.allows(x: target.x, z: target.z, fromX: start.x, fromZ: start.z) {
-            return [start, target]
         }
         return collision.route(from: start, to: target)
     }
@@ -3128,23 +3128,41 @@ final class MapSceneView: SCNView, SCNSceneRendererDelegate {
             let settled = WalkCollision(root: root, bridgeOpen: castleBridge == .open,
                                         visitorRadius: MeadowAccess.horseRadius,
                                         ignoredMeadowHorseID: follower.id, closedMeadowGateID: meadow.id)
-            let offsets: [(CGFloat, CGFloat)] = [(1, 0), (-1, 0), (0, 1), (0, -1),
-                                                  (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7)]
-            let candidates = offsets.map { SCNVector3(walkPosition.x + $0.0, 0, walkPosition.z + $0.1) }
-                .filter { collision.allows(x: $0.x, z: $0.z) }
+            let visitorSide = WalkCollision(root: root, bridgeOpen: castleBridge == .open,
+                                            visitorRadius: 0, ignoredMeadowHorseID: follower.id,
+                                            closedMeadowGateID: meadow.id)
+            let visitorPointClear = visitorSide.allows(x: walkPosition.x, z: walkPosition.z)
+            let directions: [(CGFloat, CGFloat)] = [(1, 0), (-1, 0), (0, 1), (0, -1),
+                                                     (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7)]
+            let candidates = [CGFloat(0.6), 0.8, 1.0].flatMap { distance in
+                directions.map { SCNVector3(walkPosition.x + $0.0 * distance, 0,
+                                             walkPosition.z + $0.1 * distance) }
+            }
+                .filter {
+                    collision.allows(x: $0.x, z: $0.z) &&
+                        (!visitorPointClear ||
+                         visitorSide.allows(x: walkPosition.x, z: walkPosition.z, fromX: $0.x, fromZ: $0.z))
+                }
                 .sorted {
                     let left = hypot($0.x - follower.horse.position.x, $0.z - follower.horse.position.z)
                     let right = hypot($1.x - follower.horse.position.x, $1.z - follower.horse.position.z)
                     if left != right { return left < right }
                     return $0.z == $1.z ? $0.x < $1.x : $0.z < $1.z
                 }
-            var route: [SCNVector3]? = nil
-            for attempt in 0..<min(2, candidates.count) {
-                let target = candidates[(follower.candidateOffset + attempt) % candidates.count]
-                route = WalkMeadowHorseFollowRoute.resolve(from: follower.horse.position, to: target,
-                                                           meadow: meadow, collision: collision,
-                                                           settledCollision: settled)
-                if route != nil { break }
+            var route: [SCNVector3]?
+            if let target = candidates.first(where: {
+                collision.allows(x: $0.x, z: $0.z, fromX: follower.horse.position.x,
+                                 fromZ: follower.horse.position.z)
+            }) {
+                route = [follower.horse.position, target]
+            } else {
+                for attempt in 0..<min(2, candidates.count) {
+                    let target = candidates[(follower.candidateOffset + attempt) % candidates.count]
+                    route = WalkMeadowHorseFollowRoute.resolve(from: follower.horse.position, to: target,
+                                                               meadow: meadow, collision: collision,
+                                                               settledCollision: settled)
+                    if route != nil { break }
+                }
             }
             if !candidates.isEmpty { follower.candidateOffset = (follower.candidateOffset + 2) % candidates.count }
             follower.nextPlan = now + 1

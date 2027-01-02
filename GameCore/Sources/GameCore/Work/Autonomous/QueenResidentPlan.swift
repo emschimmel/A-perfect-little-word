@@ -213,13 +213,53 @@ extension GameEngine {
                                       departingAt: Balance.earliestHouseholdDepartureMinute)
             }
             let classIndex = place / Balance.studentsPerTeacher
-            guard classIndex < Balance.workerCapacity(level: school.level),
-                  classIndex < teachers.count else { continue }
-            let teacherDelays = teachers.map {
-                max(0, ($0.pregnancyDueDay ?? world.day) - world.day)
-            }.sorted()
-            let classDelay = teacherDelays[classIndex]
-            for teacher in teachers.sorted(by: { $0.id < $1.id }) {
+            let capacity = Balance.workerCapacity(level: school.level)
+            guard classIndex < capacity else { continue }
+            // Fixed orders occupy classes before ordinary teachers are assigned,
+            // even if the ordered teacher cannot currently reach the school.
+            let fixedIDs = world.people.filter {
+                !$0.isDead && $0.pregnancyDueDay == nil && $0.job?.kind == .teacher &&
+                    $0.job?.buildingID == school.id && $0.job?.finished == false &&
+                    $0.job?.divineSchool.map { $0.firstSchoolDay <= world.day } == true
+            }.map(\.id).sorted().prefix(capacity)
+            let fixed = Array(fixedIDs)
+            let candidates: [World.Person]
+            let classDelay: Int
+            if classIndex < fixed.count {
+                let orderedTeacher = teachers.filter { $0.id == fixed[classIndex] }
+                if !orderedTeacher.isEmpty {
+                    candidates = orderedTeacher
+                    classDelay = 0
+                } else {
+                    // A fixed school order normally ends after its school day.
+                    // Count reachable earlier classes once, then fill the
+                    // remaining places in the existing fixed-ID order.
+                    // Reconsider later if an ordered journey is delayed.
+                    let preceding = Set(fixed.prefix(classIndex))
+                    let available = teachers.filter {
+                        !isFoodWageProfessionProhibited(world.foodWageProhibitions ?? [],
+                                                       personID: $0.id, kind: .teacher)
+                    }
+                    let occupied = available.filter { preceding.contains($0.id) }.count
+                    let alternatives = available.filter { !preceding.contains($0.id) }
+                    let delays = alternatives.map {
+                        max(0, ($0.pregnancyDueDay ?? world.day) - world.day)
+                    }.sorted()
+                    let remainingIndex = classIndex - occupied
+                    guard remainingIndex < delays.count else { continue }
+                    candidates = alternatives
+                    classDelay = max(1, delays[remainingIndex])
+                }
+            } else {
+                candidates = teachers.filter { !fixed.contains($0.id) }
+                let delays = candidates.map {
+                    max(0, ($0.pregnancyDueDay ?? world.day) - world.day)
+                }.sorted()
+                let remainingIndex = classIndex - fixed.count
+                guard remainingIndex < delays.count else { continue }
+                classDelay = delays[remainingIndex]
+            }
+            for teacher in candidates.sorted(by: { $0.id < $1.id }) {
                 let teacherLevel = skill(teacher, .teaching)
                 let rate = Double(Balance.schoolProgressPerLevel + teacherLevel +
                     Balance.schoolProgressPerBuildingLevel * (school.level - Balance.starterLevel))
@@ -308,14 +348,15 @@ extension GameEngine {
         guard !remaining.contains(where: { $0.kind == .child }) ||
                 remaining.contains(where: { $0.kind == .adult }) else { return .infinity }
         let adults = remaining.filter { $0.kind == .adult }
-        guard adults.contains(where: {
+        let motherDelay = adults.filter {
             $0.sex == .female && (!world.suitableFathers(for: $0, among: adults).isEmpty ||
                 (world.strictness == .extremelyStrict && adults.count == 1))
-        }) else { return .infinity }
+        }.map { max(0, ($0.pregnancyDueDay ?? world.day) - world.day) }.min()
+        guard let motherDelay else { return .infinity }
         let ready = estimatedQueenResidentMovingFoodDays(home: home, person: person, after: educationDays)
         guard ready.isFinite else { return .infinity }
         if queenResidentDestination(for: person, from: home, after: ready) != nil {
-            return max(1, ready)
+            return max(1, ready, Double(motherDelay))
         }
         let builders = world.people.filter {
             !$0.isDead && $0.kind == .adult &&
@@ -346,7 +387,7 @@ extension GameEngine {
                 : 0
             return max(wait, builderDelay) + ceil(remaining / rate)
         }.min() ?? .infinity
-        return ready + building
+        return max(ready + building, Double(motherDelay))
     }
 
     private func updateQueenResidentHousingChoice(at index: Int, allowRedraw: Bool = true) {
@@ -375,8 +416,12 @@ extension GameEngine {
                 .min() ?? .infinity
             if days.isFinite { options.append((.extend, days, 2, house.id)) }
         }
-        if inputs.freeSlots == 0 {
+        if inputs.freeSlots <= 0 {
             for person in world.people.filter({ !$0.isDead && $0.homeID == house.id }).sorted(by: { $0.id < $1.id }) {
+                // A pregnancy reserves an additional slot; other moves free
+                // only the mover's own slot.
+                let releasedSlots = person.pregnancyDueDay == nil ? 1 : 2
+                guard inputs.freeSlots + releasedSlots > 0 else { continue }
                 if person.kind == .child,
                    [.strict, .veryStrict, .extremelyStrict].contains(decision),
                    let subject = queenResidentStudySubject(person) {
