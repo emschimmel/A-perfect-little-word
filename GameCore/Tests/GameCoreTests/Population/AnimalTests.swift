@@ -56,25 +56,172 @@ import Testing
         #expect(engine.world.mice.isEmpty)
     }
 
-    @Test func eggsRespectBroodingAndCollectionLimit() {
+    @Test func collectorTakesAllAvailableEggsWithoutDisturbingBrooding() {
         var world = World(seed: 99)
         for i in world.houses.indices { world.houses[i].food = 30 } // fixture: independent of the D-429 start food
         world.cats = []
         let coop = world.coops[0]
         let hens = coop.animals.filter { $0.kind == .hen }
-        world.coops[0].eggs = (0..<6).map { offset in
-            World.Egg(id: world.nextID + Int64(offset), motherID: hens[0].id,
-                      broodyHenID: offset == 0 ? hens[1].id : nil,
-                      hatchDay: offset == 0 ? world.day + Balance.broodDays : nil)
+        let nextID = world.nextID
+        let hatchDay = world.day + Balance.broodDays
+        world.coops[0].eggs = (0..<7).map { offset -> World.Egg in
+            let broody: ID? = offset == 0 ? hens[1].id : nil
+            let blocked: ID? = offset == 1 ? hens[2].id : nil
+            return World.Egg(id: nextID + Int64(offset), motherID: hens[0].id,
+                             broodyHenID: broody, hatchDay: broody == nil ? nil : hatchDay,
+                             blockedByHenID: blocked)
         }
         let person = world.people[0]
         let engine = GameEngine(world: world)
         engine.world.people[0].position = world.buildings.first { $0.id == coop.buildingID }!.position
         engine.collectEggs(0, coopID: coop.buildingID)
-        #expect(engine.world.houses.first { $0.id == person.homeID }!.food == 50)
+        #expect(engine.world.houses.first { $0.id == person.homeID }!.food == 55)
         #expect(engine.world.coops[0].eggs.count == 2)
-        #expect(engine.world.events.filter { $0.kind == .coopLifecycle && $0.facts.contains { $0.key == "action" && $0.text == "collected" } }.count == 4)
+        #expect(engine.world.events.filter { $0.kind == .coopLifecycle && $0.facts.contains { $0.key == "action" && $0.text == "collected" } }.count == 5)
         #expect(engine.world.coops[0].eggs.contains { $0.broodyHenID != nil })
+        #expect(engine.world.coops[0].eggs.contains { $0.blockedByHenID != nil })
+    }
+
+    @Test func workingTeacherCollectsEggsAndReturnsAcrossSaveReload() throws {
+        var world = World(seed: 812)
+        world.minute = Balance.workStartMinute + 30
+        let coop = try #require(world.buildings.first { $0.id == world.coops[0].buildingID })
+        let origin = GridPoint(x: coop.position.x + 1, y: coop.position.y)
+        let school = World.Building(id: world.nextID, name: "School", type: .school, position: origin)
+        world.nextID += 1
+        world.buildings.append(school)
+        let pupilID = world.people[1].id
+        world.people[0].position = origin
+        world.people[0].job = .init(kind: .teacher, buildingID: school.id, skill: 1, pupils: [pupilID])
+        world.people[1].position = origin
+        world.people[1].job = .init(kind: .student, buildingID: school.id, skill: 1, studySkill: .woodGathering)
+        let hen = try #require(world.coops[0].animals.first { $0.kind == .hen })
+        world.coops[0].eggs = (0..<6).map { offset in
+            .init(id: world.nextID + Int64(offset), motherID: hen.id)
+        }
+        world.nextID += 6
+        world.coops[0].collections = [.init(id: world.people[0].id, minute: world.minute)]
+        let homeID = try #require(world.people[0].homeID)
+        let initialFood = try #require(world.houses.first { $0.id == homeID }).food
+        let engine = GameEngine(world: world)
+        engine.advanceCoops()
+        #expect(engine.world.coops[0].collections.isEmpty)
+        #expect(engine.world.people[0].workErrandState?.phase == .toCoop)
+        #expect(engine.world.people[0].journey?.purpose == .eggs)
+        let interruption = GameEngine(world: engine.world)
+        #expect(!interruption.stageOutboundErrandInterruption(residentID: world.people[0].id))
+        #expect(interruption.world.people[0].workErrandState?.phase == .toCoop)
+        let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for item in [engine, replay] {
+            for _ in 0..<Balance.workErrandMaximumMinutes where item.world.people[0].workErrandState?.phase == .toCoop {
+                item.world.minute += 1
+                item.advanceWorkMinute()
+            }
+            #expect(item.world.people[0].workErrandState?.phase == .returning)
+            #expect(item.world.coops[0].eggs.isEmpty)
+            #expect(item.world.houses.first { $0.id == homeID }?.food == initialFood + 6 * Balance.eggFood)
+        }
+        let returningReplay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(engine.world)))
+        for item in [engine, replay, returningReplay] {
+            for _ in 0..<Balance.workErrandMaximumMinutes where item.world.people[0].workErrand != nil {
+                item.world.minute += 1
+                item.advanceWorkMinute()
+            }
+            #expect(item.world.failure == nil)
+            #expect(item.world.people[0].workErrand == nil)
+            #expect(item.world.people[0].position == origin)
+            #expect(item.world.people[0].job?.finished == false)
+            #expect(item.world.minute - world.minute <= Balance.workErrandMaximumMinutes)
+            item.world.minute = Balance.schoolEndMinute
+            item.advanceWorkMinute()
+            #expect(item.world.people[0].workedToday)
+            #expect(item.world.people[1].schoolAttendedToday == true)
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(engine.world) == encoder.encode(replay.world))
+        #expect(try encoder.encode(engine.world) == encoder.encode(returningReplay.world))
+    }
+
+    @Test func legacyMarketWorkErrandDecodesWithoutCoopState() throws {
+        let state = World.WorkErrandState(
+            day: 1, origin: .init(x: 0, y: 0), marketID: 42,
+            jobKind: .teacher, workplaceID: 43, phase: .toMarket
+        )
+        let data = try JSONEncoder().encode(state)
+        let decoded = try JSONDecoder().decode(World.WorkErrandState.self, from: data)
+        #expect(decoded.marketID == 42)
+        #expect(decoded.coopID == nil)
+        #expect(decoded.phase == .toMarket)
+    }
+
+    @Test func workingEggVisitWaitsWhenDeadlineOrInterruptionPreventsIt() throws {
+        var world = World(seed: 813)
+        world.minute = Balance.workStartMinute + 30
+        let coop = try #require(world.buildings.first { $0.id == world.coops[0].buildingID })
+        let origin = GridPoint(x: coop.position.x + 1, y: coop.position.y)
+        let school = World.Building(id: world.nextID, name: "School", type: .school, position: origin)
+        world.nextID += 1
+        world.buildings.append(school)
+        world.people[0].position = origin
+        world.people[0].job = .init(kind: .teacher, buildingID: school.id, skill: 1,
+                                    returnMinute: world.minute + 1)
+        world.coops[0].collections = [.init(id: world.people[0].id, minute: world.minute)]
+        let engine = GameEngine(world: world)
+        engine.advanceCoops()
+        #expect(engine.world.people[0].workErrand == nil)
+        #expect(engine.world.coops[0].collections.count == 1)
+        engine.world.people[0].job?.returnMinute = Balance.schoolEndMinute
+        engine.world.people[0].divineSleeping = true
+        engine.advanceCoops()
+        #expect(engine.world.people[0].workErrand == nil)
+        #expect(engine.world.coops[0].collections.count == 1)
+        engine.world.people[0].divineSleeping = nil
+        engine.world.people[0].job?.visitorCraftOrder = true
+        engine.advanceCoops()
+        #expect(engine.world.people[0].workErrand == nil)
+        #expect(engine.world.coops[0].collections.count == 1)
+        engine.world.people[0].job = .init(kind: .wood, buildingID: nil, skill: 1)
+        engine.advanceCoops()
+        #expect(engine.world.people[0].workErrand == nil)
+        #expect(engine.world.coops[0].collections.count == 1)
+    }
+
+    @Test func farmEggErrandCreditsMissedWorkAndKeepsCargo() throws {
+        var world = World(seed: 814)
+        world.minute = Balance.workStartMinute + 30
+        let coop = try #require(world.buildings.first { $0.id == world.coops[0].buildingID })
+        let origin = GridPoint(x: coop.position.x + 1, y: coop.position.y)
+        let farm = World.Building(id: world.nextID, name: "Farm", type: .farmPlants, position: origin)
+        world.nextID += 1
+        world.buildings.append(farm)
+        world.people[0].position = origin
+        world.people[0].job = .init(kind: .farm, buildingID: farm.id, skill: 1,
+                                    output: 100, returnMinute: Balance.dinnerMinute)
+        world.people[0].carriedResource = .wood
+        world.people[0].carriedAmount = 3
+        let hen = try #require(world.coops[0].animals.first { $0.kind == .hen })
+        world.coops[0].eggs = [.init(id: world.nextID, motherID: hen.id)]
+        world.nextID += 1
+        world.coops[0].collections = [.init(id: world.people[0].id, minute: world.minute)]
+        let engine = GameEngine(world: world)
+        let baseline = GameEngine(world: world)
+        engine.advanceCoops()
+        #expect(engine.world.people[0].workErrandState?.phase == .toCoop)
+        for item in [engine, baseline] {
+            for _ in 0..<20 {
+                item.world.minute += 1
+                let arrivals = item.prepareFarmArrivals()
+                item.advanceFarmWorkMinute(arrivals: arrivals)
+                item.advanceWorkMinute()
+            }
+        }
+        #expect(engine.world.failure == nil)
+        #expect(engine.world.people[0].workErrand == nil)
+        #expect(engine.world.people[0].position == origin)
+        #expect(engine.world.people[0].job?.farmElapsedMinutes == baseline.world.people[0].job?.farmElapsedMinutes)
+        #expect(engine.world.people[0].job?.farmCreditedOutput == baseline.world.people[0].job?.farmCreditedOutput)
+        #expect(engine.world.people[0].residentFarmSettlement?.carriedResources?.first?.amount == 3)
     }
 
     @Test func scheduledCollectorsCanReachDifferentCoops() throws {

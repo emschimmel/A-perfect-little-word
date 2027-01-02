@@ -53,6 +53,7 @@ final class Preferences: ObservableObject {
     }
     private var perspectiveObserver: NSObjectProtocol?
     private var visitorGameID: String?
+    @Published private(set) var favoriteHorseID: ID?
     private var loadingVisitorProfile = false
     var onVisitorProfileChange: ((Persistence.VisitorProfile) -> Bool)?
     @Published private(set) var visitorProfileSaveError: String?
@@ -243,6 +244,7 @@ final class Preferences: ObservableObject {
     func applyVisitorProfile(_ profile: Persistence.VisitorProfile, gameID: String) {
         loadingVisitorProfile = true
         visitorGameID = gameID
+        loadFavoriteHorse(forGameID: gameID)
         visitorName = profile.name
         visitorSex = VisitorSex(rawValue: profile.sex) ?? .female
         visitorSkin = VisitorSkin(rawValue: profile.skin) ?? .light
@@ -298,6 +300,8 @@ final class Preferences: ObservableObject {
 
     func selectVisitorGame(_ id: String, isNewGame: Bool = false) {
         visitorGameID = id
+        if isNewGame { defaults.removeObject(forKey: favoriteHorseKey(id)) }
+        loadFavoriteHorse(forGameID: id)
         let nameKey = visitorKey("name", gameID: id)
         if isNewGame {
             setVisitorDefaults()
@@ -323,6 +327,32 @@ final class Preferences: ObservableObject {
 
     private func visitorKey(_ field: String, gameID: String) -> String {
         "visitorProfile.\(gameID).\(field)"
+    }
+
+    private func favoriteHorseKey(_ gameID: String) -> String {
+        "favoriteHorse.\(gameID)"
+    }
+
+    private func loadFavoriteHorse(forGameID gameID: String) {
+        favoriteHorseID = (defaults.object(forKey: favoriteHorseKey(gameID)) as? NSNumber)?.int64Value
+    }
+
+    func toggleFavoriteHorse(_ id: ID) {
+        guard let visitorGameID else { return }
+        favoriteHorseID = favoriteHorseID == id ? nil : id
+        if let favoriteHorseID {
+            defaults.set(NSNumber(value: favoriteHorseID), forKey: favoriteHorseKey(visitorGameID))
+        } else {
+            defaults.removeObject(forKey: favoriteHorseKey(visitorGameID))
+        }
+    }
+
+    func removeFavoriteHorse(forGameID gameID: String) {
+        defaults.removeObject(forKey: favoriteHorseKey(gameID))
+        if visitorGameID == gameID {
+            visitorGameID = nil
+            favoriteHorseID = nil
+        }
     }
 
     private func validVisitorName(_ name: String) -> Bool {

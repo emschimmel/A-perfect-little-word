@@ -50,16 +50,29 @@ extension GameEngine {
             let due = world.coops[c].collections.filter { $0.minute <= world.minute }
                 .sorted { $0.minute == $1.minute ? $0.id < $1.id : $0.minute < $1.minute }
             for visit in due {
-                guard let i = world.people.firstIndex(where: { $0.id == visit.id && !$0.isDead && $0.kind == .adult }),
+                guard let i = world.people.firstIndex(where: { $0.id == visit.id && !$0.isDead }),
                       let home = world.houses.first(where: { $0.id == world.people[i].homeID }),
                       let coop = world.buildings.first(where: { $0.id == world.coops[c].buildingID }),
-                      let outward = route(home.position, coop.position), let back = route(coop.position, home.position),
-                      world.minute + Int(ceil(outward.minutes)) + Int(ceil(back.minutes)) <= Balance.dinnerMinute else {
+                      let outward = residentTravelMinutes(from: home.position, to: coop.position),
+                      outward.isFinite, outward >= 0,
+                      outward <= Double(Balance.dinnerMinute - world.minute),
+                      let back = residentTravelMinutes(from: coop.position, to: home.position,
+                                                       startingAfter: ceil(outward)),
+                      back.isFinite, back >= 0,
+                      ceil(outward) + ceil(back) <= Double(Balance.dinnerMinute - world.minute) else {
                     world.coops[c].collections.removeAll { $0.id == visit.id }
                     continue
                 }
                 guard world.people[i].position == nil, world.people[i].journey == nil,
-                      world.people[i].job == nil || world.people[i].job?.finished == true else { continue }
+                      world.people[i].residentBusTrip == nil, world.people[i].newspaperFoodTrip == nil,
+                      world.people[i].divineSleeping != true, !isFairResidentBusy(world.people[i].id),
+                      world.people[i].job == nil || world.people[i].job?.finished == true else {
+                    if beginWorkEggErrand(i, coop: coop) {
+                        world.coops[c].collections.removeAll { $0.id == visit.id }
+                    }
+                    if world.failure != nil { return }
+                    continue
+                }
                 world.coops[c].collections.removeAll { $0.id == visit.id }
                 world.people[i].position = home.position
                 if world.people[i].job == nil {
@@ -72,10 +85,10 @@ extension GameEngine {
         }
     }
 
-    func collectEggs(_ i: Int, coopID: ID) {
+    func collectEggs(_ i: Int, coopID: ID, returnHome: Bool = true) {
         guard let c = world.coops.firstIndex(where: { $0.buildingID == coopID }),
               let home = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return }
-        let eggs = world.coops[c].eggs.filter { $0.broodyHenID == nil && $0.blockedByHenID == nil }.sorted { $0.id < $1.id }.prefix(Balance.eggsPerCollection)
+        let eggs = world.coops[c].eggs.filter { $0.broodyHenID == nil && $0.blockedByHenID == nil }.sorted { $0.id < $1.id }
         let ids = Set(eggs.map(\.id))
         let coopFood = world.coops[c].foodStock ?? 0
         guard coopFood >= 0 else {
@@ -108,6 +121,61 @@ extension GameEngine {
         for egg in eggs {
             emit(.coopLifecycle, severity: .low, person: world.people[i], details: coopFacts(c, action: "collected", eggID: egg.id))
         }
-        send(i, to: world.houses[home].position, purpose: .home)
+        if returnHome { send(i, to: world.houses[home].position, purpose: .home) }
+    }
+
+    // D-965: scheduled visits retain the ordinary selection and arrival order.
+    func beginWorkEggErrand(_ i: Int, coop: World.Building) -> Bool {
+        guard let origin = workErrandOrigin(i),
+              workErrandFits(i, origin: origin, destination: coop.position),
+              let job = world.people[i].job,
+              // D-970: school and restaurant activities cannot be interrupted.
+              job.kind != .teacher, job.kind != .student, job.kind != .restaurant,
+              job.visitorCraftOrder != true, job.visitorGatheringOrder != true else { return false }
+        // TODO(design): how should the full-day credit interact with finite
+        // gatherables when the errand consumes time needed to reach them?
+        guard job.kind.objectKind == nil else { return false }
+        let staged = stagedArrivalSettlementEngine()
+        guard staged.retainWorkErrandCargo(i) else {
+            world.simulationError = "Cannot preserve work cargo for resident \(world.people[i].id)."
+            return false
+        }
+        staged.world.people[i].workErrandState = .init(
+            day: world.day, origin: origin, marketID: nil, jobKind: job.kind,
+            workplaceID: job.buildingID, phase: .toCoop, coopID: coop.id
+        )
+        staged.send(i, to: coop.position, purpose: .eggs, target: coop.id)
+        guard staged.world.failure == nil,
+              staged.world.people[i].journey != nil || staged.world.people[i].residentBusTrip != nil else {
+            world.simulationError = staged.world.failure ??
+                "Cannot start work errand for resident \(world.people[i].id)."
+            return false
+        }
+        commitArrivalSettlementState(from: staged)
+        return true
+    }
+
+    func settleWorkEggErrandArrival(_ i: Int, coopID: ID) {
+        let staged = stagedArrivalSettlementEngine()
+        guard var trip = staged.world.people[i].workErrandState,
+              trip.phase == .toCoop, trip.coopID == coopID else {
+            world.simulationError = "Invalid egg work errand for resident \(world.people[i].id)."
+            return
+        }
+        staged.collectEggs(i, coopID: coopID, returnHome: false)
+        guard staged.world.failure == nil else {
+            world.simulationError = staged.world.failure
+            return
+        }
+        trip.phase = .returning
+        staged.world.people[i].workErrandState = trip
+        staged.send(i, to: trip.origin, purpose: .workplace)
+        guard staged.world.failure == nil,
+              staged.world.people[i].journey != nil || staged.world.people[i].residentBusTrip != nil else {
+            world.simulationError = staged.world.failure ??
+                "Cannot return work errand resident \(world.people[i].id) to work."
+            return
+        }
+        commitArrivalSettlementState(from: staged)
     }
 }

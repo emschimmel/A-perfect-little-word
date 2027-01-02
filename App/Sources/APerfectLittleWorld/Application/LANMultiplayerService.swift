@@ -652,21 +652,12 @@ final class LANMultiplayerService: ObservableObject {
         static let railTrainStopHeartbeatNanoseconds: UInt64 = 1_000_000_000
         static let railTrainStopTimeout: TimeInterval = 3
         static let maximumRegisteredCrossings = 512
-        static let discoveryAddress = "239.255.81.42"
-        static let discoveryPort: UInt16 = 45_444
-        static let announcementInterval: UInt64 = 1_500_000_000
-        static let staleAnnouncementAfter: TimeInterval = 5
+        static let discoveryService = "_aplworld._tcp"
+        static let discoveryDomain = "local."
         static let clockHeartbeatInterval: UInt64 = 5_000_000_000
         static let clockResponseTimeout: UInt64 = 30_000_000_000
         static let hotelActionTimeout: UInt64 = 30_000_000_000
-        static let maximumAnnouncementSize = 1_024
         static let maximumFrameSize = 8 * 1_024 * 1_024
-    }
-
-    private struct Announcement: Codable {
-        let sessionID: UUID
-        let villageName: String
-        let tcpPort: UInt16
     }
 
     private struct Handshake: Codable {
@@ -1315,8 +1306,7 @@ final class LANMultiplayerService: ObservableObject {
 
     private let networkQueue = DispatchQueue(label: "local.aperfectlittleworld.multiplayer")
     private var listener: NWListener?
-    private var group: NWConnectionGroup?
-    private var groupIsReady = false
+    private var browser: NWBrowser?
     private var hostVillageName: String?
     private(set) var localParticipantID: String?
     private var localGameGeneration: Int?
@@ -1332,9 +1322,6 @@ final class LANMultiplayerService: ObservableObject {
     private var clientPeerID: UUID?
     private var peers: [UUID: Peer] = [:]
     private var railCrossingInterlock: RailCrossingInterlock?
-    private var announcements: [UUID: (village: LANDiscoveredVillage, lastSeen: Date)] = [:]
-    private var advertisementTask: Task<Void, Never>?
-    private var expiryTask: Task<Void, Never>?
     private var retryOperation: RetryOperation?
 
     func setBrowsing(_ value: Bool) {
@@ -1343,14 +1330,11 @@ final class LANMultiplayerService: ObservableObject {
         issue = nil
         if value {
             retryOperation = .browsing
-            startNetworkGroupIfNeeded()
-            startExpiryTask()
+            startDiscovery()
         } else {
-            announcements.removeAll()
+            if case .browsing = retryOperation { retryOperation = nil }
             discoveredVillages = []
-            expiryTask?.cancel()
-            expiryTask = nil
-            stopNetworkGroupIfUnused()
+            stopDiscovery()
         }
     }
 
@@ -1377,15 +1361,25 @@ final class LANMultiplayerService: ObservableObject {
 
         do {
             let listener = try NWListener(using: .tcp, on: .any)
+            let record = NWTXTRecord(["village": name])
+            listener.service = NWListener.Service(name: localSessionID.uuidString,
+                                                  type: Constants.discoveryService,
+                                                  domain: Constants.discoveryDomain,
+                                                  txtRecord: record)
             self.listener = listener
-            listener.stateUpdateHandler = { [weak self] state in
-                Task { @MainActor [weak self] in
-                    self?.handleListenerState(state)
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
+                Task { @MainActor [weak self, weak listener] in
+                    guard let self, let listener, self.listener === listener else { return }
+                    self.handleListenerState(state)
                 }
             }
-            listener.newConnectionHandler = { [weak self] connection in
-                Task { @MainActor [weak self] in
-                    self?.accept(connection)
+            listener.newConnectionHandler = { [weak self, weak listener] connection in
+                Task { @MainActor [weak self, weak listener] in
+                    guard let self, let listener, self.listener === listener else {
+                        connection.cancel()
+                        return
+                    }
+                    self.accept(connection)
                 }
             }
             listener.start(queue: networkQueue)
@@ -1415,8 +1409,6 @@ final class LANMultiplayerService: ObservableObject {
         isClockSynchronizing = false
         hostVillageName = nil
         resetHotelSleepState()
-        advertisementTask?.cancel()
-        advertisementTask = nil
         listener?.stateUpdateHandler = nil
         listener?.newConnectionHandler = nil
         listener?.cancel()
@@ -1435,7 +1427,6 @@ final class LANMultiplayerService: ObservableObject {
         participantTravellers = [:]
         travellerReceivedAt = [:]
         localTraveller = nil
-        stopNetworkGroupIfUnused()
     }
 
     func connect(to village: LANDiscoveredVillage, localVillageName: String, layout: LANVillageLayout?) {
@@ -1790,15 +1781,11 @@ final class LANMultiplayerService: ObservableObject {
         issue = nil
         switch retryOperation {
         case .hosting(let name):
-            if isHosting {
-                resetNetworkGroup()
-                startNetworkGroupIfNeeded()
-            } else {
-                startHosting(villageName: name, layout: localLayout)
-            }
+            if openToLAN { stopHosting(preservingRetry: true) }
+            startHosting(villageName: name, layout: localLayout)
         case .browsing:
-            resetNetworkGroup()
-            if !isBrowsing { setBrowsing(true) } else { startNetworkGroupIfNeeded() }
+            stopDiscovery()
+            if !isBrowsing { setBrowsing(true) } else { startDiscovery() }
         case .connecting(let village, let localName, let layout):
             connect(to: village, localVillageName: localName, layout: layout)
         }
@@ -1809,10 +1796,10 @@ final class LANMultiplayerService: ObservableObject {
     }
 
     func closeForGameChange() {
+        setBrowsing(false)
         stopHosting()
         disconnectFromHost()
         issue = nil
-        stopNetworkGroupIfUnused()
     }
 
     func closeForWalkFailure() {
@@ -1820,70 +1807,55 @@ final class LANMultiplayerService: ObservableObject {
         issue = .walkUnavailable
     }
 
-    private func startNetworkGroupIfNeeded() {
-        guard group == nil else { return }
-        guard let port = NWEndpoint.Port(rawValue: Constants.discoveryPort) else {
-            issue = .discovery
-            return
-        }
-        guard let address = IPv4Address(Constants.discoveryAddress) else {
-            issue = .discovery
-            return
-        }
-        let endpoint = NWEndpoint.hostPort(host: .ipv4(address), port: port)
-        do {
-            let multicast = try NWMulticastGroup(
-                for: [endpoint],
-                from: nil,
-                disableUnicast: true
-            )
-            let group = NWConnectionGroup(with: multicast, using: .udp)
-            self.group = group
-            group.stateUpdateHandler = { [weak self] state in
-                Task { @MainActor [weak self] in
-                    self?.handleGroupState(state)
-                }
+    private func startDiscovery() {
+        guard browser == nil else { return }
+        let browser = NWBrowser(
+            for: .bonjourWithTXTRecord(type: Constants.discoveryService, domain: Constants.discoveryDomain),
+            using: .tcp)
+        self.browser = browser
+        browser.stateUpdateHandler = { [weak self, weak browser] state in
+            Task { @MainActor [weak self, weak browser] in
+                guard let self, let browser, self.browser === browser else { return }
+                self.handleBrowserState(state)
             }
-            group.setReceiveHandler(
-                maximumMessageSize: Constants.maximumAnnouncementSize,
-                rejectOversizedMessages: true
-            ) { [weak self] (message: NWConnectionGroup.Message, data: Data?, isComplete: Bool) in
-                guard isComplete, let data, let endpoint = message.remoteEndpoint else { return }
-                Task { @MainActor [weak self] in
-                    self?.receiveAnnouncement(data, from: endpoint)
-                }
-            }
-            group.start(queue: networkQueue)
-        } catch {
-            issue = .discovery
         }
+        browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
+            Task { @MainActor [weak self, weak browser] in
+                guard let self, let browser, self.browser === browser, self.isBrowsing else { return }
+                self.publishDiscoveredVillages(results)
+            }
+        }
+        browser.start(queue: networkQueue)
     }
 
-    private func handleGroupState(_ state: NWConnectionGroup.State) {
+    func handleBrowserState(_ state: NWBrowser.State) {
         switch state {
         case .ready:
-            groupIsReady = true
-            if isBrowsing { startExpiryTask() }
-            if isHosting { startAdvertisementTask() }
-        case .failed:
-            resetNetworkGroup()
+            if case .discovery? = issue { issue = nil }
+        case .waiting(let error):
+            NSLog("LAN discovery waiting: %@", String(describing: error))
             issue = .discovery
-            if openToLAN { stopHosting(preservingRetry: true) }
-        case .cancelled:
-            groupIsReady = false
+        case .failed(let error):
+            NSLog("LAN discovery failed: %@", String(describing: error))
+            stopDiscovery()
+            discoveredVillages = []
+            issue = .discovery
         default:
             break
         }
     }
 
-    private func handleListenerState(_ state: NWListener.State) {
+    func handleListenerState(_ state: NWListener.State) {
         switch state {
         case .ready:
             isStartingHost = false
             isHosting = true
-            startNetworkGroupIfNeeded()
-            if groupIsReady { startAdvertisementTask() }
-        case .failed:
+            if case .hosting? = issue { issue = nil }
+        case .waiting(let error):
+            NSLog("LAN listener waiting: %@", String(describing: error))
+            issue = .hosting
+        case .failed(let error):
+            NSLog("LAN listener failed: %@", String(describing: error))
             issue = .hosting
             stopHosting(preservingRetry: true)
         default:
@@ -1891,89 +1863,28 @@ final class LANMultiplayerService: ObservableObject {
         }
     }
 
-    private func startAdvertisementTask() {
-        guard advertisementTask == nil, groupIsReady else { return }
-        advertisementTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self, self.isHosting else { return }
-                self.sendAnnouncement()
-                do {
-                    try await Task.sleep(nanoseconds: Constants.announcementInterval)
-                } catch {
-                    return
-                }
-            }
+    private func publishDiscoveredVillages(_ results: Set<NWBrowser.Result>) {
+        var villages: [UUID: LANDiscoveredVillage] = [:]
+        for result in results {
+            guard let id = Self.discoveryID(for: result.endpoint), id != localSessionID,
+                  case .bonjour(let record) = result.metadata,
+                  let name = record["village"],
+                  !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  name.count <= 20 else { continue }
+            villages[id] = LANDiscoveredVillage(id: id, name: name, endpoint: result.endpoint)
         }
-    }
-
-    private func sendAnnouncement() {
-        guard isHosting, groupIsReady, let group, let hostVillageName,
-              let port = listener?.port?.rawValue else { return }
-        let announcement = Announcement(
-            sessionID: localSessionID,
-            villageName: hostVillageName,
-            tcpPort: port
-        )
-        guard let data = try? JSONEncoder().encode(announcement) else {
-            issue = .discovery
-            return
-        }
-        group.send(content: data, to: nil, message: .default) { [weak self] error in
-            guard error != nil else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.isHosting else { return }
-                self.issue = .discovery
-            }
-        }
-    }
-
-    private func receiveAnnouncement(_ data: Data, from endpoint: NWEndpoint) {
-        guard isBrowsing,
-              let announcement = try? JSONDecoder().decode(Announcement.self, from: data),
-              announcement.sessionID != localSessionID,
-              !announcement.villageName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              announcement.villageName.count <= 20,
-              case .hostPort(let host, _) = endpoint,
-              let port = NWEndpoint.Port(rawValue: announcement.tcpPort) else { return }
-
-        let village = LANDiscoveredVillage(
-            id: announcement.sessionID,
-            name: announcement.villageName,
-            endpoint: .hostPort(host: host, port: port)
-        )
-        announcements[announcement.sessionID] = (village, Date())
-        publishDiscoveredVillages()
-    }
-
-    private func startExpiryTask() {
-        guard expiryTask == nil, isBrowsing else { return }
-        expiryTask = Task { [weak self] in
-            while !Task.isCancelled {
-                do {
-                    try await Task.sleep(nanoseconds: 1_000_000_000)
-                } catch {
-                    return
-                }
-                guard let self else { return }
-                self.expireAnnouncements()
-            }
-        }
-    }
-
-    private func expireAnnouncements() {
-        let now = Date()
-        announcements = announcements.filter {
-            now.timeIntervalSince($0.value.lastSeen) <= Constants.staleAnnouncementAfter
-        }
-        publishDiscoveredVillages()
-    }
-
-    private func publishDiscoveredVillages() {
-        discoveredVillages = announcements.values.map(\.village).sorted {
+        discoveredVillages = villages.values.sorted {
             let comparison = $0.name.localizedStandardCompare($1.name)
             return comparison == .orderedSame ? $0.id.uuidString < $1.id.uuidString :
                 comparison == .orderedAscending
         }
+    }
+
+    static func discoveryID(for endpoint: NWEndpoint) -> UUID? {
+        guard case .service(let name, let type, let domain, _) = endpoint,
+              type.lowercased() == Constants.discoveryService,
+              domain.lowercased() == Constants.discoveryDomain else { return nil }
+        return UUID(uuidString: name)
     }
 
     private func accept(_ connection: NWConnection) {
@@ -3798,17 +3709,10 @@ final class LANMultiplayerService: ObservableObject {
         if let issue { self.issue = issue }
     }
 
-    private func stopNetworkGroupIfUnused() {
-        guard !isBrowsing, !openToLAN else { return }
-        resetNetworkGroup()
-        announcements.removeAll()
-    }
-
-    private func resetNetworkGroup() {
-        group?.stateUpdateHandler = nil
-        group?.setReceiveHandler(handler: nil)
-        group?.cancel()
-        group = nil
-        groupIsReady = false
+    private func stopDiscovery() {
+        browser?.stateUpdateHandler = nil
+        browser?.browseResultsChangedHandler = nil
+        browser?.cancel()
+        browser = nil
     }
 }

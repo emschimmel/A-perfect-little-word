@@ -181,7 +181,7 @@ final class EngineController: ObservableObject {
     var canRetrySave: Bool { persistenceIssue != nil && engine != nil && store != nil }
     var hasSaveFailure: Bool { persistenceIssue != nil }
 
-    private enum CreationError: Error { case noDifferentVillageName }
+    private enum CreationError: Error { case noDifferentVillageName, missingVillageName }
     private enum GatheringClockError: Error { case invalidProgress }
 
     private struct WorldMetadata: Decodable {
@@ -3374,17 +3374,43 @@ final class EngineController: ObservableObject {
         )
     }
 
-    func createGame(seed: UInt64? = nil, saveCurrent: Bool = true, difficulty: String? = nil) -> Bool {
+    var defaultNewGameDifficulty: String {
+        (try? GameConfig.loadBundled())?.global.defaultDifficulty ?? "laag"
+    }
+
+    func suggestedNewGame() -> (seed: UInt64, name: String)? {
+        guard !configurationFailed else { return nil }
+        for _ in 0..<32 {
+            let seed = UInt64.random(in: .min ... .max)
+            let preview = GameEngine(seed: seed, language: preferences.nameLanguage,
+                                     start: Self.loadStartConfiguration())
+            guard let name = preview.snapshot.villageName else { continue }
+            if name.caseInsensitiveCompare(snapshot.villageName ?? "") != .orderedSame {
+                return (seed, name)
+            }
+        }
+        selectionIssue = localizedError("storage.noUniqueName")
+        return nil
+    }
+
+    func createGame(seed: UInt64? = nil, saveCurrent: Bool = true, difficulty: String? = nil,
+                    villageName: String? = nil) -> Bool {
         guard !configurationFailed, let root = saveRoot else { return false }
+        if let villageName,
+           (villageName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            villageName.count > Balance.nameMaximumLength) {
+            selectionIssue = localizedError("rename.error.invalid")
+            return false
+        }
         walkConversation?.finish()
         if creationIssue != nil { selectionIssue = nil; creationIssue = nil }
         if saveCurrent && activeGameID != nil { tick(); guard saveGame() else { return false } }
         var created: GameSummary?
         do {
-            let selectedDifficulty = difficulty ?? ((try? GameConfig.loadBundled())?.global.defaultDifficulty ?? "laag")
+            let selectedDifficulty = difficulty ?? defaultNewGameDifficulty
             let startConfig = Self.loadStartConfiguration(nil, difficulty: selectedDifficulty)
             var nextEngine = GameEngine(seed: seed ?? UInt64.random(in: .min ... .max), language: preferences.nameLanguage, start: startConfig)
-            if seed == nil, activeGameID != nil, let currentName = snapshot.villageName {
+            if villageName == nil, seed == nil, activeGameID != nil, let currentName = snapshot.villageName {
                 var attempts = 1
                 while nextEngine.snapshot.villageName?.caseInsensitiveCompare(currentName) == .orderedSame {
                     guard attempts < 32 else { throw CreationError.noDifferentVillageName }
@@ -3398,7 +3424,16 @@ final class EngineController: ObservableObject {
                 creationIssue = issue
                 return false
             }
-            let summary = try GameStore.createGame(in: root, name: "Spel", difficulty: selectedDifficulty)
+            if let failure = nextEngine.world.failure {
+                throw NSError(domain: "GameCreation", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: failure])
+            }
+            if let villageName, !nextEngine.renameVillage(name: villageName) {
+                selectionIssue = localizedError("rename.error.invalid")
+                return false
+            }
+            guard let initialName = nextEngine.snapshot.villageName else { throw CreationError.missingVillageName }
+            let summary = try GameStore.createGame(in: root, name: initialName, difficulty: selectedDifficulty)
             created = summary
             let nextStore = try GameStore(folder: root.appendingPathComponent(summary.id))
             let data = try JSONEncoder().encode(nextEngine.world)
@@ -3435,6 +3470,7 @@ final class EngineController: ObservableObject {
         if deletingActive { tick(); guard saveGame() else { return false } }
         do {
             try GameStore.deleteGame(id: id, from: root)
+            preferences.removeFavoriteHorse(forGameID: id)
             if deletingActive { store = nil; engine = nil; activeGameID = nil; events = []; notifications = []; queuedNotifications = []; hasMoreEvents = false }
             refreshGames(); return true
         }

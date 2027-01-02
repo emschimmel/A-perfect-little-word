@@ -1,31 +1,52 @@
 import SwiftUI
 import Persistence
+import GameCore
 
 struct GameSelection: View {
     @ObservedObject var controller: EngineController
     var embedded = false
+    var startsNewGame = false
     var onFinished: (() -> Void)? = nil
     @EnvironmentObject private var preferences: Preferences
     @Environment(\.dismiss) private var dismiss
     @Environment(\.confirmationPresenter) private var presentConfirmation
+    @State private var newGameSeed: UInt64?
+    @State private var newGameName = ""
+    @State private var newGameDifficulty = "laag"
+    @State private var showNewGame = false
+    @State private var finishAfterNewGame = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            savedGamesContent
+            if let error = controller.selectionError ?? controller.persistenceError {
+                Text(error).foregroundStyle(.red).textSelection(.enabled)
+            }
+        }.padding(embedded ? 0 : 20).frame(minWidth: embedded ? 0 : 720, minHeight: 450)
+        .sheet(isPresented: $showNewGame, onDismiss: {
+            if startsNewGame || finishAfterNewGame { finish() }
+            finishAfterNewGame = false
+            newGameSeed = nil
+        }) {
+            newGameContent
+        }
+        .onAppear {
+            controller.refreshGames()
+            if startsNewGame { beginNewGame() }
+        }
+        .onChange(of: startsNewGame) { _, start in
+            if start { beginNewGame() }
+        }
+        .interactiveDismissDisabled(controller.activeGameID == nil)
+    }
+
+    private var savedGamesContent: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(preferences.text("games.list.title")).font(.title2.bold())
                 Spacer()
-                Menu(preferences.text("action.newGame")) {
-                    ForEach(["laag", "middel", "hoog"], id: \.self) { difficulty in
-                        Button(preferences.text("difficulty.\(difficulty)")) {
-                            presentConfirmation?(InWindowConfirmation(
-                                title: preferences.text("games.new.confirm"),
-                                message: "\(preferences.text("games.new.saveCurrent"))\n\n\(preferences.text("games.summary.difficulty")): \(preferences.text("difficulty.\(difficulty)"))",
-                                actionTitle: preferences.text("action.newGame"),
-                                action: { if controller.createGame(difficulty: difficulty) { finish() } }))
-                        }
-                    }
-                }
-                .disabled(presentConfirmation == nil)
+                Button(preferences.text("action.newGame"), action: beginNewGame)
+                    .disabled(controller.configurationFailed)
                 if !embedded {
                     PopupCloseButton { finish() }.disabled(controller.activeGameID == nil)
                 }
@@ -67,12 +88,54 @@ struct GameSelection: View {
                     }
                 }
             }
+        }
+    }
+
+    private var newGameContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(preferences.text("games.new.confirm")).font(.title2.bold())
+            Text(preferences.text("games.new.saveCurrent")).foregroundStyle(.secondary)
+            Text(preferences.text("village.rename.input")).font(.headline)
+            TextField(preferences.text("village.rename.input"), text: $newGameName)
+                .textFieldStyle(.roundedBorder)
+            Text(preferences.text("games.summary.difficulty")).font(.headline)
+            Picker(preferences.text("games.summary.difficulty"), selection: $newGameDifficulty) {
+                ForEach(["laag", "middel", "hoog"], id: \.self) { difficulty in
+                    Text(preferences.text("difficulty.\(difficulty)")).tag(difficulty)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
             if let error = controller.selectionError ?? controller.persistenceError {
                 Text(error).foregroundStyle(.red).textSelection(.enabled)
             }
-        }.padding(embedded ? 0 : 20).frame(minWidth: embedded ? 0 : 720, minHeight: 450)
-        .onAppear { controller.refreshGames() }
-        .interactiveDismissDisabled(controller.activeGameID == nil)
+            HStack {
+                Spacer()
+                Button(preferences.text("action.cancel")) { showNewGame = false }
+                    .keyboardShortcut(.cancelAction)
+                Button(preferences.text("games.new.start")) {
+                    guard let seed = newGameSeed else { return }
+                    if controller.createGame(seed: seed, difficulty: newGameDifficulty, villageName: newGameName) {
+                        finishAfterNewGame = true
+                        showNewGame = false
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(newGameName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                          newGameName.count > Balance.nameMaximumLength)
+            }
+        }
+        .padding(24)
+        .frame(width: 440)
+    }
+
+    private func beginNewGame() {
+        guard let suggestion = controller.suggestedNewGame() else { return }
+        newGameSeed = suggestion.seed
+        newGameName = suggestion.name
+        newGameDifficulty = controller.defaultNewGameDifficulty
+        finishAfterNewGame = false
+        showNewGame = true
     }
 
     private func finish() {

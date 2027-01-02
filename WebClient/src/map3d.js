@@ -306,7 +306,7 @@ export function createMap3D(canvas) {
     const roof = hexColor(b.appearance?.roofColorHex, 0x8b5a44);
     const type = b.type || '';
     const label = b.name || type;
-    const pick = { kind: 'building', id: b.id, label };
+    const pick = { kind: type === 'chickenCoop' ? 'coop' : 'building', id: b.id, label };
     const g = new THREE.Group();
     g.position.set(p.x, 0, p.z);
     g.rotation.y = ((Number(b.id) || 0) % 4) * (Math.PI / 2);

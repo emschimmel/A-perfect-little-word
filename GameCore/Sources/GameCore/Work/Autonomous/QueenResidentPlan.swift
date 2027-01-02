@@ -1,48 +1,46 @@
 extension GameEngine {
     func prepareQueenResidentPlans() {
         for index in world.houses.indices.sorted(by: { world.houses[$0].id < world.houses[$1].id }) {
-            let house = world.houses[index]
-            let inputs = world.birthInputs(for: house)
-            let wantsFamily = inputs.adults.contains {
-                $0.sex == .female && $0.pregnancyDueDay == nil && $0.wantsOwnHome != true
-            }
-            let needsRoom = inputs.freeSlots <= 0
-            let needsFood = house.food < queenResidentRequiredFood(house)
-            guard world.queenFocus == .moreResidents, wantsFamily, needsRoom || needsFood else {
-                world.houses[index].queenResidentPlan = nil
-                continue
-            }
-            let context = World.QueenResidentPlan.Context(
-                residents: world.people.filter { !$0.isDead && $0.homeID == house.id }.map(\.id).sorted(),
-                level: house.level, occupiedSlots: world.occupiedHouseSlots(house.id),
-                foodShort: needsFood, influence: world.riskInfluence(for: house),
-                strictness: world.strictness, queenMood: world.resolvedQueenMood(),
-                queenGoodMood: world.queenGoodMood)
-            if house.queenResidentPlan?.context != context {
-                let roll = world.rng.nextUnit()
-                let interest: World.OrdinaryWorkPlan.Interest =
-                    roll < context.influence.village ? .village :
-                    (roll < context.influence.village + context.influence.household ? .household : .queen)
-                let decision = interest == .queen ? queenDecisionStrictness() : nil
-                world.houses[index].queenResidentPlan = .init(
-                    context: context, interest: interest, decision: decision)
-            }
+            prepareQueenResidentPlan(at: index)
         }
     }
 
+    private func prepareQueenResidentPlan(at index: Int) {
+        let house = world.houses[index]
+        let inputs = world.birthInputs(for: house)
+        let wantsFamily = inputs.adults.contains {
+            $0.sex == .female && $0.pregnancyDueDay == nil && $0.wantsOwnHome != true
+        }
+        let needsRoom = inputs.freeSlots <= 0
+        let needsFood = house.food < queenResidentRequiredFood(house)
+        guard world.queenFocus == .moreResidents, wantsFamily, needsRoom || needsFood else {
+            world.houses[index].queenResidentPlan = nil
+            return
+        }
+        let context = World.QueenResidentPlan.Context(
+            residents: world.people.filter { !$0.isDead && $0.homeID == house.id }.map(\.id).sorted(),
+            level: house.level, occupiedSlots: world.occupiedHouseSlots(house.id),
+            foodShort: needsFood, influence: world.riskInfluence(for: house),
+            strictness: world.strictness, queenMood: world.resolvedQueenMood(),
+            queenGoodMood: world.queenGoodMood)
+        guard house.queenResidentPlan?.context != context else { return }
+        let roll = world.rng.nextUnit()
+        let interest: World.OrdinaryWorkPlan.Interest =
+            roll < context.influence.village ? .village :
+            (roll < context.influence.village + context.influence.household ? .household : .queen)
+        let decision = interest == .queen ? queenDecisionStrictness() : nil
+        world.houses[index].queenResidentPlan = .init(
+            context: context, interest: interest, decision: decision)
+    }
+
     private func activeQueenResidentPlan(_ house: World.House) -> World.QueenResidentPlan? {
-        guard world.queenFocus == .moreResidents, let plan = house.queenResidentPlan,
-              plan.interest == .queen, plan.context.strictness == world.strictness,
-              plan.context.queenMood == world.resolvedQueenMood(),
-              plan.context.queenGoodMood == world.queenGoodMood,
-              plan.context.residents == world.people.filter({
-                  !$0.isDead && $0.homeID == house.id
-              }).map(\.id).sorted(),
-              world.birthInputs(for: house).adults.contains(where: {
-                  $0.sex == .female && $0.pregnancyDueDay == nil && $0.wantsOwnHome != true
-              }) else {
+        guard let index = world.houses.firstIndex(where: { $0.id == house.id }) else {
             return nil
         }
+        // D-945: market and construction decisions can occur after the morning
+        // draw, so reconsider the saved plan against the current household.
+        prepareQueenResidentPlan(at: index)
+        guard let plan = world.houses[index].queenResidentPlan, plan.interest == .queen else { return nil }
         return plan
     }
 

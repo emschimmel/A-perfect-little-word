@@ -37,18 +37,27 @@ Define how workers choose or are assigned jobs.
   others about supplies and gathering (D-81).
 - Do not leave a resident waiting for market goods to become available; choose
   other feasible work, gathering or study instead (D-912).
-- All working residents, including teachers and restaurant workers, may take
+- Rest is not an ordinary daily choice except during a festival or pregnancy.
+  Children go to school even when the household food buffer is insufficient
+  for adult study; plan bus journeys and departure times accordingly
+  (D-972). After finishing early or losing the chosen task, an adult may start
+  other work the same day; later construction and production are proportional
+  to the time actually worked (D-971).
+- Working residents, including teachers and restaurant workers, may take
   an hour out, including for a market visit, and must return to work. Outward
   travel, the errand and the return together fit within that hour; a bus may
   shorten the journeys. After return the day counts as a full workday,
-  including for construction and production (D-913/D-956). **Partially
+  including for construction and production (D-913/D-956). Market stallholders
+  buy within their market and do not leave work to collect eggs (D-967).
+  Teachers, pupils and restaurant workers do not take egg-collection breaks,
+  including on days combining school and restaurant work (D-970). **Partially
   implemented:** ordinary workers and assigned teachers may visit a market;
   assigned farm and craft workers also retain their work progress and
   mood-weighted production. Other assigned work and exceptional interruptions
   still need implementation and verification.
 - Prioritize survival first, then support for the household, then village needs
-  such as education. Households only study when they have enough food (D-414);
-  adult study requires two days of household food at low risk, decreasing
+  such as education. Adult study requires enough household food (D-414); children
+  attend regardless of that food requirement (D-972). Adult study requires two days of household food at low risk, decreasing
   linearly to the one-day minimum at high effective risk (D-789).
   choose among adults wanting to learn brickmaking by seeded randomness (D-413).
   Scarce wood goes to the person's own household upgrade before village

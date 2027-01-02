@@ -98,4 +98,28 @@ struct WalkPerspectiveTests {
         #expect(!collision.allows(x: 1, z: 0))
         #expect(!collision.allowsJump(x: 1, z: 0))
     }
+
+    @Test
+    func visitorInsideBusStopCanMoveOutButCannotWalkThroughIt() {
+        let root = SCNNode()
+        let stop = SCNNode()
+        stop.name = "busStop:1"
+        let post = SCNNode(geometry: SCNBox(width: 0.1, height: 0.4, length: 0.1, chamferRadius: 0))
+        post.position.y = 0.2
+        stop.addChildNode(post)
+        root.addChildNode(stop)
+        let wallGroup = SCNNode()
+        wallGroup.name = "gatherableID:2"
+        let wall = SCNNode(geometry: SCNBox(width: 0.1, height: 0.4, length: 1, chamferRadius: 0))
+        wall.position = SCNVector3(0.35, 0.2, 0)
+        wallGroup.addChildNode(wall)
+        root.addChildNode(wallGroup)
+
+        let collision = WalkCollision(root: root)
+        #expect(!collision.allows(x: 0, z: 0))
+        #expect(collision.allows(x: 0.08, z: 0, fromX: 0.04, fromZ: 0))
+        #expect(!collision.allows(x: 0.02, z: 0, fromX: 0.04, fromZ: 0))
+        #expect(!collision.allows(x: -0.3, z: 0, fromX: 0.2, fromZ: 0))
+        #expect(!collision.allows(x: 0.4, z: 0, fromX: 0.04, fromZ: 0))
+    }
 }

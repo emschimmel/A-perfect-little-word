@@ -78,15 +78,13 @@
               <button id="map-follow-queen-stop" class="secondary small-btn hidden" data-testid="map-follow-queen-stop" data-i18n="action.stop"></button>
             </div>
             <div id="map-selection-badge" class="map-selection-badge hidden" data-testid="map-selected-entity"></div>
-          </div>
-
-
-          <div class="panel-block" style="margin-top:10px;">
-            <div class="row" style="justify-content:space-between; align-items:center;">
-              <h2 id="hdr-details" data-i18n="detail.fallback.title"></h2>
-              <button id="detail-close" class="secondary small-btn" data-testid="detail-close" data-i18n="action.close"></button>
-            </div>
-            <div id="details" class="subtle" data-testid="detail-entity" data-i18n="web.detail.empty"></div>
+            <section id="map-detail-panel" class="panel-block map-detail-panel" data-testid="map-overlay-building" aria-labelledby="hdr-details" hidden>
+              <div class="row" style="justify-content:space-between; align-items:center;">
+                <h2 id="hdr-details" data-i18n="detail.fallback.title"></h2>
+                <button id="detail-close" class="secondary small-btn" data-testid="detail-close" data-i18n="action.close"></button>
+              </div>
+              <div id="details" class="subtle" data-testid="detail-entity" data-i18n="web.detail.empty"></div>
+            </section>
           </div>
         </div>
 

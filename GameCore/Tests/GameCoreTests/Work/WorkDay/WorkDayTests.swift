@@ -3,6 +3,49 @@ import Testing
 @testable import GameCore
 
 @Suite struct WorkDayTests {
+    @Test func experiencedAdultsCompareTheirTradeWithCookingStudy() throws {
+        var observed = false
+        for seed in 1...20 {
+            var world = World(seed: UInt64(seed))
+            world.firstMarketEligibleDay = nil
+            for h in world.houses.indices {
+                world.houses[h].food = 1_000
+                world.houses[h].level = 10
+                world.houses[h].budget = h == 0 ? 0 : 1_000
+            }
+            world.people[0].skills = [.init(skill: .teaching, level: 20)]
+            for i in [2, 3] {
+                world.people[i].skills = [.init(skill: .woodGathering, level: 8),
+                                          .init(skill: .cooking, level: 1)]
+            }
+            let replay = GameEngine(world: try JSONDecoder().decode(World.self, from: JSONEncoder().encode(world)))
+            let engine = GameEngine(world: world)
+            engine.assignJobs()
+            replay.assignJobs()
+            #expect(engine.world.people.map(\.job?.studySkill) == replay.world.people.map(\.job?.studySkill))
+            for person in engine.world.people[2...3]
+                where person.job?.kind == .student && person.educationPlan?.interest == .household {
+                observed = true
+                #expect(person.job?.studySkill == .woodGathering)
+            }
+            if observed {
+                for i in [2, 3] {
+                    world.people[i].skills = [.init(skill: .woodGathering, level: 1),
+                                              .init(skill: .cooking, level: 8)]
+                }
+                let cooking = GameEngine(world: world)
+                cooking.assignJobs()
+                let students = cooking.world.people[2...3].filter {
+                    $0.job?.kind == .student && $0.educationPlan?.interest == .household
+                }
+                #expect(!students.isEmpty)
+                #expect(students.allSatisfy { $0.job?.studySkill == .cooking })
+                break
+            }
+        }
+        #expect(observed)
+    }
+
     @Test func assignmentTravelAndDeliveries() {
         var world = World(seed: 12)
         world.firstMarketEligibleDay = nil

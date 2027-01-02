@@ -5,6 +5,55 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct BuildingInteriorTests {
+    @Test func aFullTeacherGroupHasDistinctSeatsInTheRightClassroom() throws {
+        var snapshot = MockWorldSnapshot.make()
+        var pupil = try #require(snapshot.workers.first)
+        pupil.insideBuildingID = 105
+        pupil.position = nil
+        pupil.activity = .studying
+        pupil.studyingSkill = .stoneWorking
+        snapshot.workers = (1...10).map { id in
+            var person = pupil
+            person.id = ID(id)
+            return person
+        }
+        let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true,
+                                           floor: 0, style: .lowPoly).build()
+        let chairs = scene.rootNode.childNodes.filter { $0.name == "pupilChairSeat" }
+        var positions = Set<String>()
+        for id in 1...10 {
+            let person = try #require(scene.rootNode.childNode(
+                withName: "occupant:\(id):studying", recursively: true))
+            #expect(chairs.contains { abs($0.position.x - person.position.x) < 0.001 &&
+                abs($0.position.z - person.position.z) < 0.001 })
+            #expect(abs(person.position.y - 0.34) < 0.001)
+            positions.insert("\(person.position.x),\(person.position.z)")
+        }
+        #expect(positions.count == 10)
+    }
+
+    @Test func studyingAdultsAndChildrenSitAtSeparateClassroomDesks() throws {
+        var snapshot = MockWorldSnapshot.make()
+        for index in [0, 3] {
+            snapshot.workers[index].insideBuildingID = 105
+            snapshot.workers[index].position = nil
+            snapshot.workers[index].activity = .studying
+            snapshot.workers[index].studyingSkill = .woodGathering
+        }
+        let scene = BuildingInteriorBuilder(snapshot: snapshot, id: 105, isSchool: true,
+                                           floor: 1, style: .lowPoly).build()
+        let adult = try #require(scene.rootNode.childNode(withName: "occupant:1:studying", recursively: true))
+        let child = try #require(scene.rootNode.childNode(withName: "occupant:4:studying", recursively: true))
+        let chairs = scene.rootNode.childNodes.filter { $0.name == "pupilChairSeat" }
+        for person in [adult, child] {
+            #expect(chairs.contains { abs($0.position.x - person.position.x) < 0.001 &&
+                abs($0.position.z - person.position.z) < 0.001 })
+            #expect(abs(person.position.y - 0.34) < 0.001)
+            #expect(person.childNode(withName: "dinnerShoulder", recursively: true) == nil)
+        }
+        #expect(adult.position.z != child.position.z)
+    }
+
     @Test func occupantsFollowSnapshotRatherThanAssignments() throws {
         var snapshot = MockWorldSnapshot.make()
         snapshot.workers[0].activity = .sleeping

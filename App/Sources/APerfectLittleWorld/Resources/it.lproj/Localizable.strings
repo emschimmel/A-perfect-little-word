@@ -485,6 +485,7 @@
 "chat.settings.notSelected" = "Non selezionato";
 "craft.error.materialCount" = "Materiale insufficiente: ne servono 10 unità.";
 "action.newGame" = "Nuova partita";
+"games.new.start" = "Inizia";
 "games.new.confirm" = "Iniziare una nuova partita?";
 "games.new.menu" = "Nuova partita…";
 "workplace.workers.empty" = "Nessun lavoratore assegnato";
@@ -1438,6 +1439,10 @@
 "map.phone.resUnavailable" = "La cabina telefonica o il residente non sono più disponibili.";
 "map.close" = "Chiudi";
 "walk.meadow.pet" = "Accarezzare";
+"horse.fav.set" = "Segna %@ come preferito";
+"horse.fav.clear" = "Rimuovi %@ dai preferiti";
+"horse.sendHome" = "Manda a casa";
+"horse.whistle" = "Chiama il cavallo preferito";
 "walk.meadow.brush" = "Spazzolare";
 "walk.meadow.petted" = "Accarezzi %@.";
 "walk.meadow.brushed" = "Spazzoli %@.";

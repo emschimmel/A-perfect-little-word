@@ -353,7 +353,14 @@ extension GameEngine {
                 while end < ordered.count && ordered[end].elapsed - ordered[first].elapsed < 1e-9 { end += 1 }
                 var tied = ordered[first..<end].map(\.index)
                 if tied.count > 1 { tied.shuffle(using: &world.rng) }
-                for i in tied { collectEggs(i, coopID: coopID) }
+                for i in tied {
+                    if world.people[i].workErrand != nil {
+                        settleWorkEggErrandArrival(i, coopID: coopID)
+                    } else {
+                        collectEggs(i, coopID: coopID)
+                    }
+                    if world.failure != nil { return }
+                }
                 first = end
             }
         }

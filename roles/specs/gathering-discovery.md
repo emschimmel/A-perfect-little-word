@@ -64,6 +64,8 @@ This is a gameplay specification, not an implemented simulation.
   collected. Hunting and farming each grant 1 XP to the matching skill per
   actual food unit produced. Apply the shared level thresholds, overflow and
   level-40 cap in [skills.md](skills.md).
+- An egg-collection work errand still counts as a full workday after the
+  gatherer returns, but only objects actually collected produce output (D-968).
 - For each object actually gathered, roll once with saved seeded randomness:
   a 0.5% chance of a chest containing 1,000 coins. Credit a find to the
   finder's current household at collection, repaying housing-tax debt first

@@ -332,6 +332,11 @@ extension GameEngine {
                   residentLatestDeparture(from: site, to: home.position,
                                           earliest: Balance.workStartMinute, by: Balance.dinnerMinute) != nil
             else { return nil }
+            // D-945: only builders who can actually start this project
+            // contribute their household's skill-weighted influence.
+            let costs = projectMaterials(level: Balance.starterLevel, skill: level)
+            guard world.queenWood >= costs.0, world.queenIron >= costs.1,
+                  world.queenStone >= costs.2 else { return nil }
             return .init(personID: person.id, houseID: home.id, buildingSkill: level,
                          influence: world.riskInfluence(for: home))
         }

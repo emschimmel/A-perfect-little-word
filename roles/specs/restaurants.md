@@ -17,7 +17,9 @@ and running-app verification remain open; see the build plan.
   risk (D-791). When a household can afford a restaurant meal and can spare
   an adult, Cooking competes equally with other suitable studies using existing
   skill level, then a seeded draw; food, school and survival rules still apply
-  (D-795). Before assigning adult learners, the morning planner considers
+  (D-795). Existing learned skills are included in that comparison; the
+  household-work reservation still applies regardless of which subject wins.
+  Before assigning adult learners, the morning planner considers
   household food remaining after the day's meals against the existing
   risk-dependent study buffer and reserves available food producers when
   needed. A household without food skills may still study farming. For a

@@ -16,6 +16,5 @@ enum ChickenRulesApplier {
         Balance.eggLayChance = config.eggs.eggLayChance
         Balance.broodyChance = config.eggs.broodyChance
         Balance.broodDays = config.eggs.broodDays
-        Balance.eggsPerCollection = config.eggs.eggsPerCollection
     }
 }

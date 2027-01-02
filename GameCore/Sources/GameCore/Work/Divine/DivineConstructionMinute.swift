@@ -166,7 +166,8 @@ extension GameEngine {
         var homeJourney = World.Journey(purpose: .home, points: path.points)
         if let prior = world.people[i].journey {
             guard (prior.purpose == .workplace ||
-                    (world.people[i].workErrand != nil && prior.purpose == .shopping)),
+                    (world.people[i].workErrand != nil &&
+                     (prior.purpose == .shopping || prior.purpose == .eggs))),
                   prior.next >= 1, prior.next < prior.points.count,
                   prior.points[prior.next - 1] == start,
                   prior.remainingOnEdge.isFinite, prior.remainingOnEdge >= 0,

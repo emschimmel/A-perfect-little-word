@@ -23,8 +23,13 @@ other rules: D-87, D-394).
 - A teacher earns 45 XP for a full day actually teaching and proportionally
   for valid partial teaching work (D-778).
 - People learn only during that window. Playing in the playground does not
-  teach skills (D-87). A household studies only when it has enough food;
-  otherwise adults gather or produce food (D-414).
+  teach skills (D-87). Adults study only when their household has enough food;
+  otherwise they gather or produce food (D-414). Children go to school even
+  when the household has too little food for study (D-972).
+- School journeys are planned to arrive on time, including earlier breakfast
+  and bus travel where needed. On loading an older save after school starts,
+  children still at home wait for the next school day rather than leaving
+  late (D-972).
 - A student learns one skill per day. Eligible adults may work in a restaurant
   or gather needed resources after school (D-724/D-792). Errands remain
   possible; children cannot work or buy at markets (D-77/D-87).

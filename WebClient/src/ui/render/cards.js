@@ -48,7 +48,7 @@ export function productionText(amounts) {
   return amounts.map((a) => `${resourceKeys[a.resource] ? t(resourceKeys[a.resource]) : a.resource}: ${a.amount}`).join(', ');
 }
 
-function buildingDuration(b, s) {
+export function buildingDuration(b, s) {
   if (b.type === 'main' || b.type === 'chickenCoop') return { kind: 'na' };
   if (b.hasWorkedToday === true) return { kind: 'active', days: b.consecutiveActiveDays, today: true };
   if (b.consecutiveIdleDays != null && b.consecutiveActiveDays != null) {
@@ -57,11 +57,11 @@ function buildingDuration(b, s) {
     return { kind: 'idle', days: 0 };
   }
   const market = (s.markets || []).find((m) => String(m.buildingID) === String(b.id));
-  if (market && b.hasWorkedToday == null) return { kind: 'idle', days: market.unusedDays };
+  if (market?.unusedDays != null && b.hasWorkedToday == null) return { kind: 'idle', days: market.unusedDays };
   return { kind: 'unavailable' };
 }
 
-function houseDuration(h) {
+export function houseDuration(h) {
   if (!(h.residentIDs || []).length) return h.emptyDays != null ? { kind: 'empty', days: h.emptyDays } : { kind: 'unavailable' };
   return h.occupiedDays != null ? { kind: 'occupied', days: h.occupiedDays } : { kind: 'unavailable' };
 }
@@ -486,7 +486,7 @@ function coopGroup(coopID, animals, empty) {
   return `<div class="stack">${animals.length ? animals.map((a) => coopAnimal(coopID, a)).join('') : `<div class="subtle">${esc(t(empty))}</div>`}</div>`;
 }
 
-function coopCard(coop, s, first) {
+export function coopCard(coop, s, first, inDetail = false) {
   const id = coop.buildingID ?? coop.id;
   const b = (s.buildings || []).find((x) => String(x.id) === String(id));
   const animals = coop.animals || [];
@@ -510,7 +510,7 @@ function coopCard(coop, s, first) {
       <strong>${editableName('building', id, b?.name ?? t('building.type.coop'))}</strong>
       <div class="stack-tight">${badge}</div>
       <div></div><div></div>
-      <div class="row-head"><span class="spacer"></span>${remove}${openButton('coop', id, t('action.openBuilding'))}</div>
+      <div class="row-head"><span class="spacer"></span>${remove}${inDetail ? '' : openButton('coop', id, t('action.openBuilding'))}</div>
       <div class="stack">
         <div title="${esc(t('coop.count.rooster'))}">🐓<span class="sex-m">♂</span> ${roosters.length}</div>
         <div title="${esc(t('coop.count.hen'))}">🐔<span class="sex-f">♀</span> ${hens.length}</div>
@@ -520,6 +520,7 @@ function coopCard(coop, s, first) {
         <div>🥚 ${esc(t('coop.eggs.laidToday'))}: ${esc(coop.eggsLaidToday ?? unavailable())}</div>
         <div>🧺 ${esc(t('coop.eggs.uncollected'))}: ${esc(coop.eggsUncollected ?? 0)}</div>
         <div>🐣 ${esc(t('coop.eggs.incubating'))}: ${esc(coop.eggsIncubating ?? unavailable())}</div>
+        ${inDetail ? `<div>${esc(t('resource.food'))}: ${esc(coop.foodStock ?? unavailable())}</div>` : ''}
         ${broody ? `<div>${esc(t('coop.hatch.daysLeft'))}: ${esc(coop.broodyDaysLeft ?? 0)}</div>` : ''}
       </div>
       ${coopGroup(id, roosters, 'coop.rooster.empty')}
@@ -529,8 +530,8 @@ function coopCard(coop, s, first) {
     <div class="row-head coop-add">
       <button class="btn" data-action="add-coop-rooster" data-coop-id="${id}" data-testid="coop-add-rooster" ${roosters.length ? 'disabled' : ''}>🐓<span class="sex-m">♂</span> ${esc(t('action.addRooster'))}</button>
       <button class="btn" data-action="add-coop-hen" data-coop-id="${id}" data-testid="coop-add-hen">🐔<span class="sex-f">♀</span> ${esc(t('action.addHen'))}</button>
-      <label class="coop-add-label${mothers.length ? '' : ' subtle'}" for="coop-add-chick-${id}">🐤 ${esc(t('action.addChick'))}:</label>
-      <select id="coop-add-chick-${id}" data-action="add-coop-chick" data-coop-id="${id}" data-testid="coop-add-chick" title="${esc(t('coop.chick.motherHint'))}" ${mothers.length ? '' : 'disabled'}>
+      <label class="coop-add-label${mothers.length ? '' : ' subtle'}" for="coop-add-chick-${inDetail ? 'detail-' : ''}${id}">🐤 ${esc(t('action.addChick'))}:</label>
+      <select id="coop-add-chick-${inDetail ? 'detail-' : ''}${id}" data-action="add-coop-chick" data-coop-id="${id}" data-testid="coop-add-chick" title="${esc(t('coop.chick.motherHint'))}" ${mothers.length ? '' : 'disabled'}>
         <option value="">${esc(t('coop.chick.pickMother'))}</option>
         ${mothers.map((m) => {
           const dup = mothers.filter((x) => x.name === m.name).length > 1;

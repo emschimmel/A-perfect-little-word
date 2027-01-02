@@ -40,6 +40,10 @@ tracked in `../shared/v1-build-plan.md`.
 - Interiors are navigated physically through reachable entrances, doors and
   stairs. Walls and fixed furniture block movement. Clicking distant rooms or
   doors never teleports the visitor (D-568).
+- In house interiors, show residents actually at home engaged in varied
+  age-appropriate activities outside meals instead of standing idle in the
+  dining room. These activities are illustrative and do not change gameplay
+  (D-973).
 - Visitor translation in enclosed interiors remains unchanged, with a slower
   walking animation (D-798); turns are unchanged. Gardens, playgrounds, fields,
   pastures, the courtyard and balcony use the new outdoor speed. This is

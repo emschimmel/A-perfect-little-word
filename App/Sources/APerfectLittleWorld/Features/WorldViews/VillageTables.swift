@@ -129,7 +129,7 @@ struct VillageTables: View {
             GeometryReader { geometry in
               ScrollView(.vertical) {
               if section == .houses {
-                  houseRows
+                  houseRows(width: max(0, geometry.size.width - 28))
                       .frame(width: max(0, geometry.size.width - 28), alignment: .leading)
                       .padding(14)
               } else if section == .coops {
@@ -234,7 +234,7 @@ struct VillageTables: View {
         case .buildings:
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(snapshot.buildings.filter { $0.type != .chickenCoop }) { building in
-                    buildingRow(building, farm: false)
+                    buildingRow(building, farm: false, width: width)
                 }
                 if snapshot.hotel != nil {
                     tablePanel {
@@ -266,7 +266,8 @@ struct VillageTables: View {
                         HStack {
                             HStack {
                                 Text("🐎").accessibilityHidden(true)
-                                EditableTableName(name: meadow.name, enabled: controller.canRenameVillage) {
+                                EditableTableName(name: meadow.name, enabled: controller.canRenameVillage,
+                                                  editingWidth: buildingNameWidth(width)) {
                                     controller.rename(id: meadow.id, name: $0, isWorker: false).message
                                 }
                                 .fixedSize()
@@ -282,12 +283,21 @@ struct VillageTables: View {
                         HStack(alignment: .top, spacing: 18) {
                             ForEach(Array(zip(meadow.horseIDs, meadow.horseNames)), id: \.0) { id, name in
                                 HStack(alignment: .top, spacing: 4) {
+                                    Button {
+                                        preferences.toggleFavoriteHorse(id)
+                                    } label: {
+                                        Image(systemName: preferences.favoriteHorseID == id ? "star.fill" : "star")
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(preferences.favoriteHorseID == id ? Color.yellow : Color.primary)
+                                    .accessibilityLabel(String(format: preferences.text(
+                                        preferences.favoriteHorseID == id ? "horse.fav.clear" : "horse.fav.set"), name))
                                     Text("🐎").accessibilityHidden(true)
                                     EditableTableName(name: name, enabled: controller.canRenameVillage,
                                                       minimumEditingWidth: 200) {
                                         controller.renameMeadowHorse(id: id, name: $0).message
                                     }
-                                    .frame(maxWidth: 250, alignment: .leading)
+                                    .frame(width: 250, alignment: .leading)
                                 }
                                 .fixedSize(horizontal: true, vertical: false)
                             }
@@ -340,11 +350,13 @@ struct VillageTables: View {
                 }
                 tablePanel {
                     HStack {
-                        EditableTableName(name: snapshot.castle.name, enabled: controller.canRenameVillage) {
+                        EditableTableName(name: snapshot.castle.name, enabled: controller.canRenameVillage,
+                                          editingWidth: buildingNameWidth(width)) {
                             controller.rename(id: snapshot.castle.id, name: $0, isWorker: false).message
                         }.font(.headline)
+                        Spacer(minLength: 4)
                         Button { open("__castle__") } label: { Image(systemName: "arrow.up.right.square") }
-                            .buttonStyle(.plain).help(preferences.text("Open kasteel"))
+                            .buttonStyle(.plain).layoutPriority(1).help(preferences.text("Open kasteel"))
                     }
                     LazyVGrid(columns: responsiveColumns, alignment: .leading, spacing: 8) {
                         Text("\(preferences.text("castle.card.level")): \(snapshot.castle.level)")
@@ -600,7 +612,11 @@ struct VillageTables: View {
         .help(preferences.text(AppLocalization.PresentationKeys.skill(skill.skill)))
     }
 
-    private func buildingRow(_ building: BuildingView, farm: Bool) -> some View {
+    private func buildingNameWidth(_ width: CGFloat) -> CGFloat {
+        max(0, (width - 24 - 28) / 3)
+    }
+
+    private func buildingRow(_ building: BuildingView, farm: Bool, width: CGFloat) -> some View {
         tablePanel {
             if farm {
                 HStack {
@@ -609,12 +625,12 @@ struct VillageTables: View {
                 }
             } else {
                 buildingCardHeading(name: building.name ?? preferences.text(AppLocalization.PresentationKeys.buildingType(building.type)),
-                                    id: building.id, status: building.status, showWorkersHeading: true)
+                                    id: building.id, status: building.status, width: width, showWorkersHeading: true)
             }
             LazyVGrid(columns: farm ? responsiveColumns : Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14, alignment: .topLeading), count: 3),
                       alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(preferences.text(AppLocalization.PresentationKeys.buildingType(building.type)), systemImage: buildingIcon(building.type))
+                    Label(preferences.text(AppLocalization.PresentationKeys.buildingType(building.type)), systemImage: DetailPresentation.buildingIcon(building.type))
                     if !farm {
                         Text("\(preferences.text("workplace.card.level")): \(building.level)")
                         Text("\(preferences.text("Werkers")): \(building.assignedWorkerIDs.count) / \(building.workerCapacity)")
@@ -748,13 +764,14 @@ struct VillageTables: View {
             .help(preferences.text("Werk vandaag; dit is niet de status van de oogst of dieren."))
     }
 
-    private func buildingCardHeading(name: String, id: ID, status: BuildingStatus?, showWorkersHeading: Bool = false) -> some View {
+    private func buildingCardHeading(name: String, id: ID, status: BuildingStatus?, width: CGFloat,
+                                     showWorkersHeading: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 14) {
             EditableTableName(name: name, enabled: controller.canRenameVillage) {
                 controller.rename(id: id, name: $0, isWorker: false).message
             }
             .font(.headline)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: buildingNameWidth(width), alignment: .leading)
             Group {
                 if showWorkersHeading {
                     Text(detailText("building.workers.assigned", preferences))
@@ -786,16 +803,19 @@ struct VillageTables: View {
         snapshot.houses.sorted { $0.level == $1.level ? $0.name < $1.name : $0.level > $1.level }
     }
 
-    private var houseRows: some View {
+    private func houseRows(width: CGFloat) -> some View {
         LazyVStack(alignment: .leading, spacing: 14) {
             ForEach(orderedHouses) { house in
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        EditableTableName(name: house.name, enabled: controller.canRenameVillage) {
+                        EditableTableName(name: house.name, enabled: controller.canRenameVillage,
+                                          editingWidth: buildingNameWidth(width)) {
                             controller.rename(id: house.id, name: $0, isWorker: false).message
                         }
+                        Spacer(minLength: 4)
                         Button { open("house:\(house.id)") } label: { Image(systemName: "arrow.up.right.square") }
                             .buttonStyle(.plain)
+                            .layoutPriority(1)
                             .help(preferences.text("Open huis"))
                     }
                     .font(.headline)
@@ -1231,26 +1251,6 @@ struct VillageTables: View {
         }
     }
 
-    private func buildingIcon(_ type: BuildingType) -> String {
-        switch type {
-        case .main: "building.columns"
-        case .house: "house"
-        case .school: "books.vertical"
-        case .forge: "hammer"
-        case .stoneMasonry: "square.stack.3d.up"
-        case .woodWorker: "wrench.and.screwdriver"
-        case .farmPlants: "leaf"
-        case .farmAnimals: "pawprint"
-        case .chickenCoop: "house"
-        case .woodGathererOffice: "tree"
-        case .ironGathererOffice: "gearshape"
-        case .stoneGathererOffice: "mountain.2"
-        case .huntingOffice: "scope"
-        case .market: "storefront"
-        case .restaurant: "fork.knife"
-        }
-    }
-
     private var sectionTitle: String {
         preferences.text(section.titleKey)
     }
@@ -1336,6 +1336,7 @@ struct EditableTableName: View {
     var saveOnOutsideClick = false
     var cancelButtonOnly = false
     var minimumEditingWidth: CGFloat = 0
+    var editingWidth: CGFloat? = nil
     let save: (String) -> String?
     @State private var editing = false
     @State private var draft = ""
@@ -1360,6 +1361,7 @@ struct EditableTableName: View {
                             .accessibilityLabel(preferences.text("Bewaar naam"))
                     }
                 }
+                .frame(width: editingWidth, alignment: .leading)
                 .background(OutsideClickMonitor {
                     if saveOnOutsideClick { commit() } else { cancel() }
                 })

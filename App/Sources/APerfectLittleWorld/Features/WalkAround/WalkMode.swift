@@ -44,6 +44,7 @@ enum WalkPerspectiveStore {
 struct MeadowHorseMenu: Identifiable, Equatable {
     let id: ID
     let name: String
+    var canSendHome = false
 }
 
 enum MeadowHorseAction: String, Equatable {
@@ -51,6 +52,8 @@ enum MeadowHorseAction: String, Equatable {
     case brush
     case ride
     case dismount
+    case sendHome
+    case whistle
 }
 
 struct MountedHorseState {
@@ -227,6 +230,12 @@ final class WalkModeState: ObservableObject {
     func requestInputFocus() {
         guard isActive else { return }
         inputFocusVersion += 1
+    }
+
+    func callFavoriteHorse(_ id: ID?) {
+        guard let id, isActive, mountedHorse == nil,
+              castleRoom == nil, marketID == nil, buildingID == nil else { return }
+        meadowHorseAction = (id: id, action: .whistle)
     }
 
     func enterCastle() {
@@ -406,6 +415,7 @@ struct WalkCollision {
     }
 
     private var obstacles: [Rect] = []
+    private var busStopObstacles: [Rect] = []
     private var overhead: [Rect] = []
     private struct WaterBounds {
         let rect: Rect
@@ -423,6 +433,8 @@ struct WalkCollision {
     private var movingBuses: [SCNNode] = []
     private var movementMap: OutdoorWalkMap?
     private var bridgeEscapeMap: OutdoorWalkMap?
+    private var busStopEscapeMap: OutdoorWalkMap?
+    private var bridgeAndBusStopEscapeMap: OutdoorWalkMap?
     private var placementOnlyObstacles: [Rect] = []
     private var sceneBlockers: Set<String> = []
     private var invalidGeometry = false
@@ -431,11 +443,13 @@ struct WalkCollision {
 
     init(root: SCNNode, bridgeOpen: Bool = false, visitorRadius: CGFloat = 0.09,
          ignoredMeadowHorseID: ID? = nil, bridgeEscapeAllowed: Bool = false,
-         fairSiteOpen: Bool = false) {
+         fairSiteOpen: Bool = false, openMeadowGateID: ID? = nil,
+         closedMeadowGateID: ID? = nil) {
         self.bridgeOpen = bridgeOpen
         self.bridgeEscapeAllowed = bridgeEscapeAllowed
         self.radius = visitorRadius
         var collectedObstacles: [Rect] = []
+        var collectedBusStops: [Rect] = []
         var collectedOverhead: [Rect] = []
         var collectedWater: [WaterBounds] = []
         var collectedBridgePassage: Rect?
@@ -507,6 +521,17 @@ struct WalkCollision {
         }
 
         func visit(_ node: SCNNode, castleModel: Bool = false) {
+            if node.name == "meadowFenceGate" {
+                var ancestor = node.parent
+                while let current = ancestor {
+                    if let openMeadowGateID, current.name == "walkMeadow:\(openMeadowGateID)" { return }
+                    if let closedMeadowGateID, current.name == "walkMeadow:\(closedMeadowGateID)" {
+                        break
+                    }
+                    ancestor = current.parent
+                }
+                if node.isHidden && ancestor == nil { return }
+            }
             if node.name == "meadowGround" { return }
             if node.name == "meadowGrass" {
                 if let rect = horizontalBounds(node),
@@ -575,14 +600,20 @@ struct WalkCollision {
             } else if name == "multiplayerRemoteLayout" || name == "multiplayerRailLink" ||
                         name.hasPrefix("multiplayerRemoteVisual:") {
                 continue
+            } else if name.hasPrefix("busStop:") {
+                let first = collectedObstacles.count
+                visit(node)
+                collectedBusStops.append(contentsOf: collectedObstacles[first...])
+                collectedObstacles.removeSubrange(first...)
             } else if name.hasPrefix("select:") || name.hasPrefix("trainStation:") ||
                         name.hasPrefix("gatherableID:") ||
                         name.hasPrefix("houseGarden:") || name == "schoolPlayground" ||
                         name == "streetLamp" || name == "villageGarden" ||
                         name.hasPrefix("walkPark:") || name.hasPrefix("walkMeadow:") ||
                         name.hasPrefix("walkMeadowHorse:") || name.hasPrefix("walkMeadowStable:") ||
+                        name.hasPrefix("hitchPost:") ||
                         name.hasPrefix("telephoneBooth:") ||
-                        name == "busStation" || name.hasPrefix("busStop:") ||
+                        name == "busStation" ||
                         name.hasPrefix("cosmeticSnow") ||
                         name == "cosmeticSleddingHill" || name == "cosmeticSled" {
                 visit(node)
@@ -641,6 +672,7 @@ struct WalkCollision {
             blockers.insert("Drawbridge geometry and its passage are missing from the scene projection")
         }
         self.obstacles = collectedObstacles
+        self.busStopObstacles = collectedBusStops
         self.overhead = collectedOverhead
         self.water = collectedWater
         self.bridgePassage = collectedBridgePassage
@@ -653,6 +685,12 @@ struct WalkCollision {
         self.invalidGeometry = badGeometry
         self.movementMap = makeMovementMap(bridgePassable: bridgeOpen)
         if !bridgeOpen { self.bridgeEscapeMap = makeMovementMap(bridgePassable: true) }
+        if !busStopObstacles.isEmpty {
+            self.busStopEscapeMap = makeMovementMap(bridgePassable: bridgeOpen, excludingBusStops: true)
+            if !bridgeOpen {
+                self.bridgeAndBusStopEscapeMap = makeMovementMap(bridgePassable: true, excludingBusStops: true)
+            }
+        }
     }
 
     func allows(x: CGFloat, z: CGFloat, fromX: CGFloat? = nil, fromZ: CGFloat? = nil) -> Bool {
@@ -662,9 +700,43 @@ struct WalkCollision {
         let escaping = bridgeEscapeAllowed && !bridgeOpen &&
             bridgePassage?.contains(x: startX, z: startZ, margin: 0) == true
         let map = escaping ? bridgeEscapeMap : movementMap
-        guard map?.allowsSegment(fromX: Double(startX), fromY: Double(startZ),
-                                 toX: Double(x), toY: Double(z)) == true else { return false }
+        if map?.allowsSegment(fromX: Double(startX), fromY: Double(startZ),
+                              toX: Double(x), toY: Double(z)) != true {
+            guard fromX != nil, fromZ != nil,
+                  let escapeMap = escaping ? bridgeAndBusStopEscapeMap : busStopEscapeMap,
+                  escapeMap.allowsSegment(fromX: Double(startX), fromY: Double(startZ),
+                                          toX: Double(x), toY: Double(z)),
+                  canEscapeBusStops(fromX: startX, fromZ: startZ, toX: x, toZ: z,
+                                    bounds: escapeMap.bounds) else { return false }
+        }
         return clearsMovingBuses(fromX: startX, fromZ: startZ, toX: x, toZ: z)
+    }
+
+    private func canEscapeBusStops(fromX: CGFloat, fromZ: CGFloat, toX: CGFloat, toZ: CGFloat,
+                                   bounds: OutdoorWalkRectangle) -> Bool {
+        var overlapping = false
+        var otherStops: [OutdoorWalkRectangle] = []
+        let dx = toX - fromX, dz = toZ - fromZ
+        for rect in busStopObstacles {
+            if rect.contains(x: fromX, z: fromZ, margin: radius) {
+                overlapping = true
+                let centerX = (rect.minX + rect.maxX) / 2
+                let centerZ = (rect.minZ + rect.maxZ) / 2
+                let offsetX = fromX - centerX, offsetZ = fromZ - centerZ
+                guard (offsetX == 0 && offsetZ == 0 && (dx != 0 || dz != 0)) ||
+                        dx * offsetX + dz * offsetZ > 0 else { return false }
+            } else {
+                guard let expanded = OutdoorWalkRectangle(
+                    minX: Double(rect.minX - radius), maxX: Double(rect.maxX + radius),
+                    minY: Double(rect.minZ - radius), maxY: Double(rect.maxZ + radius)
+                ) else { return false }
+                otherStops.append(expanded)
+            }
+        }
+        guard overlapping, let map = OutdoorWalkMap(bounds: bounds, obstacles: otherStops,
+                                                     visitorRadius: 0) else { return false }
+        return map.allowsSegment(fromX: Double(fromX), fromY: Double(fromZ),
+                                 toX: Double(toX), toY: Double(toZ))
     }
 
     private func clearsMovingBuses(fromX: CGFloat, fromZ: CGFloat,
@@ -864,7 +936,7 @@ struct WalkCollision {
         return .success((map, diagnostics))
     }
 
-    private func makeMovementMap(bridgePassable: Bool) -> OutdoorWalkMap? {
+    private func makeMovementMap(bridgePassable: Bool, excludingBusStops: Bool = false) -> OutdoorWalkMap? {
         guard !invalidGeometry else { return nil }
         // Rectangles are already expanded into visitor-centre space. This
         // permits the existing narrow castle/bridge passage to be carved after
@@ -901,6 +973,7 @@ struct WalkCollision {
             return pieces.allSatisfy { append($0) }
         }
         guard obstacles.allSatisfy({ append(expanded($0)) }),
+              (excludingBusStops || busStopObstacles.allSatisfy({ append(expanded($0)) })),
               castleObstacles.allSatisfy({ append(expanded($0), except: castleDoorPassage) }) else { return nil }
         // Pond bounding rectangles conservatively enclose the elliptical water.
         // Only the moat, not the pond, has a bridge passage.
@@ -1284,15 +1357,64 @@ enum WalkChaseCamera {
     }
 }
 
+struct WalkWhistleShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        // Adapted from Kelan's public-domain whistle icon:
+        // https://commons.wikimedia.org/wiki/File:Whistle_icon.svg
+        var path = Path()
+        path.move(to: CGPoint(x: 170, y: 3))
+        path.addCurve(to: CGPoint(x: 138, y: 10), control1: CGPoint(x: 159, y: 3),
+                      control2: CGPoint(x: 149, y: 5))
+        path.addLine(to: CGPoint(x: 2.5, y: 81))
+        path.addLine(to: CGPoint(x: 2.5, y: 121))
+        path.addLine(to: CGPoint(x: 46, y: 167))
+        path.addLine(to: CGPoint(x: 125, y: 123))
+        path.addLine(to: CGPoint(x: 153, y: 153))
+        path.addCurve(to: CGPoint(x: 235, y: 159), control1: CGPoint(x: 172, y: 172),
+                      control2: CGPoint(x: 206, y: 175))
+        path.addCurve(to: CGPoint(x: 265, y: 73), control1: CGPoint(x: 268, y: 140),
+                      control2: CGPoint(x: 282, y: 101))
+        path.addCurve(to: CGPoint(x: 257, y: 62), control1: CGPoint(x: 263, y: 69),
+                      control2: CGPoint(x: 260, y: 66))
+        path.addLine(to: CGPoint(x: 211, y: 18))
+        path.addCurve(to: CGPoint(x: 170, y: 3), control1: CGPoint(x: 200, y: 8),
+                      control2: CGPoint(x: 186, y: 2.5))
+        path.closeSubpath()
+        return path.applying(CGAffineTransform(a: rect.width / 275, b: 0, c: 0,
+                                               d: rect.height / 173, tx: rect.minX, ty: rect.minY))
+    }
+}
+
+struct WalkWhistleDetails: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 3, y: 81))
+        path.addLine(to: CGPoint(x: 46, y: 128))
+        path.addLine(to: CGPoint(x: 46, y: 167))
+        path.move(to: CGPoint(x: 46, y: 128))
+        path.addLine(to: CGPoint(x: 183, y: 53))
+        path.addCurve(to: CGPoint(x: 258, y: 63), control1: CGPoint(x: 210, y: 40),
+                      control2: CGPoint(x: 240, y: 44))
+        path.move(to: CGPoint(x: 140, y: 114))
+        path.addLine(to: CGPoint(x: 46, y: 167))
+        path.move(to: CGPoint(x: 129, y: 25))
+        path.addLine(to: CGPoint(x: 145, y: 17))
+        path.addLine(to: CGPoint(x: 172, y: 45))
+        path.addLine(to: CGPoint(x: 156, y: 53))
+        path.closeSubpath()
+        return path.applying(CGAffineTransform(a: rect.width / 275, b: 0, c: 0,
+                                               d: rect.height / 173, tx: rect.minX, ty: rect.minY))
+    }
+}
+
 struct WalkControls: View {
     @ObservedObject var walk: WalkModeState
+    @EnvironmentObject private var preferences: Preferences
     let language: Preferences.Language
     @Binding var zoom: Double
     let exit: () -> Void
     let leaveBuilding: () -> Void
     var hotelInterior = false
-
-    @State private var waveAngle = 0.0
 
     private func label(_ key: String) -> String {
         AppLocalization.string(key, language: language)
@@ -1343,15 +1465,6 @@ struct WalkControls: View {
         .help(Text(help))
     }
 
-    private func waveHand() {
-        withAnimation(.easeInOut(duration: 0.12).repeatCount(6, autoreverses: true)) {
-            waveAngle = 22
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            waveAngle = 0
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             VStack(spacing: spacing) {
@@ -1378,9 +1491,26 @@ struct WalkControls: View {
                                            tooltip("walk.control.jump.tooltip")) { walk.jump() }
                                     .disabled(!WalkFeatureAvailability.jump)
                             } else if row == 1 && column == 2 {
-                                iconButton("hand.wave.fill", label("walk.control.wave"),
-                                           tooltip("walk.control.wave.tooltip")) { waveHand() }
-                                    .rotationEffect(.degrees(waveAngle))
+                                Button {
+                                    walk.callFavoriteHorse(preferences.favoriteHorseID)
+                                    walk.requestInputFocus()
+                                } label: {
+                                    ZStack {
+                                        WalkWhistleShape()
+                                            .fill(preferences.favoriteHorseID == nil ? Color.clear : Color.primary.opacity(0.35))
+                                        WalkWhistleShape().stroke(Color.primary, lineWidth: 1)
+                                        WalkWhistleDetails().stroke(Color.primary, lineWidth: 1)
+                                    }
+                                    .frame(width: 23, height: 15)
+                                    .frame(width: buttonWidth, height: buttonHeight)
+                                    .contentShape(Rectangle())
+                                }
+                                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(label("horse.whistle"))
+                                .accessibilityHint(tooltip("horse.whistle"))
+                                .help(Text(tooltip("horse.whistle")))
+                                .disabled(preferences.favoriteHorseID == nil || indoors || walk.mountedHorse != nil)
                             } else {
                                 Color.clear.frame(width: buttonWidth, height: buttonHeight).accessibilityHidden(true)
                             }

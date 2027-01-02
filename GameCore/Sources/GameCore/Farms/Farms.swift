@@ -53,6 +53,7 @@ extension GameEngine {
             let person = world.people[i]
             guard !person.isDead, let job = person.job, job.kind == .farm,
                   job.divineFarm == nil, !job.finished,
+                  person.workErrand == nil,
                   let journey = person.journey, journey.purpose == .workplace,
                   !delayedBySlip(person), journey.next > 0, journey.next <= journey.points.count,
                   let building = world.buildings.first(where: { $0.id == job.buildingID }),

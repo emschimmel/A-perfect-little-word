@@ -37,6 +37,12 @@ extension World {
         var option: Option? {
             switch storage { case let .value(_, _, _, option, _): return option }
         }
+        var interest: OrdinaryWorkPlan.Interest {
+            switch storage { case let .value(_, interest, _, _, _): return interest }
+        }
+        var decision: QueenStrictness? {
+            switch storage { case let .value(_, _, decision, _, _): return decision }
+        }
         var projectID: ID? {
             get {
                 switch storage { case let .value(_, _, _, _, projectID): return projectID }
@@ -90,10 +96,7 @@ extension GameEngine {
             return nil
         }
         if let plan = world.queenFarmPlan, let projectID = plan.projectID,
-           let project = world.constructionProject(id: projectID),
-           plan.context.strictness == world.strictness,
-           plan.context.queenMood == world.resolvedQueenMood(),
-           plan.context.queenGoodMood == world.queenGoodMood {
+           let project = world.constructionProject(id: projectID) {
             guard !world.people.contains(where: {
                 !$0.isDead && $0.job?.kind == .builder && $0.job?.finished == false &&
                     $0.job?.buildingID == projectID && $0.job?.divineConstruction != nil
@@ -101,6 +104,43 @@ extension GameEngine {
             let builders = farmPlanBuilders(at: project.building.position,
                 targetLevel: project.targetLevel, isNew: project.isNew, prohibitions: prohibitions,
                 requiresPayment: project.needsRestartPayment)
+            // D-945: reconsider this project's leading interest when its
+            // eligible builders or their household influences change. The
+            // already paid project remains available to ordinary planning.
+            let previousBuilders = plan.context.participants.filter {
+                plan.option?.builderIDs.contains($0.id) == true
+            }
+            let changed = previousBuilders != builders ||
+                plan.context.strictness != world.strictness ||
+                plan.context.queenMood != world.resolvedQueenMood() ||
+                plan.context.queenGoodMood != world.queenGoodMood
+            if changed {
+                var context = plan.context
+                context.participants = builders
+                context.strictness = world.strictness
+                context.queenMood = world.resolvedQueenMood()
+                context.queenGoodMood = world.queenGoodMood
+                var option = plan.option
+                option?.builderIDs = builders.map(\.id)
+                if builders.isEmpty {
+                    world.queenFarmPlan = .init(context: context, interest: plan.interest,
+                                                decision: plan.decision, option: option, projectID: projectID)
+                    return nil
+                }
+                let total = builders.reduce(0.0) { $0 + Double($1.skill) }
+                let village = builders.reduce(0.0) { $0 + Double($1.skill) * $1.influence.village } / total
+                let household = builders.reduce(0.0) { $0 + Double($1.skill) * $1.influence.household } / total
+                let roll = world.rng.nextUnit()
+                let interest: World.OrdinaryWorkPlan.Interest =
+                    roll < village ? .village : (roll < village + household ? .household : .queen)
+                let decision = interest == .queen ? queenDecisionStrictness() : nil
+                world.queenFarmPlan = .init(context: context, interest: interest,
+                                            decision: decision, option: option, projectID: projectID)
+            }
+            guard let current = world.queenFarmPlan, current.interest == .queen,
+                  let decision = current.decision,
+                  [.medium, .moreStrict, .strict, .veryStrict, .extremelyStrict].contains(decision)
+            else { return nil }
             guard let builderID = skillWeightedPerson(builders.map { ($0.id, $0.skill) }) else { return nil }
             if project.needsRestartPayment {
                 var restarted = project

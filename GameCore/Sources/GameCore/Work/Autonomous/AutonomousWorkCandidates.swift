@@ -46,6 +46,7 @@ extension GameEngine {
         foodShortage: Bool = false,
         decisionStrictness: () -> QueenStrictness,
         earlyDepartureMinute: Int? = nil,
+        gatheringObjectsNeeded: Int? = nil,
         fullTaskFeasible: ((World.WorkKind, World.Building?) -> Bool)? = nil,
         isBlocked: ((World.WorkKind, World.Building) -> Bool)? = nil
     ) -> ([AutonomousWorkSelection.Candidate], QueenStrictness?) {
@@ -64,7 +65,8 @@ extension GameEngine {
                 : (isBeginnerFoodWork ? Balance.minimumWorkSkill : skill(person, kind.skill))
             guard level >= Balance.minimumWorkSkill else { continue }
             if let object = kind.objectKind,
-               world.gatherables.filter({ $0.kind == object }).count < Balance.objectsPerWorkday { continue }
+               world.gatherables.filter({ $0.kind == object }).count <
+                    (gatheringObjectsNeeded ?? Balance.objectsPerWorkday) { continue }
             let buildings = world.buildings.filter { building in
                 workplaceType(kind).contains(building.type) &&
                 (kind != .market || building.id == closestMarket(to: house.position)?.id)

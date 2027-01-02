@@ -71,6 +71,15 @@ lifecycle and excess capacity; D-554 confirms extra-coop limits and removal.
 - Eggs do not expire (D-352).
 - Everyone can collect eggs (D-351). Collection timing may be random (D-351).
 - Eggs being brooded by a hen cannot be collected (D-353).
+- A collector takes all available eggs not being brooded or blocked by a hen
+  (D-965). Working adults may use the existing one-hour work errand, including
+  both journeys, and return to work with a full workday (D-956/D-965). Market
+  stallholders do not leave work to collect eggs (D-967). Teachers, pupils
+  and restaurant workers do not interrupt school or work to collect eggs,
+  even on days combining school and restaurant work. Children also collect
+  eggs outside those hours, subject to safe travel and homecoming (D-970).
+  Gatherers receive only the output of objects actually collected, without
+  artificial compensation for the absence (D-968).
 - Collected eggs are free and only while stock lasts. The queen never collects eggs.
 - Each collected egg adds **5 food points** to the collector's house.
 - Collected eggs enter household stock as the eggs subtype; they remain ordinary
@@ -146,10 +155,11 @@ lifecycle and excess capacity; D-554 confirms extra-coop limits and removal.
   their actual arrival time; exact simultaneous arrivals use a saved seeded
   random order (D-478). Each adult may visit each coop at most once per
   in-game day at a randomly selected time from 07:00 inclusive to 18:00 exclusive
-  (D-471/D-476). Each adult independently has a seeded 50% chance per day per
-  coop of being selected (D-473). If busy at that time, the
-  adult waits until their activity ends and visits only if they can still
-  return home by the evening meal; otherwise the visit is skipped (D-472).
+  (D-471/D-476). Each adult or child independently has a seeded 50% chance per
+  day per coop of being selected (D-473/D-970). If busy at that time, the
+  resident normally waits until their activity ends and visits only if they can
+  still return home by the evening meal (D-472); a feasible work errand is an
+  exception (D-965). Otherwise the visit is skipped.
 - Groups: animals normally forage in groups of up to three (rooster, hens and
   chicks all count); a group of two or one is also a group. A hen and all her
   chicks always form one group, including when their family exceeds three

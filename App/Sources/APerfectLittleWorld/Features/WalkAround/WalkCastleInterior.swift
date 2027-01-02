@@ -3,6 +3,53 @@ import SceneKit
 import SwiftUI
 import GameCore
 
+enum WalkCastlePortal {
+    enum Destination: Equatable {
+        case place(CastlePlace)
+        case outside
+    }
+
+    static func crossed(from: SCNVector3, to: SCNVector3, root: SCNNode,
+                        place: CastlePlace, obstacles: [WalkInteriorBounds]) -> Destination? {
+        var portals: [(SCNNode, Destination)] = CastleRooms.links(place).compactMap { link in
+            guard let node = root.childNode(withName: "select:\(link.target.key)", recursively: false) else {
+                return nil
+            }
+            return (node, .place(link.target))
+        }
+        if place == .courtyard,
+           let gate = root.childNode(withName: "castleCourtyardExit", recursively: false) {
+            portals.append((gate, .outside))
+        }
+        for (portal, destination) in portals {
+            let start = portal.convertPosition(from, from: root)
+            let end = portal.convertPosition(to, from: root)
+            let steps = portal.childNodes.filter {
+                $0.name == "ascendingStairStep" || $0.name == "descendingStairStep"
+            }
+            let threshold = max(CGFloat(0.57), steps.map {
+                CGFloat($0.position.z + $0.boundingBox.max.z) + 0.16
+            }.max() ?? 0)
+            guard start.z > threshold, end.z <= threshold else { continue }
+            let fraction = (start.z - threshold) / (start.z - end.z)
+            let crossingX = start.x + (end.x - start.x) * fraction
+            let halfWidth: CGFloat = destination == .outside ? 1.26 : 0.5
+            guard abs(crossingX) <= halfWidth else { continue }
+            let blocked = obstacles.contains { obstacle in
+                guard obstacle.contains(x: to.x, z: to.z, radius: 0.14) else { return false }
+                var node = obstacle.node
+                while let current = node {
+                    if current === portal { return false }
+                    node = current.parent
+                }
+                return true
+            }
+            if !blocked { return destination }
+        }
+        return nil
+    }
+}
+
 /// Walk presentation of the castle's decided room graph. Room identity,
 /// queen/jester room and worker occupancy come only from the current snapshot.
 struct WalkCastleInteriorScene: NSViewRepresentable {
@@ -95,6 +142,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     private var pitch: CGFloat = 0
     private var obstacles: [WalkInteriorBounds] = []
     private var inputEnabled = true
+    private var transitionPending = false
     private var seat: WalkSeat?
     private var carriageIsParked = false
     private let heldKeys = WalkHeldKeys()
@@ -127,6 +175,7 @@ final class WalkCastleInteriorSceneView: SCNView {
         self.inputEnabled = canWalk
         if !canWalk { heldKeys.stop(); lookDrag.cancel(); stablePetting.stop() }
         let place: CastlePlace = showingStable ? .stable : (showingCourtyard ? .courtyard : .room(room))
+        if currentPlace != place { transitionPending = false }
         let fingerprint = WalkSceneFingerprint.castle(
             snapshot: snapshot, place: place.key, title: roomTitle + "\u{0}" + language.rawValue, style: style)
 
@@ -264,7 +313,7 @@ final class WalkCastleInteriorSceneView: SCNView {
     }
 
     private func step(_ direction: WalkModeState.Direction, elapsedSeconds: TimeInterval) {
-        guard inputEnabled, !stablePetting.isActive, seat == nil else { return }
+        guard inputEnabled, !transitionPending, !stablePetting.isActive, seat == nil else { return }
         switch direction {
         case .left:
             yaw += .pi / 24
@@ -277,6 +326,17 @@ final class WalkCastleInteriorSceneView: SCNView {
             for point in WalkMovement.positions(fromX: position.x, fromZ: position.z, yaw: yaw,
                                                 direction: direction, elapsedSeconds: elapsedSeconds,
                                                 indoors: currentPlace != .courtyard && currentPlace != .room(.balcony)) {
+                if let root = scene?.rootNode, let place = currentPlace,
+                   let destination = WalkCastlePortal.crossed(
+                    from: position, to: point, root: root, place: place, obstacles: obstacles) {
+                    heldKeys.stop()
+                    transitionPending = true
+                    switch destination {
+                    case .place(let target): onNavigate?(target)
+                    case .outside: onLeaveCastle?()
+                    }
+                    return
+                }
                 guard point.x >= -5.35 && point.x <= 5.35 &&
                       point.z >= -3.35 && point.z <= 3.35 &&
                       !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else {

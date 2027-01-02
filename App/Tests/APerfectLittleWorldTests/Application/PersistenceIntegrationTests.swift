@@ -3,12 +3,54 @@ import AppKit
 import Testing
 import GameCore
 import Persistence
+import Shared
 @testable import APerfectLittleWorld
 
 @Suite(.serialized) struct PersistenceIntegrationTests {
     private func root() -> URL {
         URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("App/.integration-\(UUID().uuidString)")
+    }
+
+    @MainActor @Test func newGameKeepsChosenNameAndDifficultyAcrossReload() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let controller = EngineController(seed: 123, saveRoot: dir)
+        let oldID = try #require(controller.activeGameID)
+        let oldName = try #require(controller.snapshot.villageName)
+        let config = try GameConfig.loadBundled()
+        var created: [(id: String, name: String, difficulty: String)] = []
+        for difficulty in ["laag", "middel", "hoog"] {
+            let suggestion = try #require(controller.suggestedNewGame())
+            let chosenName = difficulty == "middel" ? "Eigen Dorp 2" : suggestion.name
+            #expect(controller.createGame(seed: suggestion.seed, difficulty: difficulty, villageName: chosenName))
+            let id = try #require(controller.activeGameID)
+            #expect(controller.snapshot.villageName == chosenName)
+            #expect(controller.snapshot.houses.count == config.resolvedDifficulty(difficulty).startHouses)
+            #expect(controller.games.first(where: { $0.id == id })?.difficulty == difficulty)
+            created.append((id, chosenName, difficulty))
+        }
+        for game in created {
+            #expect(controller.openGame(id: game.id))
+            #expect(controller.snapshot.villageName == game.name)
+            #expect(controller.games.first(where: { $0.id == game.id })?.difficulty == game.difficulty)
+        }
+        #expect(controller.openGame(id: oldID))
+        #expect(controller.snapshot.villageName == oldName)
+    }
+
+    @MainActor @Test func invalidNewGameNameDoesNotReplaceCurrentGame() throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let controller = EngineController(seed: 123, saveRoot: dir)
+        let oldID = try #require(controller.activeGameID)
+        let oldGames = controller.games
+        #expect(!controller.createGame(seed: 555, difficulty: "hoog", villageName: "  "))
+        #expect(controller.selectionError != nil)
+        #expect(controller.activeGameID == oldID)
+        #expect(controller.games == oldGames)
+        #expect(!controller.createGame(seed: 555, difficulty: "hoog",
+                                      villageName: String(repeating: "x", count: Balance.nameMaximumLength + 1)))
+        #expect(controller.activeGameID == oldID)
+        #expect(controller.games == oldGames)
     }
 
     @MainActor @Test func fairStallNamesSurviveRelaunch() throws {

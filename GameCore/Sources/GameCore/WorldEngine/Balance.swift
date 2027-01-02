@@ -292,7 +292,6 @@ public enum Balance {
     static var chickenNestBoxes = 4 // D-509/D-659
     static var broodyChance = 0.10
     static var broodDays = 3
-    static var eggsPerCollection = 4
     static var eggFood = 5
 
     // Grid movement (D-370, D-392, D-595, D-774)

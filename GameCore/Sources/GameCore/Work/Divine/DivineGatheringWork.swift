@@ -243,12 +243,22 @@ extension GameEngine {
         guard let index = world.gatherables.firstIndex(where: { $0.id == id }),
               let kind = job.kind.objectKind,
               world.gatherables[index].kind == kind else { return false }
+        let prior = world.people[i].sameDayGatheringDay == world.day
+            ? (world.people[i].sameDayGatheringCount ?? 0)
+            : (world.people[i].sameDayGatheringDay == nil ? max(0, world.people[i].collectedToday) : 0)
+        let (dailyCount, overflow) = prior.addingReportingOverflow(1)
+        guard prior >= 0, !overflow else {
+            world.simulationError = "Invalid daily gathering count for resident \(world.people[i].id)."
+            return false
+        }
         guard carryFruit(from: kind == .tree ? world.gatherables[index].fruitTree : nil, by: i) else {
             world.simulationError = "Cannot record gathered fruit for resident \(world.people[i].id)."
             return false
         }
         removeGatherable(at: index)
         world.people[i].collectedToday += 1
+        world.people[i].sameDayGatheringDay = world.day
+        world.people[i].sameDayGatheringCount = dailyCount
         world.people[i].collectedKind = kind
         world.people[i].workedToday = true
         recordFarmSettlementWork(i, job: job, qualifies: true)

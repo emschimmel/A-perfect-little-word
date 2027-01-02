@@ -26,6 +26,9 @@ This is a specification, not an implemented feature.
 - Settings contains **New Game** and **Saved Games**. Starting a new game
   requires confirmation and creates a separate fresh game. The existing game
   remains available for later resumption; it is not overwritten (D-210).
+- The new-game popup presents an editable suggested village name and the
+  difficulty together, with Start and Cancel actions. The default difficulty
+  comes from the shared game configuration.
 - On successful creation, reset all settings and transient UI state to defaults
   **except the selected language**. This includes friendly queen strictness,
   1× speed, event filters, event popup subscriptions and per-type severity

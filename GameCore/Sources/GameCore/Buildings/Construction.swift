@@ -432,9 +432,11 @@ extension GameEngine {
     }
 
     func prepareConstruction(for worker: World.Person, housingOnly: Bool = false,
-                             farmOnly: Bool = false) -> World.ConstructionProject? {
+                             farmOnly: Bool = false,
+                             reachability: ((GridPoint) -> Bool)? = nil) -> World.ConstructionProject? {
         guard let home = world.houses.first(where: { $0.id == worker.homeID }) else { return nil }
         func reachable(_ position: GridPoint) -> Bool {
+            if let reachability { return reachability(position) }
             guard let outward = residentTravelMinutes(from: home.position, to: position,
                                                       departingAt: departureMinute),
                   outward <= Double(Balance.workStartMinute - departureMinute) else { return false }
@@ -717,7 +719,7 @@ extension GameEngine {
                     !returningMarketSeller($0) && !returningVisitorOrder($0)
             }.sorted { $0.id < $1.id }
             for person in residents {
-                if person.kind == .child, householdHasLearningFood(home) {
+                if person.kind == .child {
                     let schools = world.buildings.filter { $0.type == .school }.sorted { $0.id < $1.id }
                     if let school = schools.first, !schools.contains(where: {
                         canReach(home.position, $0.position, school: true)

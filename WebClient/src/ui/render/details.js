@@ -1,5 +1,6 @@
 import { el } from '../dom.js';
-import { buildingStatusName, buildingTypeName, esc, farmTypeKeys, farmTypeName, posText, resourceAmountsText, resourceKeys, skillName, t } from '../format.js';
+import { buildingDuration, coopCard, durationText, houseDuration, productionText } from './cards.js';
+import { activityName, buildingStatusName, buildingTypeName, esc, farmTypeKeys, farmTypeName, fmtDecimal, fmtPercent, posText, resourceAmountsText, resourceKeys, skillName, t } from '../format.js';
 
 function kv(label, value) {
   return `<div class="stat"><div class="label">${esc(label)}</div><div class="value small">${esc(value ?? '-')}</div></div>`;
@@ -50,6 +51,21 @@ function appearanceBlock(kind, entity) {
 
 const NA = () => t('detail.value.unavailable');
 const GATHERABLE_RESOURCE = { tree: 'wood', iron: 'iron', stone: 'stone', plant: 'food', wildAnimal: 'food' };
+const yesNo = (value) => value == null ? NA() : t(value ? 'answer.yes' : 'answer.no');
+
+function farmStock(building) {
+  if (building.farmStock == null) return NA();
+  const contents = (building.farmFoodInventory?.amounts || [])
+    .filter((item) => item.quantity > 0)
+    .map((item) => `${t(`food.kind.${item.kind}`)} ${item.quantity}`);
+  const total = `${building.farmStock} ${t('resource.food')}`;
+  return contents.length ? `${contents.join(' · ')} — ${total}` : total;
+}
+
+function names(ids, snapshot) {
+  if (!Array.isArray(ids)) return NA();
+  return ids.map((id) => (snapshot.workers || []).find((w) => String(w.id) === String(id))?.name ?? `#${id}`).join(', ') || NA();
+}
 
 function editableName(kind, id, name, extra = '') {
   return `<h3><span class="editable-name" tabindex="0" role="button" title="${esc(t('action.rename'))}" data-rename="${kind}" data-id="${esc(id)}"${extra}>${esc(name)}</span></h3>`;
@@ -71,9 +87,40 @@ function riskControl(h) {
     </div>`;
 }
 
+function workerRows(ids, snapshot) {
+  return ids.map((id) => {
+    const worker = (snapshot.workers || []).find((w) => String(w.id) === String(id));
+    if (!worker) return `<div class="subtle">#${esc(id)} · ${esc(NA())}</div>`;
+    const disabled = worker.isDead || (worker.position == null && worker.insideBuildingID == null);
+    const location = worker.position ? posText(worker) :
+      snapshot.houses?.find((h) => String(h.id) === String(worker.insideBuildingID))?.name ??
+      snapshot.buildings?.find((b) => String(b.id) === String(worker.insideBuildingID))?.name ??
+      (worker.insideBuildingID != null && String(snapshot.castle?.id) === String(worker.insideBuildingID) ? snapshot.castle.name : NA());
+    return `<div class="row"><button class="secondary" data-action="open-entity" data-kind="worker" data-id="${esc(id)}" ${disabled ? 'disabled' : ''}>${esc(worker.name)}</button>
+      <span>${esc(activityName(worker.activity))}</span><span class="subtle">${esc(location)}</span></div>`;
+  }).join('');
+}
+
+function marketStalls(market, snapshot) {
+  if (!market) return '';
+  const rows = (market.stalls || []).map((stall) => {
+    const seller = stall.sellerID == null ? null : (snapshot.workers || []).find((worker) => String(worker.id) === String(stall.sellerID));
+    const label = seller?.name ?? (stall.sellerID == null ? '—' : `#${stall.sellerID}`);
+    const canFollow = seller && !seller.isDead && (seller.position != null || seller.insideBuildingID != null);
+    const sellerCell = canFollow
+      ? `<button class="secondary" data-action="open-entity" data-kind="worker" data-id="${esc(seller.id)}">${esc(label)}</button>`
+      : esc(label);
+    const item = stall.item == null ? '—' : t(resourceKeys[stall.item] || stall.item);
+    return `<tr><td>${esc(stall.index + 1)}</td><td>${sellerCell}</td><td>${esc(item)}</td><td>${esc(stall.price ?? '—')}</td></tr>`;
+  }).join('');
+  return `<div style="margin-top:10px;"><strong>${esc(t('market.stalls.title'))}</strong>
+    <table><thead><tr><th>#</th><th>${esc(t('market.table.seller'))}</th><th>${esc(t('market.table.item'))}</th><th>${esc(t('market.table.price'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
 export function renderDetails(snapshot, selection) {
   const box = el.details;
   if (!box) return;
+  if (el.detailPanel) el.detailPanel.hidden = !snapshot || !selection;
   if (!snapshot || !selection) {
     box.innerHTML = `<div class="subtle">${esc(t(snapshot ? 'web.detail.empty' : 'web.game.none'))}</div>`;
     return;
@@ -105,11 +152,14 @@ export function renderDetails(snapshot, selection) {
   if (kind === 'building') {
     const b = (s.buildings || []).find((x) => String(x.id) === String(id));
     if (!b) return void (box.innerHTML = missing());
+    if (b.type === 'chickenCoop') return renderDetails(snapshot, { kind: 'coop', id });
     const isFarm = b.type === 'farmPlants' || b.type === 'farmAnimals';
+    const market = (s.markets || []).find((m) => String(m.buildingID) === String(b.id));
+    const school = String(s.school?.buildingID) === String(b.id) ? s.school : null;
     const farmSelect = isFarm ? `
       <div class="row" style="margin-top:10px;">
         <label class="subtle" for="detail-farm-type">${esc(t('farm.type.fieldLabel'))}</label>
-        <select id="detail-farm-type" data-action="farm-type" data-id="${esc(b.id)}" data-testid="farm-type">
+        <select id="detail-farm-type" data-action="farm-type" data-id="${esc(b.id)}" data-testid="farm-type" ${b.farmType == null ? 'disabled' : ''}>
           ${b.farmType == null || !Object.hasOwn(farmTypeKeys, b.farmType) ? `<option value="" selected>${esc(farmTypeName(b.farmType))}</option>` : ''}
           ${Object.entries(farmTypeKeys).map(([type, key]) => `<option value="${type}" ${b.farmType === type ? 'selected' : ''}>${esc(t(key))}</option>`).join('')}
         </select>
@@ -118,14 +168,28 @@ export function renderDetails(snapshot, selection) {
       ${head(editableName('building', b.id, b.name || buildingTypeName(b.type)), buildingTypeName(b.type))}
       <div class="overview-grid">
         ${kv(t('workplace.card.level'), b.level ?? NA())}
+        ${isFarm ? '' : kv(t('workplace.detail.duration'), durationText(buildingDuration(b, s)))}
         ${kv(t('building.detail.status'), buildingStatusName(b.status))}
-        ${kv(t('nav.workers'), (b.assignedWorkerIDs || []).length)}
+        ${kv(t('nav.workers'), `${(b.assignedWorkerIDs || []).length} / ${b.workerCapacity ?? NA()}`)}
         ${isFarm ? kv(t('farm.type.fieldLabel'), farmTypeName(b.farmType)) : ''}
-        ${kv(t('workplace.output.today'), resourceAmountsText(b.producedToday) || NA())}
-        ${kv(t('house.card.stock'), resourceAmountsText(b.inventory) || NA())}
+        ${kv(t('workplace.output.today'), productionText(b.producedToday))}
+        ${isFarm ? kv(t('farm.detail.stock'), farmStock(b)) : ''}
+        ${isFarm ? kv(t('farm.card.idleDays'), b.consecutiveIdleDays ?? NA()) : ''}
+        ${isFarm ? kv(t('farm.work.today'), b.hasWorkedToday == null ? NA() : t(b.hasWorkedToday ? 'farm.care.doneToday' : 'farm.care.pendingToday')) : ''}
+        ${b.upgradeProgress == null ? '' : kv(t('building.upgrade.progress'), fmtPercent(b.upgradeProgress, 0))}
+        ${b.upgradeTargetLevel == null ? '' : kv(t('building.upgrade.target'), b.upgradeTargetLevel)}
+        ${market ? kv(t('market.status.open'), yesNo(market.isOpen)) : ''}
+        ${market ? kv(t('market.prices.title'), Array.isArray(market.prices) ? market.prices.map((p) => `${t(resourceKeys[p.item] || p.item)}: ${p.price}`).join(', ') || t('market.prices.empty') : NA()) : ''}
         ${kv(t('web.field.position'), posText(b))}
       </div>
       ${farmSelect}
+      <div style="margin-top:10px;"><strong>${esc(t('building.workers.assigned'))}</strong>
+        ${workerRows(b.assignedWorkerIDs || [], s) || `<div class="subtle">${esc(t('workplace.card.noWorkers'))}</div>`}</div>
+      ${school ? `<div style="margin-top:10px;">${kv(t('school.session.status'), yesNo(school.isInSession))}
+        ${kv(t('school.staff.teachers'), names(school.teacherIDs, s))}
+        ${kv(t('school.students'), names(school.pupilIDs, s))}
+        ${kv(t('school.playground.people'), names(school.playgroundIDs, s))}</div>` : ''}
+      ${marketStalls(market, s)}
       ${appearanceBlock('building', b)}`;
     return;
   }
@@ -134,6 +198,7 @@ export function renderDetails(snapshot, selection) {
     const h = (s.houses || []).find((x) => String(x.id) === String(id));
     if (!h) return void (box.innerHTML = missing());
     const houseCats = (s.animals || []).filter((a) => a.kind === 'cat' && String(a.homeID) === String(h.id));
+    const catCount = h.catCount ?? houseCats.length;
     const catRows = houseCats.map((c) => `
       <div class="row" style="margin-top:6px;">
         <span class="editable-name" tabindex="0" role="button" data-rename="cat" data-id="${esc(c.id)}" data-testid="cat-rename">${esc(c.name || c.id)}</span>
@@ -143,18 +208,29 @@ export function renderDetails(snapshot, selection) {
       ${head(editableName('house', h.id, h.name || String(h.id)), buildingTypeName('house'))}
       <div class="overview-grid">
         ${kv(t('house.card.level'), h.level ?? NA())}
+        ${kv(t('house.detail.duration'), durationText(houseDuration(h)))}
         ${kv(t('house.card.residents'), list(h.residentNames, NA()))}
+        ${kv(t('house.detail.capacity'), h.capacity == null ? NA() : `${(h.residentIDs || []).length} / ${h.capacity}`)}
         ${kv(t('house.card.budget'), h.householdBudget ?? NA())}
         ${kv(t('house.tax.perDay'), h.taxPerDay ?? NA())}
-        ${kv(t('house.card.stock'), resourceAmountsText(h.inventory) || NA())}
+        ${kv(t('house.card.stock'), Array.isArray(h.inventory) ? resourceAmountsText(h.inventory) || t('inventory.empty') : NA())}
+        ${kv(t('house.hunger.warning'), yesNo(h.isStarving))}
+        ${kv(t('house.output.today'), productionText(h.collectedToday))}
+        ${kv(t('house.detail.risk'), h.effectiveRisk == null ? NA() : fmtDecimal(h.effectiveRisk))}
         ${kv(t('web.field.position'), posText(h))}
       </div>
+      <div style="margin-top:10px;"><strong>${esc(t('house.detail.residents'))}</strong>
+        ${workerRows(h.residentIDs || [], s) || `<div class="subtle">${esc(t('house.detail.noResidents'))}</div>`}</div>
       ${riskControl(h)}
       ${appearanceBlock('house', h)}
+      <div class="row" style="margin-top:10px;">
+        <button class="secondary" data-action="house-storage" data-house-id="${esc(h.id)}" data-storage="chest" ${h.visitorHouseStock ? '' : 'disabled'}>${esc(t('walk.storage.chest'))}</button>
+        <button class="secondary" data-action="house-storage" data-house-id="${esc(h.id)}" data-storage="fridge" ${h.visitorHouseStock ? '' : 'disabled'}>${esc(t('walk.storage.fridge'))}</button>
+      </div>
       <div style="margin-top:10px;">
         <div class="subtle"><strong>${esc(t('house.card.cats'))}</strong></div>
         ${catRows || `<div class="subtle">${esc(NA())}</div>`}
-        <div class="row" style="margin-top:8px;"><button class="secondary" data-action="add-cat" data-house-id="${esc(h.id)}" data-testid="house-add-cat">${esc(t('action.addCat'))}</button></div>
+        <div class="row" style="margin-top:8px;"><button class="secondary" data-action="add-cat" data-house-id="${esc(h.id)}" data-testid="house-add-cat" ${catCount >= 5 ? 'disabled' : ''}>${esc(t('action.addCat'))}</button></div>
       </div>`;
     return;
   }
@@ -221,25 +297,7 @@ export function renderDetails(snapshot, selection) {
   if (kind === 'coop') {
     const c = (s.coops || []).find((x) => String(x.id) === String(id) || String(x.buildingID) === String(id));
     if (!c) return void (box.innerHTML = `<div class="subtle">${esc(t('coop.error.missing'))}</div>`);
-    const coopID = c.buildingID ?? c.id;
-    const animals = c.animals || [];
-    const rows = animals.map((a) => {
-      const k = a.kind === 'rooster' || a.isRooster ? 'rooster' : a.kind === 'chick' || a.isChick ? 'chick' : 'hen';
-      return `<div class="row" style="margin-top:6px;">
-        <span class="editable-name" tabindex="0" role="button" data-rename="coop-animal" data-coop-id="${esc(coopID)}" data-id="${esc(a.id)}" data-testid="coop-animal-rename">${esc(a.name || a.id)}</span>
-        <span class="subtle">${esc(t(`coop.list.${k}`))}</span>
-        <button class="close-circle" data-action="remove-coop-animal" data-coop-id="${esc(coopID)}" data-animal-id="${esc(a.id)}" data-animal-name="${esc(a.name || '')}" aria-label="${esc(t('action.remove'))}">✕</button>
-      </div>`;
-    }).join('');
-    box.innerHTML = `${head(`<h3>${esc(c.name || buildingTypeName('chickenCoop'))}</h3>`, t('building.type.coop'))}
-      <div class="overview-grid">${kv(t('coop.animals.title'), animals.length)}${kv(t('coop.eggs.laidToday'), c.eggsLaidToday ?? 0)}${kv(t('coop.eggs.uncollected'), c.eggsUncollected ?? 0)}${kv(t('coop.eggs.incubating'), c.eggsIncubating ?? 0)}${kv(t('resource.food'), c.foodStock ?? NA())}</div>
-      <div style="margin-top:10px;"><div class="subtle"><strong>${esc(t('coop.animals.title'))}</strong></div>${rows || `<div class="subtle">${esc(t('coop.animals.empty'))}</div>`}
-        <div class="row" style="margin-top:10px;">
-          <button class="secondary small-btn" data-action="add-coop-hen" data-coop-id="${esc(coopID)}" data-testid="coop-add-hen">${esc(t('action.addHen'))}</button>
-          <button class="secondary small-btn" data-action="add-coop-rooster" data-coop-id="${esc(coopID)}" data-testid="coop-add-rooster">${esc(t('action.addRooster'))}</button>
-          <button class="danger small-btn" data-action="remove-coop" data-coop-id="${esc(coopID)}" data-testid="coop-delete">${esc(t('action.removeCoop'))}</button>
-        </div>
-      </div>`;
+    box.innerHTML = coopCard(c, s, c === s.coops[0], true);
     return;
   }
 

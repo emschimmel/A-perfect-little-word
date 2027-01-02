@@ -188,7 +188,16 @@ extension World {
         var carriedVisitorGifts: [VisitorItem]? = nil
         var collectedToday = 0
         var collectedKind: WorkRules.ObjectKind? = nil
+        // D-971/D-62: independent of the current job, whose counter can be
+        // reset after its output has been delivered and settled.
+        var sameDayGatheringDay: Int? = nil
+        var sameDayGatheringCount: Int? = nil
         var workedToday = false
+        // D-971: persist the last attempted option set so reload and unchanged
+        // opportunities cannot repeatedly reroll the same replacement.
+        var sameDayWorkReplanDay: Int? = nil
+        var sameDayWorkReplanOptions: [String]? = nil
+        var sameDayWorkReplanPreviousKind: WorkKind? = nil
         var restaurantWorkedDay: Int? = nil
         var earnedToday: Int? = 0
         var earnedYesterday: Int? = nil

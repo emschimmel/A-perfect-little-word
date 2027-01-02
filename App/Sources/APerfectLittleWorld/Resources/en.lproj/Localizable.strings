@@ -491,6 +491,7 @@
 "chat.settings.notSelected" = "Not selected";
 "craft.error.materialCount" = "Not enough material; 10 units are required.";
 "action.newGame" = "New game";
+"games.new.start" = "Start";
 "games.new.confirm" = "Start a new game?";
 "games.new.menu" = "New game…";
 "workplace.workers.empty" = "No assigned workers";
@@ -1438,6 +1439,10 @@
 "map.phone.resUnavailable" = "The telephone booth or resident is no longer available.";
 "map.close" = "Close";
 "walk.meadow.pet" = "Pet";
+"horse.fav.set" = "Mark %@ as favourite";
+"horse.fav.clear" = "Remove %@ from favourites";
+"horse.sendHome" = "Send home";
+"horse.whistle" = "Call favourite horse";
 "walk.meadow.brush" = "Brush";
 "walk.meadow.petted" = "You pet %@.";
 "walk.meadow.brushed" = "You brush %@.";

@@ -405,9 +405,10 @@ extension GameEngine {
     }
 
     func scheduleCoopCollections(_ c: Int, futureOnly: Bool) {
-        let adults = world.people.filter { !$0.isDead && $0.kind == .adult && $0.homeID != nil }.map(\.id).sorted()
+        // D-970: children and adults get the same independent attempt.
+        let residents = world.people.filter { !$0.isDead && $0.homeID != nil }.map(\.id).sorted()
         var stream = animalRNG(world.coops[c].buildingID, 8)
-        world.coops[c].collections = adults.compactMap { id in
+        world.coops[c].collections = residents.compactMap { id in
             guard stream.nextUnit() < 0.5 else { return nil }
             let minute = Int.random(in: Balance.workStartMinute..<Balance.dinnerMinute, using: &stream)
             guard !futureOnly || minute > world.minute else { return nil }

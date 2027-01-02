@@ -27,6 +27,7 @@ export const el = {
   eventSeverity: $('event-severity'),
   eventType: $('event-type'),
   details: $('details'),
+  detailPanel: $('map-detail-panel'),
   generalRisk: $('general-risk'),
   hideDeadWorkers: $('hide-dead-workers'),
   addCoop: $('add-coop'),

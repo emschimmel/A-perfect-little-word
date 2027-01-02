@@ -647,6 +647,15 @@ public struct World: Codable, Sendable {
                 guard !usedBuildingNames.contains(names[index].lowercased()) else { return false }
                 return sex.map { PersonNames.names(for: $0).contains(names[index]) } ?? true
             }
+            if eligible.isEmpty {
+                for candidateSex in sex.map({ [$0] }) ?? [.female, .male] {
+                    if let picked = PersonNames.pick(sex: candidateSex, used: usedBuildingNames, rng: &random) {
+                        usedBuildingNames.insert(picked.lowercased())
+                        return picked
+                    }
+                }
+                preconditionFailure("No unique starter name is available")
+            }
             let index = eligible[Int.random(in: eligible.indices, using: &random)]
             let picked = names.remove(at: index)
             usedBuildingNames.insert(picked.lowercased())
@@ -666,10 +675,32 @@ public struct World: Codable, Sendable {
         usedBuildingNames.insert(villageName.lowercased())
         let queenName = name(sex: .female)
         let main = Building(id: allocateID(), name: buildingName(.main), type: .main, position: StarterLayout.main)
-        let houseCount = min(max(2, start.startHouses), StarterLayout.houses.count)
+        let positions = [StarterLayout.school, StarterLayout.woodOffice, StarterLayout.ironOffice,
+                         StarterLayout.stoneOffice, StarterLayout.huntingOffice]
+        var objectOccupied = StarterLayout.starterRoads.union(StarterLayout.starterSquareCells)
+            .union(StarterLayout.starterFootpaths).union(StarterLayout.waterCells)
+            .union(StarterLayout.castleBuffer(around: main.position))
+            .union([main.position, StarterLayout.coop] + StarterLayout.houses + positions)
+        guard let stationSite = TrainStationLayout.site(
+            squareCells: StarterLayout.starterSquareCells,
+            roads: StarterLayout.starterRoads,
+            occupied: objectOccupied
+        ) else {
+            preconditionFailure("Starter village has no safe train-station site")
+        }
+        objectOccupied.formUnion(stationSite.roadExtension)
+        objectOccupied.insert(stationSite.position)
+        let additionalHousePositions = StarterLayout.buildingPositions(
+            roads: StarterLayout.starterRoads.union(stationSite.roadExtension),
+            occupied: objectOccupied
+        )
+        let extraHouseCount = max(2, start.startHouses) - StarterLayout.houses.count
+        let housePositions = StarterLayout.houses + Array(additionalHousePositions.prefix(extraHouseCount))
+        let invalidStarterHousing = additionalHousePositions.count < extraHouseCount
+        let missingExtraOccupations = extraHouseCount > 0 && start.extraHouseRandomOccupations.isEmpty
+        objectOccupied.formUnion(housePositions)
         var houses: [House] = []
-        for index in 1...houseCount {
-            let position = StarterLayout.houses[index - 1]
+        for position in housePositions {
             var house = House(id: allocateID(), name: buildingName(.house), position: position,
                   food: 0,
                   budget: start.startHouseBudget ?? (Balance.starterCoinsPerAdult * Balance.starterHouseCapacity),
@@ -688,8 +719,6 @@ public struct World: Codable, Sendable {
         }
         let types: [BuildingType] = [.school, .woodGathererOffice, .ironGathererOffice,
                                      .stoneGathererOffice, .huntingOffice]
-        let positions = [StarterLayout.school, StarterLayout.woodOffice, StarterLayout.ironOffice,
-                         StarterLayout.stoneOffice, StarterLayout.huntingOffice]
         let buildings = types.enumerated().map { index, type in
             var building = Building(id: allocateID(), name: buildingName(type), type: type, position: positions[index])
             building.level = start.startBuildingLevel
@@ -700,9 +729,12 @@ public struct World: Codable, Sendable {
         var people: [Person] = []
         for house in houses {
             for sex in [Sex.male, .female] {
-                let skill = trades.removeLast()
-                let skills = [SkillLevel(skill: .buildingEfficiency, level: start.startBuildingSkill),
-                              SkillLevel(skill: skill, level: start.startTradeSkill)]
+                let skill = !trades.isEmpty ? trades.removeLast() :
+                    start.extraHouseRandomOccupations.randomElement(using: &random)
+                var skills = [SkillLevel(skill: .buildingEfficiency, level: start.startBuildingSkill)]
+                if let skill, skill != .buildingEfficiency {
+                    skills.append(SkillLevel(skill: skill, level: start.startTradeSkill))
+                }
                 people.append(Person(id: allocateID(), name: name(sex: sex), sex: sex, kind: .adult,
                                      homeID: house.id, skills: skills))
             }
@@ -715,19 +747,6 @@ public struct World: Codable, Sendable {
         var ordinal = 0
         var gatherables: [Gatherable] = []
         var treeRNG = FruitTree.initialRNG(seed: seed)
-        var objectOccupied = StarterLayout.starterRoads.union(StarterLayout.starterSquareCells)
-            .union(StarterLayout.starterFootpaths).union(StarterLayout.waterCells)
-            .union(StarterLayout.castleBuffer(around: main.position))
-            .union([main.position, StarterLayout.coop] + houses.map(\.position) + buildings.map(\.position))
-        guard let stationSite = TrainStationLayout.site(
-            squareCells: StarterLayout.starterSquareCells,
-            roads: StarterLayout.starterRoads,
-            occupied: objectOccupied
-        ) else {
-            preconditionFailure("Starter village has no safe train-station site")
-        }
-        objectOccupied.formUnion(stationSite.roadExtension)
-        objectOccupied.insert(stationSite.position)
         for kind in [WorkRules.ObjectKind.tree, .wildAnimal, .stone, .iron, .plant] {
             for _ in 0..<max(0, start.startObjectsPerKind) {
                 var position: GridPoint
@@ -762,7 +781,7 @@ public struct World: Codable, Sendable {
         self.buildings.append(coop)
         let occupied = StarterLayout.waterCells.union(StarterLayout.starterSquareCells)
             .union(StarterLayout.starterFootpaths).union([main.position] + houses.map(\.position) +
-            self.buildings.map(\.position) + gatherables.map(\.position))
+            self.buildings.map(\.position) + gatherables.map(\.position) + [stationSite.position])
         self.roads = StarterLayout.sorted(StarterLayout.starterRoads.union(stationSite.roadExtension))
         self.squareCells = StarterLayout.sorted(StarterLayout.starterSquareCells)
         self.squareFootpaths = StarterLayout.sorted(StarterLayout.starterFootpaths)
@@ -830,6 +849,11 @@ public struct World: Codable, Sendable {
             self = laidOut
         } else {
             self.simulationError = "Road layout could not create the starter village."
+        }
+        if invalidStarterHousing {
+            self.simulationError = "Not enough road-adjacent space for the configured starter houses."
+        } else if missingExtraOccupations {
+            self.simulationError = "No occupations are configured for the extra starter residents."
         }
     }
 

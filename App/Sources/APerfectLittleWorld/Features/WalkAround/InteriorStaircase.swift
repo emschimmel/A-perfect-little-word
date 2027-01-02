@@ -106,6 +106,25 @@ enum InteriorStaircase {
             segment.position = SCNVector3(x, floor.position.y, z)
             root.addChildNode(segment)
         }
+        let depth: CGFloat = 2
+        let lining: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
+            (left, (near + far) / 2, 0.08, far - near, depth),
+            (right, (near + far) / 2, 0.08, far - near, depth),
+            ((left + right) / 2, near, right - left, 0.08, depth),
+            ((left + right) / 2, far, right - left, 0.08, depth),
+            ((left + right) / 2, (near + far) / 2, right - left, far - near, 0.08)
+        ]
+        for (x, z, width, length, height) in lining {
+            guard let shape = geometry.copy() as? SCNBox else { continue }
+            shape.width = width
+            shape.length = length
+            shape.height = height
+            let segment = SCNNode(geometry: shape)
+            segment.name = "stairwellLining"
+            let top = floor.position.y + geometry.height / 2
+            segment.position = SCNVector3(x, height == depth ? top - depth / 2 : top - depth - height / 2, z)
+            root.addChildNode(segment)
+        }
         floor.removeFromParentNode()
     }
 }

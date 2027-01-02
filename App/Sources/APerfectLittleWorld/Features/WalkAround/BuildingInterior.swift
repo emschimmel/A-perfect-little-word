@@ -502,6 +502,10 @@ struct BuildingInteriorBuilder {
     static func roomDoorCenter(_ index: Int) -> CGFloat {
         CGFloat(index * 4 - 4) + (index == 2 ? -0.2 : 0.9)
     }
+    private static func pupilDeskOffsets(room: Int) -> [Float] {
+        room == 2 ? [0.4, 0.8, 1.2, 1.6] : [-1.55, -1.05, -0.55, -0.05]
+    }
+    private static let pupilDeskRows: [Float] = [-0.55, 0.2, 0.95]
     private static let backWindowCenters: [Float] = [-4, -1.3, 4]
     // Shared by chair geometry and diner placement; independent of house capacity.
     private static let diningSeats: [(x: Float, z: Float)] = [-3.05, -1.15].flatMap { z in
@@ -939,23 +943,23 @@ struct BuildingInteriorBuilder {
                 }
             }
             box(root, "book", 0.4, 0.08, 0.3, x, 0.87, -1.8, "#5b8def")
-            for dx: Float in [-0.9, 0] {
-                for z: Float in [0.05, 0.9] {
+            for dx in Self.pupilDeskOffsets(room: index) {
+                for z in Self.pupilDeskRows {
                     let deskX = x + dx
-                    box(root, "pupilDesk", 0.65, 0.09, 0.42, deskX, 0.55, z, "#d0a578")
-                    for legX: Float in [-0.24, 0.24] {
-                        for legZ: Float in [-0.14, 0.14] {
+                    box(root, "pupilDesk", 0.36, 0.09, 0.36, deskX, 0.55, z, "#d0a578")
+                    for legX: Float in [-0.15, 0.15] {
+                        for legZ: Float in [-0.12, 0.12] {
                             box(root, "pupilDeskLeg", 0.06, 0.52, 0.06, deskX + legX, 0.26, z + legZ, "#98704e")
                         }
                     }
-                    box(root, "pupilChairSeat", 0.42, 0.08, 0.37, deskX, 0.3, z + 0.39, "#bd916a")
-                    box(root, "pupilChairBack", 0.42, 0.42, 0.07, deskX, 0.5, z + 0.56, "#a77a57")
-                    for legX: Float in [-0.15, 0.15] {
-                        for legZ: Float in [-0.13, 0.13] {
-                            box(root, "pupilChairLeg", 0.05, 0.29, 0.05, deskX + legX, 0.145, z + 0.39 + legZ, "#98704e")
+                    box(root, "pupilChairSeat", 0.32, 0.08, 0.28, deskX, 0.3, z + 0.32, "#bd916a")
+                    box(root, "pupilChairBack", 0.32, 0.42, 0.06, deskX, 0.5, z + 0.46, "#a77a57")
+                    for legX: Float in [-0.11, 0.11] {
+                        for legZ: Float in [-0.1, 0.1] {
+                            box(root, "pupilChairLeg", 0.05, 0.29, 0.05, deskX + legX, 0.145, z + 0.32 + legZ, "#98704e")
                         }
                     }
-                    box(root, "pupilBook", 0.3, 0.035, 0.22, deskX, 0.62, z, "#eee3cb")
+                    box(root, "pupilBook", 0.25, 0.035, 0.2, deskX, 0.62, z, "#eee3cb")
                 }
             }
             if index < 2 {
@@ -1160,7 +1164,19 @@ struct BuildingInteriorBuilder {
             group.eulerAngles.y = side < 0 ? 0 : .pi
         } else if isSchool, floor >= 0, person.activity == .studying, let skill = person.studyingSkill,
            let room = Self.schoolSkills[floor].firstIndex(of: skill) {
-            group.position = SCNVector3(Float(room) * 4 - 4 + Float(index % 3) * 0.55 - 0.55, 0, -0.8 + Float(index / 9) * 0.55)
+            let pupils = occupants.filter { $0.activity == .studying && $0.studyingSkill == skill }
+                .sorted { $0.id < $1.id }
+            let seat = pupils.firstIndex { $0.id == person.id } ?? pupils.count
+            let offsets = Self.pupilDeskOffsets(room: room)
+            if seat < offsets.count * Self.pupilDeskRows.count {
+                let x = Float(room * 4 - 4) + offsets[seat / Self.pupilDeskRows.count]
+                let z = Self.pupilDeskRows[seat % Self.pupilDeskRows.count] + 0.32
+                group.position = SCNVector3(x, 0.34, z)
+                group.eulerAngles.y = .pi
+                seatedHeight = 0.34
+            } else {
+                group.position = SCNVector3(Float(room) * 4 - 4, 0, -0.8)
+            }
         } else if showsSleeping(person) {
             let range = bedroomRange(on: floor)
             if let slot = bedroomIndex(for: person), range.contains(slot) {
@@ -1209,7 +1225,7 @@ struct BuildingInteriorBuilder {
         let skin = WorkerFigureAppearance.skinHex(for: person)
         box(group, "body", 0.4, 0.7, 0.3, 0, 0.35, 0, clothing)
         for x: Float in [-0.28, 0.28] {
-            let eating = seatedHeight != nil && x > 0
+            let eating = !isSchool && seatedHeight != nil && x > 0
             let armParent: SCNNode
             if eating {
                 let shoulder = SCNNode()

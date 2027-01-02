@@ -66,7 +66,7 @@ difficulties:
   # Laagste moeilijkheid: gebruikt momenteel de default-waarden.
   laag:
     population:
-      start_houses: 4
+      start_houses: 8
       start_adults_per_house: 2
     world:
       start_farms: 1
@@ -75,7 +75,7 @@ difficulties:
   # Middelste moeilijkheid: voeg hier overrides toe.
   middel:
     population:
-      start_houses: 3
+      start_houses: 5
       start_adults_per_house: 2
     world:
       start_farms: 1
@@ -83,6 +83,9 @@ difficulties:
       start_objects_per_kind: 6
   # Hoogste moeilijkheid: voeg hier overrides toe.
   hoog:
+    population:
+      start_houses: 2
+      start_adults_per_house: 2
     world:
       start_objects_per_kind: 4
 # De kermiswaarden worden bij app-start toegepast. De overige historische
@@ -440,7 +443,6 @@ chicken:
     eggLayChance: 0.33
     broodyChance: 0.1
     broodDays: 3
-    eggsPerCollection: 4
 
 # Katten en muizen.
 

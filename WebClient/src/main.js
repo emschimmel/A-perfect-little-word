@@ -644,7 +644,7 @@ function focusSelection() {
   if (!state.selection || !state.snapshot) return false;
   const sel = state.selection;
   const s = state.snapshot;
-  const lists = { worker: s.workers, building: s.buildings, house: s.houses, animal: s.animals, gatherable: s.gatherables, meadow: s.meadows, coop: (s.coops||[]).map(c=>({id:c.buildingID ?? c.id, position:c.position, gridPosition:c.gridPosition, location:c.location})) };
+  const lists = { worker: s.workers, building: s.buildings, house: s.houses, animal: s.animals, gatherable: s.gatherables, meadow: s.meadows, coop: (s.coops || []).map((c) => (s.buildings || []).find((b) => String(b.id) === String(c.buildingID ?? c.id))).filter(Boolean) };
   let obj = (lists[sel.kind] || []).find((x) => String(x.id) === String(sel.id));
   if (sel.kind === 'castle') obj = s.castle;
   if (sel.kind === 'station') obj = s.trainStation;
@@ -895,7 +895,7 @@ function selectEntity(kind, id) {
 function selectionLabel(sel) {
   if (!sel || !state.snapshot) return '';
   const s = state.snapshot;
-  const lists = { worker: s.workers || [], building: s.buildings || [], house: s.houses || [], animal: s.animals || [], gatherable: s.gatherables || [], meadow: s.meadows || [], coop: (s.coops || []).map((c) => ({ id: c.buildingID ?? c.id, name: c.name })) };
+  const lists = { worker: s.workers || [], building: s.buildings || [], house: s.houses || [], animal: s.animals || [], gatherable: s.gatherables || [], meadow: s.meadows || [], coop: (s.coops || []).map((c) => (s.buildings || []).find((b) => String(b.id) === String(c.buildingID ?? c.id))).filter(Boolean) };
   let obj = (lists[sel.kind] || []).find((x) => String(x.id) === String(sel.id));
   if (sel.kind === 'castle') obj = s.castle;
   if (sel.kind === 'station') obj = s.trainStation ? { name: t('station.train.name') } : null;
@@ -1278,8 +1278,16 @@ function wireDocument() {
     const action = node?.dataset?.action;
     if (action === 'fair-product') void runCommand({ type: 'setFairFoodStallProduct', side: node.dataset.side, product: node.value });
     else if (action === 'castle-strictness') void setStrictness(strictnessLevels[Number(node.value)] ?? 'friendly');
-    else if (action === 'house-risk') void runCommand({ type: 'setHouseRisk', houseID: Number(node.dataset.houseId), level: Number(node.value) });
-    else if (action === 'farm-type' && node.value) void runCommand({ type: 'setFarmType', id: Number(node.dataset.id), farmType: node.value });
+    else if (action === 'house-risk' || (action === 'farm-type' && node.value)) {
+      const value = node.value;
+      const command = action === 'house-risk'
+        ? { type: 'setHouseRisk', houseID: Number(node.dataset.houseId), level: Number(value) }
+        : { type: 'setFarmType', id: Number(node.dataset.id), farmType: value };
+      void runCommand(command);
+      rerenderCards();
+      renderDetails(state.snapshot, state.selection);
+      renderGameSettings();
+    }
     else if (action === 'add-coop-chick' && node.value) {
       const motherID = Number(node.value);
       node.value = '';

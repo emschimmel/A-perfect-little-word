@@ -1,12 +1,15 @@
+import Foundation
+
 extension World {
     struct WorkErrandState: Codable, Sendable {
-        enum Phase: String, Codable, Sendable { case toMarket, returning }
+        enum Phase: String, Codable, Sendable { case toMarket, toCoop, returning }
         var day: Int
         var origin: GridPoint
-        var marketID: ID
+        var marketID: ID?
         var jobKind: WorkKind
         var workplaceID: ID?
         var phase: Phase
+        var coopID: ID? = nil
         var farmMinutes: Double = 0
         var weightedFarmMinutes: Double = 0
         var divineFarmMoodMultipliers: [Double]? = nil
@@ -14,6 +17,7 @@ extension World {
         var divineCraftMoodMultipliers: [Double]? = nil
         var ordinaryCraftMinutes: Int? = nil
         var divineConstructionMinutes: Int? = nil
+        var ordinaryConstructionMinutes: Int? = nil
     }
 
     indirect enum WorkErrand: Codable, Sendable {
@@ -32,6 +36,61 @@ extension World.Person {
 }
 
 extension GameEngine {
+    /// D-956: use the same eligibility and interruption guards for work errands.
+    /// D-967: market sellers buy within their market and do not leave for eggs.
+    /// Divine gathering/market orders still need their own interruption and
+    /// return handling before they can use these errands.
+    func workErrandOrigin(_ i: Int) -> GridPoint? {
+        let person = world.people[i]
+        guard !WorldCalendar.ordinaryBusinessesClosedForFeast(day: world.day),
+              !person.isDead, person.kind == .adult,
+              person.workErrand == nil, person.journey == nil, person.residentBusTrip == nil,
+              person.newspaperFoodTrip == nil, person.divineSleeping != true, !isFairResidentBusy(person.id),
+              let job = person.job, !job.finished,
+              (!hasOngoingSpecialWork(person) ||
+                (job.kind == .teacher && job.divineSchool != nil) ||
+                job.divineFarm?.workStarted == true || job.divineCraft != nil ||
+                job.divineConstruction?.workStarted == true),
+              job.kind != .student, job.kind != .market, job.kind != .errand,
+              let position = person.position else { return nil }
+        let atWork: Bool
+        if job.kind.objectKind != nil {
+            atWork = true
+        } else if job.kind == .builder {
+            atWork = job.buildingID.flatMap { world.constructionProject(id: $0)?.building.position } == position ||
+                (world.firstMarketProject?.building.id == job.buildingID &&
+                 world.firstMarketProject?.building.position == position)
+        } else {
+            atWork = world.buildings.contains { $0.id == job.buildingID && $0.position == position }
+        }
+        guard atWork else { return nil }
+        if job.kind == .restaurant,
+           (world.minute < Balance.restaurantOpenMinute || world.minute >= Balance.restaurantCloseMinute) {
+            return nil
+        }
+        return position
+    }
+
+    func workErrandFits(_ i: Int, origin: GridPoint, destination: GridPoint) -> Bool {
+        guard let job = world.people[i].job,
+              let outward = residentTravelMinutes(from: origin, to: destination),
+              outward.isFinite, outward >= 0,
+              outward <= Double(Balance.workErrandMaximumMinutes) else { return false }
+        let outwardMinutes = max(1, Int(ceil(outward)))
+        guard let back = residentTravelMinutes(from: destination, to: origin,
+                                               startingAfter: Double(outwardMinutes)),
+              back.isFinite, back >= 0,
+              back <= Double(Balance.workErrandMaximumMinutes) else { return false }
+        let total = outwardMinutes + max(1, Int(ceil(back)))
+        let workEnd = job.kind == .teacher
+            ? min(job.returnMinute, Balance.schoolEndMinute) : job.returnMinute
+        return total <= Balance.workErrandMaximumMinutes &&
+            world.minute + total <= min(workEnd, Balance.dinnerMinute) &&
+            job.divineFarm.map { world.absoluteMinute + total <= $0.cutoff } != false &&
+            job.divineCraft.map { world.absoluteMinute + total <= $0.cutoff } != false &&
+            job.divineConstruction.map { world.absoluteMinute + total <= $0.cutoff } != false
+    }
+
     func retainWorkErrandCargo(_ i: Int) -> Bool {
         let person = world.people[i]
         guard person.carriedResource == .luxury else { return retainSchoolResidentResources(i) }
@@ -96,32 +155,7 @@ extension GameEngine {
             day.offers.contains { $0.remaining > 0 }
         }) else { return }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
-            let person = world.people[i]
-            guard !person.isDead, person.kind == .adult, !person.shoppedToday,
-                  person.workErrand == nil, person.journey == nil, person.residentBusTrip == nil,
-                  person.newspaperFoodTrip == nil, person.divineSleeping != true, !isFairResidentBusy(person.id),
-                  let job = person.job, !job.finished,
-                  (!hasOngoingSpecialWork(person) ||
-                    (job.kind == .teacher && job.divineSchool != nil) ||
-                    job.divineFarm?.workStarted == true || job.divineCraft != nil ||
-                    job.divineConstruction?.workStarted == true),
-                  job.kind != .student, job.kind != .market, job.kind != .errand,
-                  let position = person.position else { continue }
-            let atWork: Bool
-            if job.kind.objectKind != nil {
-                atWork = true
-            } else if job.kind == .builder {
-                atWork = job.buildingID.flatMap { world.constructionProject(id: $0)?.building.position } == position ||
-                    (world.firstMarketProject?.building.id == job.buildingID &&
-                     world.firstMarketProject?.building.position == position)
-            } else {
-                atWork = world.buildings.contains { $0.id == job.buildingID && $0.position == position }
-            }
-            guard atWork else { continue }
-            if job.kind == .restaurant,
-               (world.minute < Balance.restaurantOpenMinute || world.minute >= Balance.restaurantCloseMinute) {
-                continue
-            }
+            guard !world.people[i].shoppedToday, workErrandOrigin(i) != nil else { continue }
             beginFoodErrand(i, fromWork: true)
             if world.failure != nil { return }
         }
@@ -136,6 +170,17 @@ extension GameEngine {
                 return
             }
             trip.divineConstructionMinutes = minutes
+            world.people[i].workErrandState = trip
+            return
+        }
+        if world.people[i].job?.kind == .builder {
+            guard ordinaryBuilderWorkplace(world.people[i]) != nil else { return }
+            let (minutes, overflow) = (trip.ordinaryConstructionMinutes ?? 0).addingReportingOverflow(1)
+            guard !overflow else {
+                world.simulationError = "Invalid construction work errand for resident \(world.people[i].id)."
+                return
+            }
+            trip.ordinaryConstructionMinutes = minutes
             world.people[i].workErrandState = trip
             return
         }
@@ -190,6 +235,18 @@ extension GameEngine {
                 guard world.people[i].job?.divineConstruction != nil,
                       world.people[i].job?.finished == false else { break }
                 advanceDivineConstructionMinute(onlyResidentID: residentID)
+                if world.failure != nil { return }
+            }
+        } else if world.people[i].job?.kind == .builder {
+            let minutes = trip.ordinaryConstructionMinutes ?? 0
+            guard minutes >= 0 else {
+                world.simulationError = "Invalid construction work errand for resident \(world.people[i].id)."
+                return
+            }
+            for _ in 0..<minutes {
+                awardResidentXP(i, skill: .buildingEfficiency,
+                    amount: Balance.residentWorkdayXP / Double(Balance.residentWorkdayMinutes),
+                    workplaceID: trip.workplaceID, actualWork: true)
                 if world.failure != nil { return }
             }
         } else if world.people[i].job?.divineCraft != nil {

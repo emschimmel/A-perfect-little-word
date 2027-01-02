@@ -103,6 +103,23 @@ extension GameEngine {
         }
     }
 
+    func ordinaryBuilderWorkplace(_ person: World.Person) -> World.Building? {
+        guard world.minute > Balance.workStartMinute, world.minute <= Balance.dinnerMinute,
+              !person.isDead, let job = person.job, job.kind == .builder,
+              job.divineConstruction == nil, !job.finished,
+              world.minute <= job.returnMinute,
+              let id = job.buildingID else { return nil }
+        let project = world.constructionProject(id: id)
+        let market = world.firstMarketProject.flatMap { $0.building.id == id ? $0 : nil }
+        guard let building = project?.building ?? market?.building,
+              project?.needsRestartPayment != true, market?.needsRestartPayment != true else { return nil }
+        let required = project.map {
+            min($0.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits
+        } ?? Balance.firstMarketWorkUnits
+        guard (project?.workUnits ?? market!.workUnits) < required else { return nil }
+        return building
+    }
+
     /// Credit actual ordinary construction time, including a fractional
     /// workplace arrival. Divine construction has its own minute loop.
     func advanceOrdinaryBuilderExperience() {
@@ -110,18 +127,8 @@ extension GameEngine {
               world.minute <= Balance.dinnerMinute else { return }
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             let person = world.people[i]
-            guard !person.isDead, let job = person.job, job.kind == .builder,
-                  job.divineConstruction == nil, !job.finished,
-                  world.minute <= job.returnMinute,
-                  let id = job.buildingID else { continue }
-            let project = world.constructionProject(id: id)
-            let market = world.firstMarketProject.flatMap { $0.building.id == id ? $0 : nil }
-            guard let building = project?.building ?? market?.building,
-                  project?.needsRestartPayment != true, market?.needsRestartPayment != true else { continue }
-            let required = project.map {
-                min($0.targetLevel, Balance.maximumConstructionWorkdays) * Balance.builderBaseWorkUnits
-            } ?? Balance.firstMarketWorkUnits
-            guard (project?.workUnits ?? market!.workUnits) < required else { continue }
+            guard person.workErrand == nil,
+                  let building = ordinaryBuilderWorkplace(person) else { continue }
             let arrival: Double
             if let journey = person.journey {
                 guard journey.purpose == .workplace, journey.points.last == building.position,
@@ -143,7 +150,7 @@ extension GameEngine {
             let minutes = 1 - arrival
             awardResidentXP(i, skill: .buildingEfficiency,
                 amount: Balance.residentWorkdayXP * minutes / Double(Balance.residentWorkdayMinutes),
-                workplaceID: id, actualWork: true)
+                workplaceID: building.id, actualWork: true)
             if world.failure != nil { return }
         }
     }

@@ -161,22 +161,33 @@ extension GameEngine {
               person.job?.reservedCraftInput == nil, person.job?.reservedNails == nil
         else { return false }
         if let job = person.job {
-            // Both errand routes normally leave a completed job in place; a
-            // bare errand has no production or reservation of its own.
-            guard job.finished || (job.kind == .errand && !person.workedToday &&
-                                   person.collectedToday == 0) else { return false }
-            if person.workedToday {
-                guard world.workStateDay == world.day, job.kind != .errand else { return false }
-                if job.kind == .builder {
-                    guard job.divineConstruction == nil,
-                          stageOrdinaryBuilderInterruption(residentID: residentID) else { return false }
-                } else {
-                    if job.kind == .teacher {
-                        recordEarnedFoodWageClaim(personID: residentID, deferredUntilNextDay: false)
-                        guard world.failure == nil else { return false }
+            if let trip = person.workErrandState {
+                // D-956/D-965: only an ordinary builder's outbound egg trip
+                // can be normalized here; other active work keeps its guards.
+                guard trip.day == world.day, trip.phase == .toCoop,
+                      trip.jobKind == .builder, job.kind == .builder,
+                      trip.workplaceID == job.buildingID, !job.finished,
+                      job.divineConstruction == nil,
+                      stageOrdinaryBuilderInterruption(residentID: residentID) else { return false }
+                world.people[i].workErrand = nil
+            } else {
+                // Both errand routes normally leave a completed job in place; a
+                // bare errand has no production or reservation of its own.
+                guard job.finished || (job.kind == .errand && !person.workedToday &&
+                                       person.collectedToday == 0) else { return false }
+                if person.workedToday {
+                    guard world.workStateDay == world.day, job.kind != .errand else { return false }
+                    if job.kind == .builder {
+                        guard job.divineConstruction == nil,
+                              stageOrdinaryBuilderInterruption(residentID: residentID) else { return false }
+                    } else {
+                        if job.kind == .teacher {
+                            recordEarnedFoodWageClaim(personID: residentID, deferredUntilNextDay: false)
+                            guard world.failure == nil else { return false }
+                        }
+                        preserveCompletedWorkSkill(i, job: job)
+                        world.people[i].workedToday = false
                     }
-                    preserveCompletedWorkSkill(i, job: job)
-                    world.people[i].workedToday = false
                 }
             }
         } else if person.workedToday || person.collectedToday != 0 {

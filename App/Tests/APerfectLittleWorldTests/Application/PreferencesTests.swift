@@ -4,6 +4,32 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct PreferencesTests {
+    @MainActor @Test func favoriteHorseIsExclusiveAndScopedToGame() throws {
+        let suite = "aplw-horse-test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = Preferences(defaults: defaults)
+        preferences.selectVisitorGame("first", isNewGame: true)
+        preferences.toggleFavoriteHorse(12)
+        #expect(preferences.favoriteHorseID == 12)
+        preferences.toggleFavoriteHorse(13)
+        #expect(preferences.favoriteHorseID == 13)
+        preferences.selectVisitorGame("second", isNewGame: true)
+        #expect(preferences.favoriteHorseID == nil)
+        preferences.toggleFavoriteHorse(12)
+        let restored = Preferences(defaults: defaults)
+        restored.selectVisitorGame("first")
+        #expect(restored.favoriteHorseID == 13)
+        restored.toggleFavoriteHorse(13)
+        #expect(restored.favoriteHorseID == nil)
+        restored.selectVisitorGame("second")
+        #expect(restored.favoriteHorseID == 12)
+        restored.removeFavoriteHorse(forGameID: "second")
+        #expect(restored.favoriteHorseID == nil)
+        restored.selectVisitorGame("second")
+        #expect(restored.favoriteHorseID == nil)
+    }
+
     @MainActor @Test func subscriptionsQueueAndOverrides() throws {
         let suite = "aplw-test-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

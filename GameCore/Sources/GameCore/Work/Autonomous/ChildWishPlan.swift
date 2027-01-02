@@ -103,10 +103,16 @@ extension GameEngine {
                 }
             }
             let residents = world.people.filter { !$0.isDead && $0.homeID == source }
-            guard !residents.contains(where: {
-                $0.kind == .adult && $0.sex == .female &&
-                    !world.suitableFathers(for: $0, among: [man]).isEmpty
-            }) else { return false }
+            // D-954/D-955: an adult who still wants to leave must not be
+            // trapped by a woman (including a parent) in his current home.
+            if man.wantsOwnHome != true && man.independenceMood == nil {
+                // TODO(design): may a man without a housing wish leave a
+                // household with a suitable woman who is not a known partner?
+                guard !residents.contains(where: {
+                    $0.kind == .adult && $0.sex == .female &&
+                        !world.suitableFathers(for: $0, among: [man]).isEmpty
+                }) else { return false }
+            }
             let remaining = residents.filter { $0.id != man.id }
             return !remaining.contains(where: { $0.kind == .child }) ||
                 remaining.contains(where: { $0.kind == .adult })
@@ -118,6 +124,7 @@ extension GameEngine {
         for i in world.people.indices.sorted(by: { world.people[$0].id < world.people[$1].id }) {
             let person = world.people[i]
             guard person.childWishSinceMinute != nil, person.wantsOwnHome != true,
+                  person.independenceMood == nil,
                   let home = world.houses.first(where: { $0.id == person.homeID }) else {
                 world.people[i].childWishPlan = nil
                 continue
@@ -169,7 +176,8 @@ extension GameEngine {
     func childWishNeedsUpgrade(_ house: World.House) -> Bool {
         house.level < Balance.maximumHouseLevel && world.people.contains { person in
             guard person.homeID == house.id, person.childWishSinceMinute != nil,
-                  person.wantsOwnHome != true, let plan = person.childWishPlan,
+                  person.wantsOwnHome != true, person.independenceMood == nil,
+                  let plan = person.childWishPlan,
                   plan.personalInterestLeads, plan.context.homeID == house.id else { return false }
             return freeSlots(homeID: house.id) < (plan.context.hasPartner ? 1 : 2)
         }

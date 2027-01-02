@@ -103,7 +103,7 @@ struct APerfectLittleWorldApp: App {
         _preferences = StateObject(wrappedValue: prefs)
         _controller = StateObject(wrappedValue: EngineController(saveRoot: GameStoreRoot.url, preferences: prefs))
     }
-    @State private var pendingNewGameDifficulty: String? = nil
+    @State private var pendingNewGame = false
 
     var body: some Scene {
         WindowGroup("A Perfect Little World") {
@@ -115,27 +115,23 @@ struct APerfectLittleWorldApp: App {
                         .padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    ContentView(controller: controller, pendingNewGameDifficulty: $pendingNewGameDifficulty)
+                    ContentView(controller: controller, pendingNewGame: $pendingNewGame)
                 }
             }
                 .environmentObject(preferences)
                 .onAppear { appDelegate.controller = controller }
-                .onChange(of: pendingNewGameDifficulty) { _, shown in
-                    if shown == nil { controller.endGameConfirmation() }
+                .onChange(of: pendingNewGame) { _, shown in
+                    if !shown { controller.endGameConfirmation() }
                 }
         }
         .defaultSize(width: 1100, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Menu(preferences.text("games.new.menu")) {
-                    ForEach(["laag", "middel", "hoog"], id: \.self) { difficulty in
-                        Button(preferences.text("difficulty.\(difficulty)")) {
-                            controller.beginGameConfirmation()
-                            pendingNewGameDifficulty = difficulty
-                        }
-                        .disabled(controller.configurationFailed)
-                    }
+                Button(preferences.text("games.new.menu")) {
+                    controller.beginGameConfirmation()
+                    pendingNewGame = true
                 }
+                .disabled(controller.configurationFailed)
             }
         }
     }
@@ -750,7 +746,8 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
                         case .renameMeadowHorse(let id, let name):
                             if reply.succeeded, visitedVillageID == sourceID,
                                walk.meadowHorseMenu?.id == id {
-                                walk.meadowHorseMenu = MeadowHorseMenu(id: id, name: name)
+                                walk.meadowHorseMenu = MeadowHorseMenu(
+                                    id: id, name: name, canSendHome: walk.meadowHorseMenu?.canSendHome ?? false)
                             } else if !reply.succeeded {
                                 walk.showNotice(controller.preferences.text("De wijziging is niet geaccepteerd."))
                             }
@@ -927,7 +924,7 @@ private struct MultiplayerSessionLifecycle: ViewModifier {
 
 struct ContentView: View {
     @ObservedObject var controller: EngineController
-    @Binding var pendingNewGameDifficulty: String?
+    @Binding var pendingNewGame: Bool
     @EnvironmentObject private var preferences: Preferences
     @State private var multiplayerJoinNotices: [MultiplayerJoinNotice] = []
     @State private var visualStyle: VisualStyle = .lowPoly
@@ -1618,15 +1615,18 @@ struct ContentView: View {
                 finishWorkerNavigation()
             }
         }
-        .onChange(of: showGames) { _, shown in if !shown { controller.endGameSelection() } }
-        .onChange(of: pendingNewGameDifficulty) { _, difficulty in
-            if let difficulty {
-                confirmation = InWindowConfirmation(
-                    title: preferences.text("games.new.confirm"),
-                    message: "\(preferences.text("games.new.saveCurrent"))\n\n\(preferences.text("games.summary.difficulty")): \(preferences.text("difficulty.\(difficulty)"))",
-                    actionTitle: preferences.text("action.newGame"),
-                    cancel: { pendingNewGameDifficulty = nil },
-                    action: { let chosen = difficulty; pendingNewGameDifficulty = nil; _ = controller.createGame(difficulty: chosen) })
+        .onChange(of: showGames) { _, shown in
+            if !shown {
+                controller.endGameSelection()
+                pendingNewGame = false
+            }
+        }
+        .onChange(of: pendingNewGame) { _, shown in
+            if shown {
+                showSettings = false
+                controller.beginGameSelection()
+                showGames = true
+                controller.refreshGames()
             }
         }
         .onChange(of: controller.gameGeneration) { _, _ in
@@ -1749,6 +1749,7 @@ struct ContentView: View {
                              guard unavailableMeadowHorseIDs != unavailable else { return }
                              unavailableMeadowHorseIDs = unavailable
                          },
+                         canWhistleFavoriteHorse: activeVillageContext.isLocal,
                          initialWalkPosition: nextWalkStart,
                          railConnection: displayRailConnection,
                          remoteSnapshots: displayRemoteSnapshots,
@@ -2254,7 +2255,6 @@ struct ContentView: View {
                             VStack(spacing: 12) {
                                 Text(mounted.name).font(.headline)
                                 Button(preferences.text("walk.meadow.dismount")) {
-                                    walk.notice = preferences.text("walk.meadow.dismounted")
                                     walk.meadowHorseAction = (id: mounted.horseID, action: .dismount)
                                 }
                             }
@@ -2479,7 +2479,7 @@ struct ContentView: View {
     private func completeWalkSearchItem(id: ID, buildingID: ID?, floor: Int?, generation: Int) {
         guard generation == controller.gameGeneration, trainTravel == nil, walk.isActive,
               walk.castleRoom == nil, walk.marketID == nil, walk.buildingID == buildingID,
-              !hasPopup, pendingNewGameDifficulty == nil, !walkInteractionActive,
+              !hasPopup, !pendingNewGame, !walkInteractionActive,
               !walkSchoolBellActive, walkGathering.id == nil else { return }
         if activeVillageContext.isLocal {
             guard let (_, saved) = controller.completeWalkSearchItem(
@@ -2599,7 +2599,7 @@ struct ContentView: View {
         guard trainTravel == nil else { return nil }
         let destinationID = activeVillageContext.remoteParticipantID
         guard walk.isActive, walk.castleRoom == nil, walk.marketID == nil,
-              walk.buildingID == nil, !hasPopup, pendingNewGameDifficulty == nil,
+              walk.buildingID == nil, !hasPopup, !pendingNewGame,
               !walkInteractionActive, !walkSchoolBellActive, walkGathering.id == nil,
               !activeSnapshot.isGameOver, controller.failure == nil, controller.persistenceError == nil else { return nil }
         guard controller.visitorCommerceAvailable else {
@@ -2624,7 +2624,7 @@ struct ContentView: View {
         }
         let canStart: () -> Bool = {
             walk.isActive && walk.castleRoom == nil && walk.marketID == nil &&
-                walk.buildingID == nil && section == .map && !hasPopup && pendingNewGameDifficulty == nil &&
+                walk.buildingID == nil && section == .map && !hasPopup && !pendingNewGame &&
                 !walkInteractionActive && remoteContextIsCurrent() &&
                 activeSnapshot.gatherables.contains(object)
         }
@@ -2813,7 +2813,7 @@ struct ContentView: View {
                                      context: WalkSchoolBell.Context) -> WalkSchoolBell.Session? {
         let destinationID = activeVillageContext.remoteParticipantID
         guard (destinationID == nil || visitedVillageSnapshot != nil),
-              walk.isActive, !hasPopup, pendingNewGameDifficulty == nil,
+              walk.isActive, !hasPopup, !pendingNewGame,
               !walkInteractionActive, walkGathering.id == nil, !walkSchoolBellActive,
               !activeSnapshot.isPaused, !activeSnapshot.isGameOver,
               controller.failure == nil, controller.persistenceError == nil,
@@ -2834,7 +2834,7 @@ struct ContentView: View {
         walkSchoolBellID = sessionID
         let isCurrent: () -> Bool = {
             guard walkSchoolBellID == sessionID, generation == controller.gameGeneration,
-                  walk.isActive, !hasPopup, pendingNewGameDifficulty == nil, !walkInteractionActive,
+                  walk.isActive, !hasPopup, !pendingNewGame, !walkInteractionActive,
                   walkGathering.id == nil, !activeSnapshot.isPaused, !activeSnapshot.isGameOver,
                   activeVillageContext.remoteParticipantID == destinationID,
                   destinationID == nil || (visitedVillageID == destinationID && visitedVillageSnapshot != nil &&
@@ -2924,7 +2924,8 @@ struct ContentView: View {
         guard let destinationID = activeVillageContext.remoteParticipantID else {
             let result = controller.renameMeadowHorse(id: id, name: name)
             if case .success = result {
-                walk.meadowHorseMenu = MeadowHorseMenu(id: id, name: name)
+                walk.meadowHorseMenu = MeadowHorseMenu(
+                    id: id, name: name, canSendHome: walk.meadowHorseMenu?.canSendHome ?? false)
             } else if let message = result.message {
                 walk.showNotice(preferences.text(message))
             }
@@ -3661,7 +3662,8 @@ struct ContentView: View {
             }
             }
         } else if showGames {
-            GameSelection(controller: controller, onFinished: { showGames = false })
+            GameSelection(controller: controller, startsNewGame: pendingNewGame,
+                          onFinished: { showGames = false })
         }
         }
         .environment(\.popupDismiss, dismissPopup)
@@ -4927,13 +4929,12 @@ struct SettingsSheet: View {
         .padding(24).frame(width: 880, height: 600)
         .interactiveDismissDisabled(!gameSelectionAlreadyPresented && controller.activeGameID == nil)
         .onAppear {
-            multiplayer.setBrowsing(section == .multiplayer)
             if !gameSelectionAlreadyPresented {
                 controller.beginGameSelection()
             }
         }
         .onChange(of: section) { oldValue, newValue in
-            multiplayer.setBrowsing(newValue == .multiplayer)
+            if newValue != .multiplayer { multiplayer.setBrowsing(false) }
             if !gameSelectionAlreadyPresented {
                 if oldValue == .savedGames { controller.endGameSelection() }
                 if newValue == .savedGames { controller.beginGameSelection() }
@@ -5050,6 +5051,7 @@ struct SettingsSheet: View {
                 get: { multiplayer.openToLAN },
                 set: { enabled in
                     if enabled {
+                        multiplayer.setBrowsing(false)
                         multiplayer.startHosting(villageName: controller.snapshot.villageName ?? "",
                                                  layout: LANVillageLayout(snapshot: controller.snapshot))
                     } else {
@@ -5093,21 +5095,34 @@ struct SettingsSheet: View {
                     }
                 }
             } else {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text(preferences.text("settings.multi.searching"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                if multiplayer.isBrowsing {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(preferences.text("settings.multi.searching"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button(preferences.text("action.stop")) {
+                            multiplayer.setBrowsing(false)
+                        }
+                    }
+                } else {
+                    Button {
+                        multiplayer.setBrowsing(true)
+                    } label: {
+                        Label(preferences.text("settings.multi.searching"), systemImage: "magnifyingglass")
+                    }
+                    .disabled(controller.snapshot.villageName == nil)
                 }
                 Text(preferences.text("settings.multi.villages"))
                     .font(.subheadline.weight(.semibold))
-                if multiplayer.discoveredVillages.isEmpty {
+                if multiplayer.isBrowsing && multiplayer.discoveredVillages.isEmpty {
                     Text(preferences.text("settings.multi.empty"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(multiplayer.discoveredVillages) { village in
                         Button {
+                            multiplayer.setBrowsing(false)
                             multiplayer.connect(
                                 to: village,
                                 localVillageName: controller.snapshot.villageName ?? "",
@@ -5234,6 +5249,11 @@ private struct MeadowHorseMenuCard: View {
                     walk.meadowHorseAction = (id: menu.id, action: .brush)
                     walk.meadowHorseMenu = nil
                 }
+                Button(preferences.text("horse.sendHome")) {
+                    walk.meadowHorseAction = (id: menu.id, action: .sendHome)
+                    walk.meadowHorseMenu = nil
+                }
+                .disabled(!menu.canSendHome)
                 if walk.mountedHorse == nil {
                     Button(preferences.text("walk.meadow.ride")) {
                         walk.notice = String(format: preferences.text("walk.meadow.mounted"), menu.name)

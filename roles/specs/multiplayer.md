@@ -48,7 +48,8 @@ Confirmation owner:
 - Keep a **Multiplayer** tab in Settings. A player can open their village to
   local-network play; while open, it is advertised and discoverable by other
   players on the LAN.
-- Discovered sessions are listed automatically by village name. A player
+- After the player explicitly starts a LAN search (D-964), discovered sessions
+  are listed automatically by village name while that search remains active. A player
   selects a session and connects directly; there is no separate connection
   request or host accept/decline step. Show join/connection status to the
   players involved.

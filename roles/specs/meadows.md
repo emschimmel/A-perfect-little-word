@@ -48,6 +48,24 @@ Prerequisites already done/planned: meadows (iteration 1), variable speeds intro
   including while the simulation is paused. If a safe route is unavailable it
   logs the failure and retries; interactive verification remains open.
 
+## Favourite and tethered horses (D-966)
+
+- Each building has a wooden hitching post. Selecting it while riding dismounts
+  and ties the horse; a following horse can also be tied while the visitor is
+  on foot. A tethered horse stays until mounted, called or sent home. The post
+  is half the Walk visitor's height, with the rope attached to its ring.
+  At every building it is in front, away from the doorway, never behind it.
+  If necessary, move the building a short safe distance away from the road;
+  this also applies to saved villages after ongoing journeys finish (D-969).
+- The horse tab selects at most one favourite, and selecting it again clears
+  the favourite. The outdoor whistle is enabled only with a favourite and calls
+  it to run to and follow the visitor, releasing its tether if necessary.
+- Meadow horses have varied natural coat colours.
+- Horses do not follow indoors. An untethered horse returns to its meadow when
+  the visitor enters a building; the horse popup also offers a return-home action.
+- The current tether state is presentation-only and does not survive recreating
+  the map view or restarting the app.
+
 Confirmed/more specific:
 - Mount: if the horse is still standing after dismount, the player can click the horse again (e.g. to mount again). Otherwise the player can only mount in the meadow/stable.
 
@@ -55,7 +73,7 @@ Additional details (proposals except where covered by D-723):
 - Mount also requires being within normal walk interaction reach.
 - Dismount: via popup button only.
 - Collision: horse can move on normal walkable ground; cannot enter water/moat or buildings; bridges allowed where normal walk pathing allows. Horse avoids obstacles/trees automatically.
-- "Cannot click objects or houses while riding": all world clicks/interactions disabled except the dismount popup.
+- "Cannot click objects or houses while riding": all world clicks/interactions disabled except the dismount popup and hitching posts (D-966).
 - Return path: normal walkable pathing back to home meadow; if blocked/stuck, nudge to nearest free walkable tile then continue.
 - Save/load while ridden/returning: horse resets to its meadow (simple, no stuck state after reload).
 - Camera/animation: same walk camera, faster movement + gallop bob; jump uses 0.8x villager jump height.

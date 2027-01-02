@@ -485,6 +485,7 @@
 "chat.settings.notSelected" = "Nicht ausgewählt";
 "craft.error.materialCount" = "Nicht genügend Material; es werden 10 Einheiten benötigt.";
 "action.newGame" = "Neues Spiel";
+"games.new.start" = "Starten";
 "games.new.confirm" = "Neues Spiel beginnen?";
 "games.new.menu" = "Neues Spiel …";
 "workplace.workers.empty" = "Keine zugewiesenen Arbeiter";
@@ -1438,6 +1439,10 @@
 "map.phone.resUnavailable" = "Die Telefonzelle oder der Bewohner ist nicht mehr verfügbar.";
 "map.close" = "Schließen";
 "walk.meadow.pet" = "Streicheln";
+"horse.fav.set" = "%@ als Favorit markieren";
+"horse.fav.clear" = "%@ aus den Favoriten entfernen";
+"horse.sendHome" = "Nach Hause schicken";
+"horse.whistle" = "Lieblingspferd rufen";
 "walk.meadow.brush" = "Bürsten";
 "walk.meadow.petted" = "Du streichelst %@.";
 "walk.meadow.brushed" = "Du bürstest %@.";

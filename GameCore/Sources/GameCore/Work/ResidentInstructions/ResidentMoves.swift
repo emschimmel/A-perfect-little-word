@@ -71,7 +71,8 @@ extension GameEngine {
         var invitedDestinations: [ID: ID] = [:]
         var inviters: [ID: ID] = [:]
         for woman in world.people.sorted(by: { $0.id < $1.id }) {
-            guard woman.childWishSinceMinute != nil, let plan = woman.childWishPlan,
+            guard woman.childWishSinceMinute != nil, woman.wantsOwnHome != true,
+                  woman.independenceMood == nil, let plan = woman.childWishPlan,
                   plan.personalInterestLeads, !plan.context.hasPartner,
                   plan.context.freeSlots > 0, woman.homeID == plan.context.homeID,
                   let man = childWishPartners(for: woman).first(where: {
@@ -93,7 +94,8 @@ extension GameEngine {
             if let destination = invitedDestinations[personID], let inviterID = inviters[personID],
                let inviter = world.people.first(where: {
                    $0.id == inviterID && !$0.isDead && $0.homeID == destination &&
-                       $0.childWishSinceMinute != nil && $0.childWishPlan?.personalInterestLeads == true
+                       $0.childWishSinceMinute != nil && $0.wantsOwnHome != true &&
+                       $0.independenceMood == nil && $0.childWishPlan?.personalInterestLeads == true
                }), childWishPartners(for: inviter).contains(where: { $0.id == personID }) {
                 invitedHome = destination
             } else {

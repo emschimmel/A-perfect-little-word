@@ -149,13 +149,24 @@ extension GameEngine {
         discover(i)
         let known = world.gatherables.filter { $0.kind == kind && world.people[i].knownObjects.contains($0.id) }
         // D-427 Q26: exploration heads towards the nearest unknown object.
-        let gathering = known.count >= Balance.objectsPerWorkday || world.people[i].collectedToday > 0
+        let remaining = max(0, Balance.objectsPerWorkday - world.people[i].collectedToday)
+        guard remaining > 0 else { send(i, to: home.position, purpose: .home); return }
+        let gathering = known.count >= remaining ||
+            (world.people[i].collectedToday > 0 && world.people[i].collectedKind == kind)
         let objects = gathering ? known : world.gatherables.filter { $0.kind == kind && !world.people[i].knownObjects.contains($0.id) }
-        let candidates = objects.compactMap { object -> (World.Gatherable, GridRoute.Route)? in
-            guard let outward = route(position, object.position), let back = route(object.position, home.position),
-                  Double(world.minute) + outward.minutes + back.minutes + Double(Balance.gatheringMinutesPerObject) <= Double(Balance.dinnerMinute) else { return nil }
+        let candidates = objects.compactMap { object -> (World.Gatherable, Double)? in
+            guard let outward = residentTravelMinutes(from: position, to: object.position,
+                                                      departingAt: world.minute),
+                  outward.isFinite, outward >= 0,
+                  outward <= Double(Balance.dinnerMinute - world.minute) else { return nil }
+            let afterGathering = world.minute + Int(ceil(outward)) + Balance.gatheringMinutesPerObject
+            guard afterGathering <= Balance.dinnerMinute,
+                  let back = residentTravelMinutes(from: object.position, to: home.position,
+                                                   departingAt: afterGathering),
+                  back.isFinite, back >= 0,
+                  Double(afterGathering) + back <= Double(Balance.dinnerMinute) else { return nil }
             return (object, outward)
-        }.sorted { $0.1.minutes == $1.1.minutes ? $0.0.id < $1.0.id : $0.1.minutes < $1.1.minutes }
+        }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 < $1.1 }
         guard let next = candidates.first else { send(i, to: home.position, purpose: .home); return }
         if gathering {
             recordFarmSettlementWork(i, job: job, qualifies: false)
@@ -449,6 +460,17 @@ extension GameEngine {
         guard let objectIndex = world.gatherables.firstIndex(where: { $0.id == id }),
               let job = world.people[i].job, let kind = job.kind.objectKind,
               world.gatherables[objectIndex].kind == kind else { return }
+        let previous = world.people[i].sameDayGatheringDay == world.day
+            ? max(world.people[i].collectedToday, world.people[i].sameDayGatheringCount ?? 0)
+            : world.people[i].collectedToday
+        guard previous >= 0 else {
+            world.simulationError = "Invalid daily gathering count for resident \(world.people[i].id)."
+            return
+        }
+        guard previous < Balance.objectsPerWorkday else {
+            world.people[i].collectedToday = previous
+            return
+        }
         let baseYield = kind.fullDayYield / Balance.objectsPerWorkday
         guard let yield = residentWorkOutput(baseYield, person: world.people[i]) else { return }
         guard carryFruit(from: kind == .tree ? world.gatherables[objectIndex].fruitTree : nil, by: i) else {
@@ -456,7 +478,9 @@ extension GameEngine {
             return
         }
         removeGatherable(at: objectIndex)
-        world.people[i].collectedToday += 1
+        world.people[i].collectedToday = previous + 1
+        world.people[i].sameDayGatheringDay = world.day
+        world.people[i].sameDayGatheringCount = previous + 1
         world.people[i].collectedKind = kind
         world.people[i].workedToday = true
         recordFarmSettlementWork(i, job: job, qualifies: true)

@@ -142,6 +142,12 @@ enum WalkMarketClickTarget: Equatable {
     }
 }
 
+enum WalkMarketExitThreshold {
+    static func crossed(from: SCNVector3, to: SCNVector3) -> Bool {
+        from.x < 6.7 && to.x >= 6.7 && abs(to.z) < 0.5
+    }
+}
+
 private final class WalkMarketSceneView: SCNView {
     var selectStall: ((Int) -> Void)?
     var leaveMarket: (() -> Void)?
@@ -306,6 +312,11 @@ private final class WalkMarketSceneView: SCNView {
                       point.z >= -4.6 && point.z <= 4.6 &&
                       !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else {
                     break
+                }
+                if WalkMarketExitThreshold.crossed(from: position, to: point) {
+                    heldKeys.stop()
+                    leaveMarket?()
+                    return
                 }
                 position.x = point.x
                 position.z = point.z

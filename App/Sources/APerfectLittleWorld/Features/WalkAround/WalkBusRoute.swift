@@ -10,11 +10,9 @@ struct WalkBusRoute: View {
     let close: () -> Void
     var walk: WalkModeState? = nil
     var style: VisualStyle = .lowPoly
-    @State private var showRideInterior = false
-
-    private var rideAppearance: WalkInteractionAppearance {
-        WalkInteractionAppearance(skin: Palette.color("#c98e65"), clothes: Palette.color("#66819e"))
-    }
+    @State private var pan = CGSize.zero
+    @State private var isDragging = false
+    @GestureState private var drag = CGSize.zero
 
     private func name(_ id: ID) -> String {
         if id == 0 { return preferences.text("Busstation") }
@@ -24,35 +22,32 @@ struct WalkBusRoute: View {
             "\(preferences.text("walk.bus.stop")) \(id)"
     }
 
-    private var contextPoints: [GridPoint] {
-        var points = preview.route + preview.stops.map(\.road)
-        points.append(contentsOf: snapshot.houses.map(\.position))
-        points.append(contentsOf: snapshot.buildings.map(\.position))
-        if let station = snapshot.trainStation { points.append(station.position) }
-        points.append(snapshot.castle.position)
-        if let station = snapshot.busService?.station { points.append(station) }
-        return points
+    private func buildingMarker(_ marker: WalkBusMapPresentation.Marker) -> some View {
+        Image(systemName: marker.symbol)
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(Color.black.opacity(0.8))
+            .frame(width: WalkBusMapMarkerLayout.iconSize, height: WalkBusMapMarkerLayout.iconSize)
+            .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.gray.opacity(0.6)))
+            .overlay(alignment: .top) {
+                if let name = marker.name {
+                    Text(name)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.gray)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 3)
+                        .frame(width: WalkBusMapMarkerLayout.labelWidth, height: WalkBusMapMarkerLayout.labelHeight)
+                        .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 3))
+                        .offset(y: WalkBusMapMarkerLayout.labelOffset)
+                        .allowsHitTesting(false)
+                }
+            }
+            .help(marker.name ?? "")
+            .accessibilityLabel(marker.name ?? "")
     }
 
     var body: some View {
-        Group {
-            if showRideInterior, let walk {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text(preferences.text("Bus")).font(.title2.bold())
-                        Spacer()
-                        Button(preferences.text("walk.bus.choose")) { showRideInterior = false }
-                            .buttonStyle(.bordered)
-                        PopupCloseButton(action: close)
-                    }
-                    WalkBusRideScene(snapshot: snapshot, style: style, language: preferences.language,
-                                      appearance: rideAppearance, walk: walk)
-                        .frame(minHeight: 420, maxHeight: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-                .padding(20)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -62,38 +57,32 @@ struct WalkBusRoute: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                if walk != nil {
-                    Button {
-                        showRideInterior.toggle()
-                    } label: {
-                        Label(showRideInterior ? preferences.text("walk.bus.choose") : "Bus", systemImage: "bus.fill")
-                    }
-                    .buttonStyle(.bordered)
-                }
                 PopupCloseButton(action: close)
             }
 
             GeometryReader { geometry in
-                let points = contextPoints
-                let minX = points.map(\.x).min() ?? 0
-                let maxX = points.map(\.x).max() ?? 0
-                let minY = points.map(\.y).min() ?? 0
-                let maxY = points.map(\.y).max() ?? 0
-                let spanX = max(1, maxX - minX)
-                let spanY = max(1, maxY - minY)
-                let padding: CGFloat = 28
-                let scale = min((geometry.size.width - padding * 2) / CGFloat(spanX),
-                                (geometry.size.height - padding * 2) / CGFloat(spanY))
-                let offsetX = (geometry.size.width - CGFloat(spanX) * scale) / 2
-                let offsetY = (geometry.size.height - CGFloat(spanY) * scale) / 2
-                let point: (GridPoint) -> CGPoint = {
-                    CGPoint(x: offsetX + CGFloat($0.x - minX) * scale,
-                            y: offsetY + CGFloat($0.y - minY) * scale)
-                }
+                let markers = WalkBusMapPresentation.markers(snapshot: snapshot, preferences: preferences)
+                let points = WalkBusMapPresentation.points(snapshot: snapshot, route: preview.route,
+                                                           stops: preview.stops.map(\.road))
+                let focus = preview.stops.first(where: { $0.buildingID == originID })?.road
+                let viewport = WalkBusMapViewport(points: points, focus: focus, size: geometry.size,
+                                                  pan: WalkBusMapViewport.add(pan, drag))
+                let scale = viewport.scale
+                let point = viewport.point
 
                 ZStack {
                     RoundedRectangle(cornerRadius: 12)
                         .fill(Color(red: 0.93, green: 0.96, blue: 0.91))
+
+                    Path { path in
+                        for road in WalkBusMapPresentation.roads(snapshot: snapshot) {
+                            let p = point(road)
+                            path.addRect(CGRect(x: p.x - scale / 2, y: p.y - scale / 2,
+                                                width: scale, height: scale))
+                        }
+                    }
+                    .fill(Color.gray.opacity(0.32))
+                    .allowsHitTesting(false)
 
                     Path { path in
                         if let first = preview.route.first {
@@ -102,32 +91,11 @@ struct WalkBusRoute: View {
                         }
                     }
                     .stroke(Color(red: 0.35, green: 0.52, blue: 0.78), style: StrokeStyle(lineWidth: max(3, scale * 0.18), lineCap: .round, lineJoin: .round))
+                    .allowsHitTesting(false)
 
-                    ForEach(snapshot.houses) { house in
-                        let p = point(house.position)
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(Color(red: 0.86, green: 0.72, blue: 0.58))
-                            .frame(width: max(8, scale * 0.55), height: max(8, scale * 0.55))
-                            .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.brown.opacity(0.35), lineWidth: 1))
-                            .position(p)
-                    }
-
-                    ForEach(snapshot.buildings.filter { $0.type != .school }) { building in
-                        let p = point(building.position)
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(Color(red: 0.74, green: 0.78, blue: 0.82))
-                            .frame(width: max(8, scale * 0.55), height: max(8, scale * 0.55))
-                            .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.gray.opacity(0.4), lineWidth: 1))
-                            .position(p)
-                    }
-
-                    ForEach(snapshot.buildings.filter { $0.type == .school }) { building in
-                        let p = point(building.position)
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(Color(red: 0.95, green: 0.84, blue: 0.45))
-                            .frame(width: max(9, scale * 0.6), height: max(9, scale * 0.6))
-                            .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.orange.opacity(0.5), lineWidth: 1))
-                            .position(p)
+                    ForEach(markers) { marker in
+                        buildingMarker(marker)
+                            .position(point(marker.position))
                     }
 
                     ForEach(preview.stops) { stop in
@@ -135,49 +103,151 @@ struct WalkBusRoute: View {
                         let isOrigin = stop.buildingID == originID
                         let isStation = stop.buildingID == 0
                         let label = name(stop.buildingID)
-                        VStack(spacing: 2) {
-                            Button { choose(stop.buildingID) } label: {
+                        Button {
+                                guard !isDragging else { return }
+                                choose(stop.buildingID)
+                            } label: {
                                 ZStack {
                                     Circle()
                                         .fill(isOrigin ? Color.orange : (isStation ? Color(red: 0.35, green: 0.60, blue: 0.40) : Color(red: 0.22, green: 0.47, blue: 0.86)))
-                                        .frame(width: max(16, scale * 0.8), height: max(16, scale * 0.8))
+                                        .frame(width: WalkBusMapMarkerLayout.iconSize, height: WalkBusMapMarkerLayout.iconSize)
                                     Circle()
                                         .stroke(Color.white, lineWidth: 2)
-                                        .frame(width: max(16, scale * 0.8), height: max(16, scale * 0.8))
+                                        .frame(width: WalkBusMapMarkerLayout.iconSize, height: WalkBusMapMarkerLayout.iconSize)
                                     if isOrigin {
                                         Image(systemName: "figure.stand")
-                                            .font(.system(size: max(8, scale * 0.35), weight: .bold))
+                                            .font(.system(size: 11, weight: .bold))
                                             .foregroundStyle(.white)
                                     } else if isStation {
                                         Image(systemName: "bus.fill")
-                                            .font(.system(size: max(7, scale * 0.30), weight: .bold))
+                                            .font(.system(size: 11, weight: .bold))
                                             .foregroundStyle(.white)
                                     }
                                 }
                             }
                             .buttonStyle(.plain)
                             .disabled(isOrigin)
-                            .help(isOrigin ? label : label)
-
-                            Text(label)
-                                .font(.system(size: max(9, min(11, scale * 0.45)), weight: isOrigin ? .semibold : .regular))
-                                .lineLimit(1)
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 1)
-                                .background(.white.opacity(0.88), in: Capsule())
-                                .foregroundStyle(isOrigin ? .orange : .primary)
-                        }
-                        .position(x: p.x, y: p.y - 8)
+                            .help(label)
+                            .overlay(alignment: .top) {
+                                Text(label)
+                                    .font(.system(size: 10, weight: isOrigin ? .semibold : .regular))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
+                                    .padding(.horizontal, 3)
+                                    .frame(width: WalkBusMapMarkerLayout.labelWidth, height: WalkBusMapMarkerLayout.labelHeight)
+                                    .background(.white.opacity(0.88), in: Capsule())
+                                    .foregroundStyle(isOrigin ? .orange : .primary)
+                                    .offset(y: WalkBusMapMarkerLayout.labelOffset)
+                                    .allowsHitTesting(false)
+                            }
+                        .position(p)
                         .accessibilityLabel(label)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 5)
+                        .updating($drag) { value, state, _ in state = value.translation }
+                        .onChanged { _ in isDragging = true }
+                        .onEnded { value in
+                            pan = WalkBusMapViewport.add(pan, value.translation)
+                            DispatchQueue.main.async { isDragging = false }
+                        }
+                )
             }
             .frame(minHeight: 420, maxHeight: .infinity)
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
+    }
+}
+
+/// Fixed screen-space bounds keep adjacent grid cells legible without shifting
+/// their actual snapshot positions. Long names remain available as help text.
+enum WalkBusMapMarkerLayout {
+    static let iconSize: CGFloat = 24
+    static let labelWidth: CGFloat = 68
+    static let labelHeight: CGFloat = 28
+    static let labelOffset: CGFloat = 26
+    static let minimumCellSize: CGFloat = 72
+
+    static func iconRect(at point: CGPoint) -> CGRect {
+        CGRect(x: point.x - iconSize / 2, y: point.y - iconSize / 2,
+               width: iconSize, height: iconSize)
+    }
+
+    static func labelRect(at point: CGPoint) -> CGRect {
+        CGRect(x: point.x - labelWidth / 2, y: point.y - iconSize / 2 + labelOffset,
+               width: labelWidth, height: labelHeight)
+    }
+}
+
+enum WalkBusMapPresentation {
+    struct Marker: Identifiable {
+        let id: String
+        let position: GridPoint
+        let name: String?
+        let symbol: String
+    }
+
+    @MainActor static func markers(snapshot: WorldSnapshot, preferences: Preferences) -> [Marker] {
+        var result = snapshot.houses.map {
+            Marker(id: "house:\($0.id)", position: $0.position, name: $0.name,
+                   symbol: DetailPresentation.buildingIcon(.house))
         }
+        result += snapshot.buildings.map {
+            Marker(id: "building:\($0.id)", position: $0.position,
+                   name: $0.name ?? preferences.text(AppLocalization.PresentationKeys.buildingType($0.type)),
+                   symbol: DetailPresentation.buildingIcon($0.type))
+        }
+        result.append(Marker(id: "castle", position: snapshot.castle.position,
+                             name: snapshot.castle.name, symbol: DetailPresentation.buildingIcon(.main)))
+        if let station = snapshot.trainStation {
+            result.append(Marker(id: "train", position: station.position,
+                                 name: preferences.text("station.train.name"), symbol: "tram.fill"))
+        }
+        if let station = snapshot.busService?.station {
+            result.append(Marker(id: "bus", position: station,
+                                 name: preferences.text("Busstation"), symbol: "bus.fill"))
+        }
+        return result
+    }
+
+    static func roads(snapshot: WorldSnapshot) -> [GridPoint] { snapshot.roads }
+
+    static func points(snapshot: WorldSnapshot, route: [GridPoint], stops: [GridPoint]) -> [GridPoint] {
+        roads(snapshot: snapshot) + route + stops + snapshot.houses.map(\.position) +
+            snapshot.buildings.map(\.position) + [snapshot.castle.position] +
+            (snapshot.trainStation.map { [$0.position] } ?? []) +
+            (snapshot.busService.map { [$0.station] } ?? [])
+    }
+}
+
+struct WalkBusMapViewport {
+    let scale: CGFloat
+    let center: CGPoint
+    let origin: CGPoint
+
+    init(points: [GridPoint], focus: GridPoint?, size: CGSize, pan: CGSize) {
+        let xs = points.map { CGFloat($0.x) }
+        let ys = points.map { CGFloat($0.y) }
+        let minX = xs.min() ?? 0, maxX = xs.max() ?? 0
+        let minY = ys.min() ?? 0, maxY = ys.max() ?? 0
+        let spanX = max(1, maxX - minX), spanY = max(1, maxY - minY)
+        let fit = min(max(1, size.width - 32) / spanX, max(1, size.height - 32) / spanY)
+        scale = min(96, max(WalkBusMapMarkerLayout.minimumCellSize, fit * 2))
+        center = focus.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) } ??
+            CGPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2)
+        origin = CGPoint(x: size.width / 2 + pan.width, y: size.height / 2 + pan.height)
+    }
+
+    func point(_ point: GridPoint) -> CGPoint {
+        CGPoint(x: origin.x + (CGFloat(point.x) - center.x) * scale,
+                y: origin.y + (CGFloat(point.y) - center.y) * scale)
+    }
+
+    static func add(_ a: CGSize, _ b: CGSize) -> CGSize {
+        CGSize(width: a.width + b.width, height: a.height + b.height)
     }
 }

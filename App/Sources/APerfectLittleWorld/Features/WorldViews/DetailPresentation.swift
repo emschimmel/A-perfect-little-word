@@ -7,6 +7,26 @@ func detailText(_ key: String, _ preferences: Preferences) -> String {
 }
 
 enum DetailPresentation {
+    static func buildingIcon(_ type: BuildingType) -> String {
+        switch type {
+        case .main: "building.columns"
+        case .house: "house"
+        case .school: "books.vertical"
+        case .forge: "hammer"
+        case .stoneMasonry: "square.stack.3d.up"
+        case .woodWorker: "wrench.and.screwdriver"
+        case .farmPlants: "leaf"
+        case .farmAnimals: "pawprint"
+        case .chickenCoop: "house"
+        case .woodGathererOffice: "tree"
+        case .ironGathererOffice: "gearshape"
+        case .stoneGathererOffice: "mountain.2"
+        case .huntingOffice: "scope"
+        case .market: "storefront"
+        case .restaurant: "fork.knife"
+        }
+    }
+
     enum Duration: Equatable {
         case empty(Int)
         case occupied(Int)

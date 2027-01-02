@@ -346,6 +346,7 @@ struct SceneBuilder {
         for animal in snapshot.animals {
             if let position = animal.position { animalFigure(root, animal: animal, position: position) }
         }
+        WalkHitchingPostLayout.addPosts(to: root, snapshot: snapshot)
         let camera = SCNCamera(); camera.usesOrthographicProjection = true; camera.orthographicScale = MapSceneView.initialZoom
         camera.zFar = 5000
         let cameraNode = SCNNode(); cameraNode.name = "mapCamera"; cameraNode.camera = camera
@@ -397,6 +398,9 @@ struct SceneBuilder {
                                          Float(PedestrianRouteProjection.sidewalkOffset),
                                         0, Float(position.road.y) + Float(position.offsetY) *
                                          Float(PedestrianRouteProjection.sidewalkOffset))
+            let scale = WalkAvatar.height * 1.2 / 0.27
+            booth.scale = SCNVector3(scale, scale, scale)
+            booth.position.y = 0.0075 * scale
             root.addChildNode(booth)
             box(booth, 0.115, 0.015, 0.115, 0, 0, 0, frame)
             box(booth, 0.13, 0.025, 0.13, 0, 0.25, 0, frame)
@@ -1187,9 +1191,13 @@ struct SceneBuilder {
     static func meadowHorse(name: String, id: Int64) -> SCNNode {
         let horse = SCNNode()
         horse.name = "walkMeadowHorse:\(id)"
-        let colorIndex = Int((id % 3 + 3) % 3)
-        let coat = Palette.color(["#8a5a3a", "#b07a52", "#6f4a34"][colorIndex])
-        let mane = Palette.color("#3f2a1d")
+        let colors = [
+            ("#8a5a3a", "#3f2a1d"), ("#b07a52", "#3f2a1d"), ("#6f4a34", "#3f2a1d"),
+            ("#393431", "#211d1a"), ("#d5c8ae", "#aaa395"), ("#c49b5c", "#e7d8b5")
+        ]
+        let colorIndex = Int((id % Int64(colors.count) + Int64(colors.count)) % Int64(colors.count))
+        let coat = Palette.color(colors[colorIndex].0)
+        let mane = Palette.color(colors[colorIndex].1)
         let hoof = Palette.color("#2e2521")
         let muzzle = Palette.color("#d8c2a8")
         @discardableResult

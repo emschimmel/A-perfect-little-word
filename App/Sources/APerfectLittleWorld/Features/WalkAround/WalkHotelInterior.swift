@@ -242,6 +242,25 @@ struct WalkHotelInterior: View {
     }
 }
 
+enum WalkHotelDoorThreshold {
+    static func crossed(location: VisitorHotelLocation?, floor: Int,
+                        from: SCNVector3, to: SCNVector3) -> String? {
+        switch location {
+        case .lounge, .room:
+            guard from.z < 3.35, to.z >= 3.35, abs(to.x) < 0.5 else { return nil }
+            return location == .lounge ? "exit" : "hall"
+        case .hall:
+            guard floor > 0, from.z > -1.9, to.z <= -1.9 else { return nil }
+            for slot in 0..<3 where abs(to.x - CGFloat(slot - 1) * 2.6) < 0.5 {
+                return "room:\((floor - 1) * 3 + slot + 1)"
+            }
+            return nil
+        case .outside, nil:
+            return nil
+        }
+    }
+}
+
 private struct WalkHotelScene: NSViewRepresentable {
     let snapshot: WorldSnapshot
     let style: VisualStyle
@@ -540,6 +559,13 @@ private final class WalkHotelSceneView: SCNView {
                 let depth: CGFloat = location == .hall ? 2.05 : 3.5
                 guard abs(point.x) < width, abs(point.z) < depth,
                       !obstacles.contains(where: { $0.contains(x: point.x, z: point.z, radius: 0.14) }) else { break }
+                if let target = WalkHotelDoorThreshold.crossed(location: location, floor: floorIndex,
+                                                               from: position, to: point) {
+                    held.stop()
+                    select?(target)
+                    camera()
+                    return
+                }
                 let stairZ: CGFloat? = location == .lounge ? -0.7 : (location == .hall ? -0.3 : nil)
                 if let stairZ, position.x > -WalkHouseStairs.thresholdX,
                    point.x <= -WalkHouseStairs.thresholdX, abs(point.z - stairZ) < 0.23 {

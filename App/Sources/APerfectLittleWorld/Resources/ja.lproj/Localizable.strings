@@ -485,6 +485,7 @@
 "chat.settings.notSelected" = "未選択";
 "craft.error.materialCount" = "素材が足りません。10個必要です。";
 "action.newGame" = "新しいゲーム";
+"games.new.start" = "開始";
 "games.new.confirm" = "新しいゲームを始めますか？";
 "games.new.menu" = "新しいゲーム…";
 "workplace.workers.empty" = "作業者が割り当てられていません";
@@ -1438,6 +1439,10 @@
 "map.phone.resUnavailable" = "電話ボックスか住民がもう利用できません。";
 "map.close" = "閉じる";
 "walk.meadow.pet" = "なでる";
+"horse.fav.set" = "%@をお気に入りにする";
+"horse.fav.clear" = "%@をお気に入りから外す";
+"horse.sendHome" = "家に帰す";
+"horse.whistle" = "お気に入りの馬を呼ぶ";
 "walk.meadow.brush" = "ブラシをかける";
 "walk.meadow.petted" = "%@をなでました。";
 "walk.meadow.brushed" = "%@にブラシをかけました。";

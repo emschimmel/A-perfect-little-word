@@ -5,6 +5,16 @@ import Testing
 
 @MainActor
 struct WalkMarketClickTests {
+    @Test
+    func walkingThroughMarketGateExitsOnlyInTheOutwardDirection() {
+        #expect(WalkMarketExitThreshold.crossed(
+            from: SCNVector3(6.6, 1.58, 0), to: SCNVector3(6.8, 1.58, 0)))
+        #expect(!WalkMarketExitThreshold.crossed(
+            from: SCNVector3(6.8, 1.58, 0), to: SCNVector3(6.6, 1.58, 0)))
+        #expect(!WalkMarketExitThreshold.crossed(
+            from: SCNVector3(6.6, 1.58, 0.6), to: SCNVector3(6.8, 1.58, 0.6)))
+    }
+
     @Test(arguments: [
         ("stall:3:occupied", WalkMarketClickTarget.stall(3), 2.0),
         ("walkMarketExit", WalkMarketClickTarget.exit, 1.6)

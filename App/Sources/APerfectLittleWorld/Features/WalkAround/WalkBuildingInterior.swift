@@ -484,6 +484,12 @@ enum WalkHouseStairs {
     }
 }
 
+enum WalkWorkplaceExitThreshold {
+    static func crossed(from: SCNVector3, to: SCNVector3) -> Bool {
+        abs(to.x) < 0.42 && from.z < 3.5 && to.z >= 3.5
+    }
+}
+
 final class WalkBuildingSceneView: SCNView {
     var select: ((String) -> Void)?
     var unavailable: (() -> Void)?
@@ -893,6 +899,7 @@ final class WalkBuildingSceneView: SCNView {
         } else if let type = currentInteriorType() {
             switch type {
             case .restaurant where (interactionSnapshot?.buildings.first { $0.id == context.buildingID }?.level ?? 0) >= 20:
+                if WalkWorkplaceExitThreshold.crossed(from: from, to: to) { return "exit" }
                 guard from.x < WalkHouseStairs.thresholdX, to.x >= WalkHouseStairs.thresholdX,
                       let snapshot = interactionSnapshot else { return nil }
                 let floors = WorkplaceInteriorBuilder(snapshot: snapshot, id: context.buildingID,
@@ -923,9 +930,7 @@ final class WalkBuildingSceneView: SCNView {
                     return "exit"
                 }
             default:
-                if abs(to.x) < 0.42, from.z < 3.5, to.z >= 3.5 {
-                    return "exit"
-                }
+                if WalkWorkplaceExitThreshold.crossed(from: from, to: to) { return "exit" }
             }
         }
         return nil

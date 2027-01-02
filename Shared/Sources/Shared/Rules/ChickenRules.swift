@@ -40,13 +40,11 @@ public struct ChickenEggsConfig: Codable, Sendable, Equatable {
     public var eggLayChance: Double
     public var broodyChance: Double
     public var broodDays: Int
-    public var eggsPerCollection: Int
 
-    public init(eggLayChance: Double = 0.33, broodyChance: Double = 0.1, broodDays: Int = 3, eggsPerCollection: Int = 4) {
+    public init(eggLayChance: Double = 0.33, broodyChance: Double = 0.1, broodDays: Int = 3) {
         self.eggLayChance = eggLayChance
         self.broodyChance = broodyChance
         self.broodDays = broodDays
-        self.eggsPerCollection = eggsPerCollection
     }
     public static let defaults = ChickenEggsConfig()
 }

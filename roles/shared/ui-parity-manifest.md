@@ -60,7 +60,7 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | game.new.menu | menu | `games.new.menu` | `ContentView` | Open new-game menu | partial | `game-new-menu` | |
-| game.new.difficulty | button | `difficulty.<id>` | `ContentView` | Start new game with selected difficulty | partial | `game-new-difficulty` | |
+| game.new.difficulty | picker | `difficulty.<id>` | `GameSelection` | Choose difficulty alongside the editable suggested name in the new-game popup; start or cancel | partial | `game-new-difficulty` | |
 | game.select | action | select existing game | `Application/GameSelection.swift` / `ContentView` | Open selected game | partial | `game-select` | |
 | game.rename | action | rename game | `GameSelection` / game management UI | Rename existing local game | partial | `game-rename` | D-908 requires web parity. |
 | game.delete | action | delete game | `GameSelection` / game management UI | Delete existing local game with confirmation | partial | `game-delete` | Must confirm and only remove selected game. |
@@ -87,12 +87,13 @@ and the LAN web frontend (`WebClient/` + `WebServer/`). This manifest describes
 | map.focus.entity | action | focus/go-to | `VillageTables` / detail controls | Focus map/camera on selected entity | partial | `map-focus-entity` | |
 | map.follow.worker.stop | button | `action.stop` | `ContentView` | Stop following worker on map | partial | `map-follow-worker-stop` | Visible only while following worker. |
 | map.follow.queen.stop | button | `action.stop` | `ContentView` | Stop following queen on map | partial | `map-follow-queen-stop` | Visible only while following queen. |
-| map.telephone_picker | picker/menu | telephone resident picker | `ContentView` (`telephoneResidentPicker`) | Pick resident for telephone interaction | partial | `map-telephone-picker` | |
+| map.telephone_picker | picker/menu | telephone resident picker | `ContentView` (`telephoneResidentPicker`) | Pick resident for telephone interaction | partial | `map-telephone-picker` | Mac telephone booths are 120% of the Walk visitor's height. |
 | map.meadow.menu | menu/state | meadow horse menu | `ContentView` (`MeadowHorseMenuCard`) | Open a compact meadow/horse interaction menu | partial | `map-meadow-menu` | Mac popup size awaits interactive validation. |
 | map.meadow.pet | button | `walk.meadow.pet` | `ContentView` / `MeadowHorseMenuCard` | Pet horse | partial | `map-meadow-pet` | |
 | map.meadow.brush | button | `walk.meadow.brush` | `ContentView` / `MeadowHorseMenuCard` | Brush horse | partial | `map-meadow-brush` | |
 | map.meadow.ride | button | `walk.meadow.ride` | `ContentView` / `MeadowHorseMenuCard` | Ride horse | partial | `map-meadow-ride` | |
-| map.meadow.dismount | button | `walk.meadow.dismount` | `ContentView` | Dismount horse | partial | `map-meadow-dismount` | Visible in riding state. |
+| map.meadow.dismount | button | `walk.meadow.dismount` | `ContentView` | Dismount horse beside it where there is room | partial | `map-meadow-dismount` | A waiting horse attempts a safe return after 15 seconds; hitching posts are half the Walk visitor's height and are placed in front of houses, clear of the doorway. Mac behavior awaits interactive verification. |
+| map.meadow.send_home | button | `horse.sendHome` | `ContentView` / `MeadowHorseMenuCard` | Send a waiting horse to its meadow immediately | missing | `map-meadow-send-home` | Disabled when the horse is already home; Mac behavior awaits interactive validation. |
 | map.meadow.horse.rename | field/action | editable horse name | `ContentView` / `MeadowHorseMenuCard` (`EditableTableName`) | Rename meadow horse | partial | `meadow-horse-rename` | Web meadow cards show 🐎 and editable horse names; visual check pending. |
 
 ## Main tabs / tables (VillageTables)
@@ -131,7 +132,7 @@ Source: `Features/WorldViews/VillageTables.swift`.
 
 | id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
-| house.rename | field/action | editable house name | `VillageTables.swift` | Rename house when allowed | partial | `house-rename` | |
+| house.rename | field/action | editable house name | `VillageTables.swift` | Rename house when allowed | partial | `house-rename` | Mac editor matches building-name width; the open button remains at the right. |
 | house.resident.rename | field/action | editable resident name | `VillageTables.swift` | Rename a living resident from their house | partial | `—` | Uses the same worker rename action; unknown and deceased residents are not editable. |
 | house.risk | slider | `house.card.riskSetting` | `VillageTables.swift` | Adjust house risk when allowed | partial | `house-risk` | |
 | house.formula | state | `risk.formula.line` | `VillageTables.swift` | Show household risk formula | partial | `risk-formula-line` | Per-house D-944 distribution includes D-946 mood transfer; plan integration remains open. |
@@ -139,7 +140,8 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | house.add_cat | button/action | add cat | `VillageTables.swift` (`AddCatButton`) | Add cat to house when allowed | partial | `house-add-cat` | Black-cat icon; same row as chest/fridge. |
 | building.rename | field/action | editable building name | `VillageTables.swift` | Rename building/farm when allowed | partial | `building-rename` | |
 | farm.type | picker/action | farm type | `VillageTables.swift` (`FarmTypePicker`), `EntityDetails.swift` | Change/select farm type where allowed | partial | `farm-type` | |
-| meadow.overview | state | `meadow.list.title` | `VillageTables.swift` | Show horse meadows separately from farms | partial | `meadow-overview` | Horse names use the cat-style editor on Mac with a wider field; web uses its standard inline rename editor. Visual check pending. |
+| meadow.overview | state | `meadow.list.title` | `VillageTables.swift` | Show horse meadows separately from farms | partial | `meadow-overview` | Mac meadow-name editors match building-name width; horse names keep their width when renamed. Web uses its standard inline rename editor. Visual check pending. |
+| meadow.favorite | button | `horse.fav.set`, `horse.fav.clear` | `VillageTables.swift` | Toggle one favourite horse per local game | missing | `meadow-favorite` | Mac stores the selection as a per-game local preference. |
 | farm.view | picker | `Weergave` | `EntityDetails.swift` | Switch farm/barn view | partial | `farm-view` | |
 | building.appearance.layout | picker/menu | `Indeling` | `EntityDetails.swift` | Change house layout/appearance | partial | `building-layout` | |
 | building.appearance.style | picker/menu | `Huisstijl` | `EntityDetails.swift` | Change house style | partial | `building-style` | |
@@ -157,11 +159,11 @@ Source: `Features/WorldViews/VillageTables.swift`.
 | castle.focus | action | `queen.focus.title` | `VillageTables.swift` | Choose queen focus | partial | `castle-focus` | Saved choice has no gameplay effect (D-936); visual check pending. |
 | castle.risk_formula | state | `risk.formula.title` | `VillageTables.swift` | Show formula per household | partial | `risk-formula-table` | Per-house D-944 percentages and bars include D-946 mood transfer; plan integration remains open. |
 | workers.workplace_label | state | `resident.workplace.label` / `resident.school.label` | `VillageTables.swift`, `DetailPresentation.swift` | Pupils show "Studeert in"; teachers "Werkt in" | done | `—` | Pupil = in `school.pupilIDs`, or child with school workplace and not a teacher. |
-| castle.rename | field/action | castle name | `VillageTables.swift` | Rename castle/main building | partial | `castle-rename` | |
+| castle.rename | field/action | castle name | `VillageTables.swift` | Rename castle/main building | partial | `castle-rename` | Mac editor matches building-name width; the open button remains at the right. |
 | castle.go_to_queen | button | go to queen | `VillageTables.swift` | Focus/open queen details | partial | `castle-go-queen` | |
 | castle.go_to_jester | button | go to jester | `VillageTables.swift` | Focus/open jester details | partial | `castle-go-jester` | |
 | castle.rename_queen | field/action | editable queen name | `VillageTables.swift` | Rename queen when allowed | partial | `queen-rename` | |
-| castle.rename_castle | field/action | editable castle name | `VillageTables.swift` | Rename castle/main building when allowed | partial | `castle-rename-main` | |
+| castle.rename_castle | field/action | editable castle name | `VillageTables.swift` | Rename castle/main building when allowed | partial | `castle-rename-main` | Mac editor matches building-name width; the open button remains at the right. |
 | cat.rename | field/action | editable cat name | `VillageTables.swift` (`CatEditor` / `EditableTableName`) | Rename cat when allowed | partial | `cat-rename` | |
 | coop.animal.rename | field/action | editable coop animal name | `VillageTables.swift` (`CoopAnimalEditor`) | Rename chicken/rooster/hen/chick when allowed | partial | `coop-animal-rename` | |
 | fair.attraction.rename | field/action | editable fair attraction name and localized attraction type | `FairTab.swift` (`EditableTableName`), `FairSiteScenery.swift` | Rename fair attraction when allowed | partial | `fair-attraction-rename` | Web and Mac show the type separately from the editable name. Enter saves; X, Escape or an outside click cancels. Mac plaques and both layouts await visual verification. |
@@ -201,6 +203,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | settings.risk.general | slider | `settings.risk.general` | `SettingsSheet` | Adjust general risk | partial | `settings-risk-general` | |
 | settings.risk.household | slider | `settings.risk.household` | `SettingsSheet` | Adjust per-household risk | partial | `settings-risk-household` | |
 | settings.multiplayer.open | toggle | `settings.multi.open` | `SettingsSheet` | Open/close multiplayer/LAN setting | partial | `settings-multiplayer-open` | Only where applicable by mode. |
+| settings.multiplayer.search | button | `settings.multi.searching` / `action.stop` | `SettingsSheet` | Explicitly start or stop local-network discovery | missing | `settings-multiplayer-search` | Mac two-laptop verification remains open. |
 | settings.multiplayer.status | state | hosting/connected status | `SettingsSheet` | Show multiplayer host/client status | partial | `settings-multiplayer-status` | |
 | settings.multiplayer.disconnect | button | `settings.multi.disconnect` | `SettingsSheet` | Disconnect/stop multiplayer | partial | `settings-multiplayer-disconnect` | |
 | settings.multiplayer.retry | button | `settings.multi.retry` | `SettingsSheet` | Retry multiplayer connection | partial | `settings-multiplayer-retry` | |
@@ -218,10 +221,10 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | id | type | label / i18n key | source (App/) | action / visible state | web_status | test_id | notes |
 |---|---|---|---|---|---|---|---|
 | detail.close | button | popup close | `EntityDetails.swift` (`PopupCloseButton`) | Close detail panel | partial | `detail-close` | |
-| detail.entity | state | entity details panel | `Features/WorldViews/EntityDetails.swift` | Shows selected resident/house/building/farm/coop/castle details | partial | `detail-entity` | |
+| detail.entity | state | entity details panel | `Features/WorldViews/EntityDetails.swift` | Shows selected resident/house/building/farm/coop/castle details | partial | `detail-entity` | Web shows household capacity, duration, hunger, production and risk; school staff, pupils and playground; workplace duration and upgrades; market status, prices and stalls. Linked residents can be followed and existing actions reused, including house storage. Coop uses the coop tab's controls. App 3D interiors and full detail parity remain missing. |
 | detail.mood | state | mood presentation | `Features/WorldViews/PersonMoodPresentation.swift` | Shows mood/status indicators | partial | `detail-mood` | |
 | detail.risk_slider | slider | risk slider | `Features/WorldViews/RiskSlider.swift` | Adjust risk where permitted | partial | `detail-risk-slider` | |
-| detail.farm | state | farm details | `Features/WorldViews/FarmPresentation.swift` | Farm-specific details/visuals | partial | `detail-farm` | |
+| detail.farm | state | farm details | `Features/WorldViews/FarmPresentation.swift` | Farm-specific details/visuals | partial | `detail-farm` | Web shows snapshot food stock, production, care and idle days, plus the existing farm-type action; farm/barn 3D views are missing. |
 | detail.fair | state | fair details | `Features/WorldViews/FairTab.swift` | Fair-specific details/actions | partial | `detail-fair` | Mac and web show the wallet label left, balance centred and countdown right; souvenir and visitor cards are side by side or stacked when narrow. Park visitors have a people icon and admission has a money icon. Souvenir prices have a separate heading followed by current/last fair and all-time sales columns; visitor rows are indented. Attraction cards show type, visits and edition counts. Planned stalls and saved names appear before the first edition; known attendants or replacements are shown, old staffing stays unknown. Unavailable historical sales and incomplete food-stall totals stay unknown. Park-visitor counts are zero before the first fair and otherwise unavailable; stall portions are not revenue. The admission price is not yet editable (D-927). Failed price saves report the error. Both layouts await interactive review. |
 | walk.fair.access | state | n/a | `Features/Map/MapScene.swift` | Close fair access and safely remove the visitor when admission is revoked | missing | `walk-fair-access` | Emergency repositioning excludes the known track corridor with a collision margin, including after a disconnect. Mac presentation awaits interactive validation. |
 | walk.fair.approach | state | n/a | `Features/Map/FairSiteScenery.swift` / `SceneBuilder.swift` | Keep scenery away from the fair gate approach | missing | `walk-fair-approach` | Two rows of cells before the gate are reserved from decorative placements while the site is present; this does not establish a complete access route or railway safety. |
@@ -235,17 +238,23 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 |---|---|---|---|---|---|---|---|
 | walk.enter | action | enter walk mode | `WalkMode.swift` / `ContentView` | Enter walk-around mode | partial | `walk-enter` | |
 | walk.back_to_map | button | `walk.control.backToMap` | `WalkMode.swift` | Return to map | partial | `walk-back-to-map` | |
-| walk.go_outside | button | `walk.control.goOutside` | `WalkMode.swift` | Leave interior to outside | partial | `walk-go-outside` | |
+| walk.go_outside | button | `walk.control.goOutside` | `WalkMode.swift` | Leave interior to outside | partial | `walk-go-outside` | On Mac, walking through the market gate or hotel entrance also exits; interactive validation is still required. |
 | walk.toggle_perspective | button | first/third person | `WalkMode.swift` | Toggle walk camera perspective | partial | `walk-toggle-perspective` | |
 | walk.jump | button | `walk.control.jump` | `WalkMode.swift` | Jump action | partial | `walk-jump` | |
-| walk.wave | button | `walk.control.wave` | `WalkMode.swift` | Wave action | partial | `walk-wave` | |
+| walk.whistle | button | `horse.whistle` | `WalkMode.swift` | Call the favourite horse to follow outdoors | missing | `walk-whistle` | The Mac action uses a public-domain whistle design (filled only with a favourite), is unavailable indoors and only calls a horse from the local village; visual validation remains open. |
 | walk.zoom | slider | zoom | `WalkMode.swift` | Adjust walk camera zoom | partial | `walk-zoom` | |
-| walk.bus.choose | button | `walk.bus.choose` | `WalkBusRoute.swift` | Choose bus ride option | partial | `walk-bus-choose` | |
+| walk.bus.choose | state | `walk.bus.choose` | `WalkBusRoute.swift` | Choose a destination by its stop on the route map | partial | `walk-bus-choose` | The stop popup no longer offers a bus interior action. |
+| walk.bus.map.icons | state | n/a | `WalkBusRoute.swift` | Show recognizable building-type icons and snapshot names on the route map | missing | `walk-bus-map-icons` | Mac presentation awaits interactive validation. |
+| walk.bus.map.roads | state | n/a | `WalkBusRoute.swift` | Show snapshot roads in light gray under the bus route | missing | `walk-bus-map-roads` | Mac presentation awaits interactive validation. |
+| walk.bus.map.pan | gesture | n/a | `WalkBusRoute.swift` | Initially zoom in and drag the map without changing the route or stop choice | missing | `walk-bus-map-pan` | Mac interaction awaits validation. |
 | walk.bus.close | button | popup close | `WalkBusRoute.swift` | Close bus UI | partial | `walk-bus-close` | |
 | walk.bus.passenger.souvenir | state | n/a | `WalkBusRideScene.swift` | Show a passenger's current souvenir | missing | `walk-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |
 | map.bus.passenger.souvenir | state | n/a | `SceneBuilder.swift` | Show a bus passenger's current souvenir on the map | missing | `map-bus-passenger-souvenir` | Refresh when the snapshot changes; Mac presentation awaits interactive validation. |
 | walk.interior.resident.souvenir | state | n/a | `BuildingInterior.swift` / `WorkplaceInterior.swift` / `MarketInterior.swift` | Show a resident's current souvenir indoors | missing | `walk-interior-resident-souvenir` | Refresh on snapshot changes; hidden while sleeping. Mac presentation awaits interactive validation. |
 | walk.interior.house.windows | state | n/a | `WalkBuildingInterior.swift` | Show the snapshot village through house windows, not inside rooms | missing | `walk-interior-house-windows` | Mac presentation awaits interactive validation. |
+| walk.interior.stairwell | state | n/a | `InteriorStaircase.swift` | Line descending stairwells below the floor to prevent views through the building | missing | `walk-interior-stairwell` | Mac presentation awaits interactive validation. |
+| walk.exterior.automatic_entrance | state | n/a | `MapScene.swift` | Enter a house or workplace by walking into an unobstructed door | missing | `walk-automatic-entrance` | Mounted visitors do not enter automatically; Mac behavior awaits interactive validation. |
+| walk.interior.school.entrance | state | n/a | `BuildingInterior.swift` | Keep the right classroom entrance clear of pupil furniture on every floor | missing | `walk-school-entrance` | Twelve classroom seats accommodate a full teacher group; further occupants stand. Mac presentation awaits interactive validation. |
 | walk.house.garden.village | state | n/a | `WalkGardenBackdrop.swift` | Show the snapshot village beyond the house garden | missing | `walk-house-garden-village` | Mac presentation awaits interactive validation. |
 | map.multiplayer.trains | state | n/a | `SceneBuilder.swift` / `LANTravellerDisplay.swift` | Show travelling participants on the multiplayer railway | missing | `map-multiplayer-trains` | No independent decorative train; Mac presentation awaits interactive validation. |
 | walk.train.close | button | popup close | `WalkTrainRoute.swift` | Close train UI | partial | `walk-train-close` | |
@@ -271,7 +280,7 @@ Source: `Application/APerfectLittleWorldApp.swift` (`SettingsSheet`).
 | walk.hotel.lighting | state | n/a | `WalkHotelInterior.swift` | Illuminate the lounge, hall and booked room at night | missing | `walk-hotel-lighting` | Mac presentation awaits interactive validation. |
 | walk.hotel.sleep | state | n/a | `WalkHotelInterior.swift` / `LANInteriorPresence.swift` | Show a local or shared sleeping visitor beneath the duvet without weather-driven scene replacement | partial | `walk-hotel-sleep` | Mac presentation awaits interactive validation. |
 | walk.castle.leave_carriage | button | `castle.carriage.leave` | `WalkCastleInterior.swift` | Leave carriage in castle context | partial | `walk-castle-leave-carriage` | |
-| castle.room.navigate | button | room/door/stairs labels | `CastleInterior.swift` | Navigate castle room/stair/door target | partial | `castle-room-navigate` | Popup stair openings have back walls; visual verification remains open. |
+| castle.room.navigate | button | room/door/stairs labels | `CastleInterior.swift` | Navigate castle room/stair/door target | partial | `castle-room-navigate` | Walk navigation also activates when approaching castle doors, stairs and the courtyard gate; popup stair openings have back walls. Visual verification remains open. |
 | castle.balcony.village | state | snapshot village and residents | `CastleInterior.swift` | Show the snapshot village and outdoor residents from the balcony | missing | `castle-balcony-village` | Walk view refreshes on village, resident and souvenir changes; visual verification remains open. |
 | castle.jester.go | button | jester room title | `CastleInterior.swift` | Go to jester location | partial | `castle-jester-go` | |
 | castle.groom.go | button | groom place title | `CastleInterior.swift` | Go to groom location | partial | `castle-groom-go` | |
@@ -306,7 +315,7 @@ These are map-adjacent elements that can be standardized even when 3D rendering 
 | map.state.selected_entity | state | selected entity highlight | `MapScene` / selection state | Selected entity is visibly highlighted and detail panel opened | partial | `map-selected-entity` | Renderer differs; behavior same. |
 | map.state.following_worker | state | following worker | `ContentView` | Follow mode active indicator + stop action | partial | `map-following-worker` | |
 | map.state.following_queen | state | following queen | `ContentView` | Follow mode active indicator + stop action | partial | `map-following-queen` | |
-| map.overlay.house_details | state | house/building popup | `ContentView` / details | Selecting building opens details/overlay | partial | `map-overlay-building` | |
+| map.overlay.house_details | state | house/building popup | `ContentView` / details | Selecting building opens details/overlay | partial | `map-overlay-building` | Snapshot-based house, school, workplace, farm and market details and existing actions open over the web map. App 3D interiors and full parity are still missing; interactive verification remains open. |
 | map.overlay.meadow | state | meadow menu overlay | `ContentView` | Meadow/horse overlay shown when meadow selected | partial | `map-overlay-meadow` | |
 | map.overlay.telephone | state | telephone picker overlay | `ContentView` | Telephone interaction overlay | partial | `map-overlay-telephone` | |
 | map.input.drag_rotate | action | drag rotate/pan | `MapScene` interaction | Drag gesture rotates/pans map (platform equivalent) | partial | `map-drag` | Web supports touch/mouse drag. |
@@ -489,7 +498,7 @@ Each scanned control occurrence is mapped to a manifest row ID or a contextual m
 | 154 | `App/Sources/APerfectLittleWorld/Features/WalkAround/BuildingInterior.swift:213` | `AddCatButton(controller: controller, houseID: house.id)` | house.add_cat |
 | 155 | `App/Sources/APerfectLittleWorld/Features/WalkAround/WalkNewspaperView.swift:9` | `Button(action: action) {` | walk.newspaper.open/walk.newspaper.close |
 | 156 | `App/Sources/APerfectLittleWorld/Features/WalkAround/WalkNewspaperView.swift:44` | `PopupCloseButton(action: onClose)` | detail.close/settings.close/walk.*.close/map.close_popup (contextual close button) |
-| 157 | `App/Sources/APerfectLittleWorld/Features/WalkAround/WalkBusRoute.swift:44` | `Button(preferences.text("walk.bus.choose")) { showRideInterior = false }` | walk.bus.choose |
+| 157 | `App/Sources/APerfectLittleWorld/Features/WalkAround/WalkBusRoute.swift` | `Button { choose(stop.buildingID) }` | walk.bus.choose |
 | 158 | `App/Sources/APerfectLittleWorld/Features/WalkAround/WalkBusRoute.swift:46` | `PopupCloseButton(action: close)` | detail.close/settings.close/walk.*.close/map.close_popup (contextual close button) |
 | 159 | `App/Sources/APerfectLittleWorld/Features/WalkAround/WalkBusRoute.swift:73` | `PopupCloseButton(action: close)` | detail.close/settings.close/walk.*.close/map.close_popup (contextual close button) |
 | 160 | `App/Sources/APerfectLittleWorld/Features/WalkAround/WalkMode.swift:1330` | `private func iconButton(_ icon: String, _ text: String, _ help: String,` | walk.back_to_map/walk.go_outside/walk.toggle_perspective/walk.jump/walk.wave/walk.zoom |

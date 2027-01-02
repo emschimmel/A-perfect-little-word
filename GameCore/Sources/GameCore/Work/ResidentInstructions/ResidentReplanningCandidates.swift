@@ -485,12 +485,17 @@ extension GameEngine {
     /// the choice repeated after the queen bans or declines, as in the morning.
     /// Other residents' morning choices are not re-evaluated (D-592).
     private func replanResidentWithWageCheck(
-        _ id: ID, previous: String, rescueDecisions: inout [ID: Bool], origin: GridPoint? = nil
+        _ id: ID, previous: String, rescueDecisions: inout [ID: Bool], origin: GridPoint? = nil,
+        partialDay: Bool = false, excludingKind: World.WorkKind? = nil,
+        excludingGathering: Bool = false
     ) -> SameDayReplanningGap? {
         var declined = false
         while true {
             let before = world, rescueBefore = rescueDecisions
-            switch replanResident(id, previous: previous, rescueDecisions: &rescueDecisions, wageDeclined: declined, origin: origin) {
+            switch replanResident(id, previous: previous, rescueDecisions: &rescueDecisions,
+                                  wageDeclined: declined, origin: origin,
+                                  partialDay: partialDay, excludingKind: excludingKind,
+                                  excludingGathering: excludingGathering) {
             case .done: return nil
             case .gap(let gap): return gap
             case .builderWagePending(let rng):
@@ -517,7 +522,9 @@ extension GameEngine {
     /// full-task feasibility. Village-level choices made in the morning
     /// (priority builder, school, sellers) stay as they are.
     private func replanResident(
-        _ id: ID, previous: String, rescueDecisions: inout [ID: Bool], wageDeclined: Bool, origin: GridPoint? = nil
+        _ id: ID, previous: String, rescueDecisions: inout [ID: Bool], wageDeclined: Bool,
+        origin: GridPoint? = nil, partialDay: Bool = false, excludingKind: World.WorkKind? = nil,
+        excludingGathering: Bool = false
     ) -> ReplanStep {
         guard let i = world.people.firstIndex(where: { $0.id == id }),
               let h = world.houses.firstIndex(where: { $0.id == world.people[i].homeID }) else { return .gap(.notInAssignmentOrder) }
@@ -527,6 +534,29 @@ extension GameEngine {
         let (teacherID, pupils) = replanSchoolRoles()
         let dayStart = (world.day - 1) * Balance.minutesPerDay
         let start = max(world.minute, departureMinute, person.slipDelayUntil.map { $0 - dayStart } ?? 0)
+        func feasible(_ site: GridPoint?) -> Bool {
+            guard partialDay else {
+                return replanFullTaskFeasible(site, home: house.position, from: origin, start: start)
+            }
+            let destination = site ?? origin ?? house.position
+            guard let outward = residentTravelMinutes(from: origin ?? house.position, to: destination,
+                                                       departingAt: start),
+                  outward.isFinite, outward >= 0,
+                  outward < Double(Balance.dinnerMinute - start) else { return false }
+            let arrival = start + Int(ceil(outward))
+            guard let latest = residentLatestDeparture(from: destination, to: house.position,
+                                                       earliest: arrival, by: Balance.dinnerMinute) else { return false }
+            return arrival < latest
+        }
+        func builderReturnMinute(_ site: GridPoint) -> Int? {
+            if partialDay {
+                return residentLatestDeparture(from: site, to: house.position,
+                                               earliest: start, by: Balance.dinnerMinute)
+            }
+            guard let back = residentTravelMinutes(from: site, to: house.position,
+                                                   departingAt: Balance.workStartMinute) else { return nil }
+            return Balance.dinnerMinute - Int(ceil(back))
+        }
 
         var preferenceRNG = world.rng
         let economicRescue: Bool
@@ -553,21 +583,29 @@ extension GameEngine {
         // Away from home the household's stock cannot be collected for a
         // market offer (D-598), so no market task is offered on arrival.
         switch origin == nil ? replanIsSeller(person, houseIndex: h) : .success(false) {
-        case .failure(let gap): return .gap(gap)
+        case .failure(let gap):
+            // An indeterminate historical seller designation must not block
+            // otherwise safe non-market work for a late replacement.
+            if partialDay && gap == .sellerDesignationUnknown {
+                isSeller = false
+            } else {
+                return .gap(gap)
+            }
         case .success(let value): isSeller = value
         }
         let prioritizeFoodSale = isSeller &&
             ((marketOfferResource(h)?.0 == .food &&
               world.houses.contains { $0.id != house.id && !householdHasLearningFood($0) }) ||
              householdNeedsFoodMoney(house))
-        let mayBuild = !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder) &&
+        let mayBuild = (!partialDay || excludingKind != .builder) &&
+            !isFoodWageProfessionProhibited(prohibitions, personID: person.id, kind: .builder) &&
             !conditions.avoidBuilding && !conditions.canCraftBricks && !protectFoodProducer && !prioritizeFoodSale
         var earlyJob: World.Job?
         if mayBuild, let project = world.firstMarketProject,
            !world.people.contains(where: { $0.job?.kind == .builder && $0.job?.buildingID == project.building.id }),
            skill(person, .buildingEfficiency) >= Balance.minimumWorkSkill,
-           replanFullTaskFeasible(project.building.position, home: house.position, from: origin, start: start),
-           let back = residentTravelMinutes(from: project.building.position, to: house.position, departingAt: Balance.workStartMinute) {
+           feasible(project.building.position),
+           let returnMinute = builderReturnMinute(project.building.position) {
             if project.needsRestartPayment {
                 world.queenSpent += Balance.firstMarketCost
                 world.queenSpentToday += Balance.firstMarketCost
@@ -576,21 +614,30 @@ extension GameEngine {
                 emit(.buildingWorkStarted, severity: .low, details: buildingFacts(project.building))
             }
             var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
-            job.returnMinute = Balance.dinnerMinute - Int(ceil(back))
+            job.returnMinute = returnMinute
             earlyJob = job
             preferenceRNG = world.rng
         }
         if earlyJob == nil, mayBuild, (!conditions.needsUpgradeWood || !world.allConstructionProjects.isEmpty) {
             // prepareConstruction may pay for or create a project; keep its
-            // effects only when the resident can do the whole day's work.
+            // effects only when the requested work and return are feasible.
             let scratch = GameEngine(world: world)
             scratch.world = world
-            if let project = scratch.prepareConstruction(for: person),
-               scratch.replanFullTaskFeasible(project.building.position, home: house.position, from: origin, start: start),
-               let back = scratch.residentTravelMinutes(from: project.building.position, to: house.position, departingAt: Balance.workStartMinute) {
+            let prepared = partialDay
+                ? scratch.prepareConstruction(for: person, reachability: { feasible($0) })
+                : scratch.prepareConstruction(for: person)
+            if let project = prepared,
+               (partialDay
+                ? feasible(project.building.position)
+                : scratch.replanFullTaskFeasible(project.building.position, home: house.position, from: origin, start: start)),
+               let returnMinute = partialDay
+                ? builderReturnMinute(project.building.position)
+                : scratch.residentTravelMinutes(from: project.building.position, to: house.position,
+                                                departingAt: Balance.workStartMinute)
+                    .map({ Balance.dinnerMinute - Int(ceil($0)) }) {
                 world = scratch.world
                 var job = World.Job(kind: .builder, buildingID: project.building.id, skill: skill(person, .buildingEfficiency))
-                job.returnMinute = Balance.dinnerMinute - Int(ceil(back))
+                job.returnMinute = returnMinute
                 earlyJob = job
                 preferenceRNG = world.rng
             }
@@ -598,14 +645,49 @@ extension GameEngine {
         let (rawCandidates, preliminaryDecision) = autonomousWorkCandidates(
             person: person, houseIndex: h, isSeller: isSeller, hungry: conditions.hungry || prioritizeFoodSale,
             decisionStrictness: { earlyJob == nil ? .friendly : self.queenDecisionStrictness() },
-            fullTaskFeasible: { _, building in
-                self.replanFullTaskFeasible(building?.position, home: house.position, from: origin, start: start)
+            gatheringObjectsNeeded: partialDay
+                ? max(0, Balance.objectsPerWorkday - (person.sameDayGatheringCount ?? 0)) : nil,
+            fullTaskFeasible: { kind, building in
+                guard !partialDay || (kind != excludingKind &&
+                    (!excludingGathering || kind.objectKind == nil)),
+                    feasible(building?.position) else { return false }
+                guard partialDay, let objectKind = kind.objectKind else { return true }
+                let reserved = self.world.people.reduce(0) { count, other in
+                    guard other.id != person.id, !other.isDead, let job = other.job,
+                          !job.finished, job.kind.objectKind == objectKind else { return count }
+                    return count + max(0, Balance.objectsPerWorkday - other.collectedToday)
+                }
+                guard self.world.gatherables.filter({ $0.kind == objectKind }).count > reserved else { return false }
+                let site = building?.position ?? origin ?? house.position
+                guard let outward = self.residentTravelMinutes(from: origin ?? house.position, to: site,
+                                                                departingAt: start) else { return false }
+                let siteMinute = start + Int(ceil(outward))
+                return self.world.gatherables.contains { object in
+                    guard object.kind == objectKind,
+                          let travel = self.residentTravelMinutes(from: site, to: object.position,
+                                                                  departingAt: siteMinute),
+                          travel.isFinite, travel >= 0,
+                          travel <= Double(Balance.dinnerMinute - siteMinute) else { return false }
+                    let afterGathering = siteMinute + Int(ceil(travel)) + Balance.gatheringMinutesPerObject
+                    guard afterGathering <= Balance.dinnerMinute,
+                          let back = self.residentTravelMinutes(from: object.position, to: house.position,
+                                                                departingAt: afterGathering),
+                          back.isFinite, back >= 0 else { return false }
+                    return Double(afterGathering) + back <= Double(Balance.dinnerMinute)
+                }
             },
             isBlocked: { kind, building in
                 self.world.people.filter { self.replanOccupies($0, building.id) }.count >=
                     (kind == .market ? Balance.marketOfferSlots : Balance.workerCapacity(level: building.level))
             }
         )
+        if sameDayReplanOpportunityProbe != nil {
+            var options = rawCandidates.map {
+                "\($0.kind.rawValue):\($0.building?.id ?? 0):\($0.blocked):\($0.score):\($0.level)"
+            }.sorted()
+            if let earlyJob { options.append("builder:\(earlyJob.buildingID ?? 0)") }
+            sameDayReplanOpportunityProbe = options
+        }
         var priorities = AutonomousWorkSelection.Priorities(
             materials: maximumHousingPriority() ? newHouseMaterialShortfall() : nil,
             protectFoodProducer: protectFoodProducer, hungry: conditions.hungry,
@@ -623,7 +705,8 @@ extension GameEngine {
            let group = WorkplaceGroup.allCases.first(where: { $0.workKinds.contains(preferred.kind) }) {
             world.blockedWorkplaceChoices?.append(.init(personID: person.id, group: group))
         }
-        if let earlyJob {
+        if var earlyJob {
+            if partialDay { earlyJob.newspaperLateWorkStartMinute = world.minute }
             world.rng = preferenceRNG
             world.people[i].ordinaryWorkPlan = nil
             if world.strictness == .extremelyStrict && !wageDeclined &&
@@ -659,8 +742,26 @@ extension GameEngine {
         }
         let ordinaryBest = available.map(\.ordinaryScore).max()!
         let ordinarySkill = available.filter { $0.ordinaryScore == ordinaryBest }.map(\.level).max()!
-        guard let job = commitAutonomousCandidate(chosen, houseIndex: h, needsBricks: conditions.needsBricks) else { return .done }
+        guard var job = commitAutonomousCandidate(chosen, houseIndex: h, needsBricks: conditions.needsBricks) else { return .done }
+        if partialDay {
+            if [.craftWood, .craftIron, .craftStone].contains(job.kind) {
+                job.newspaperLateWorkStartMinute = world.minute
+            } else if job.kind == .farm {
+                // Farm accrual uses this as the full-day denominator while
+                // its elapsed/weighted minutes start on actual arrival.
+                job.farmStartMinute = Double(Balance.workStartMinute)
+            }
+        }
         world.people[i].job = job
+        if partialDay, job.kind.objectKind != nil {
+            guard person.sameDayGatheringDay == world.day,
+                  let count = person.sameDayGatheringCount,
+                  count >= 0, count < Balance.objectsPerWorkday else { return .gap(.invalidReservation) }
+            // The work-minute loop enforces the daily cap using this counter.
+            // The previous task's kind and skill are already settled.
+            world.people[i].collectedToday = count
+            world.people[i].collectedKind = nil
+        }
         if let workDecision, workDecision != .friendly &&
             (chosen.ordinaryScore != ordinaryBest || chosen.level != ordinarySkill) {
             emit(.queenIntervention, severity: .high, person: world.people[i],
@@ -673,6 +774,196 @@ extension GameEngine {
 
     private func step(_ gap: SameDayReplanningGap?) -> ReplanStep {
         gap.map { .gap($0) } ?? .done
+    }
+
+    /// Settle only completed ordinary work whose property has reached home.
+    /// The caller stages both this and the replacement on a disposable world.
+    private func stageCompletedSameDayWork(_ i: Int, job: World.Job) -> Bool {
+        let person = world.people[i]
+        let dailyCount = knownSameDayGatheringCount(person, job: job)
+        guard job.divineGathering == nil, job.divineCraft == nil, job.divineFarm == nil,
+              job.divineMarket == nil, job.divineConstruction == nil, job.divineSchool == nil,
+              job.visitorGatheringOrder != true, job.visitorCraftOrder != true,
+              job.reservedCraftInput == nil, job.reservedNails == nil,
+              person.carriedAmount == 0, person.carriedResource == nil,
+              (person.carriedFoodInventory?.total ?? 0) == 0,
+              (person.carriedFruit?.total ?? 0) == 0,
+              (person.carriedWool ?? 0) == 0, person.carriedTools.isEmpty,
+              person.carriedBricks == 0, (person.carriedUpgradeWood ?? 0) == 0,
+              (person.carriedUpgradeIron ?? 0) == 0, (person.carriedCraftStone ?? 0) == 0,
+              (person.carriedFarmItems ?? []).isEmpty, (person.carriedProducts ?? []).isEmpty,
+              (person.carriedCraftOutputs ?? []).isEmpty,
+              (person.carriedVisitorGifts ?? []).isEmpty, person.marketPropertyBundles.isEmpty,
+              (person.residentFarmSettlement?.carriedFood ?? 0) == 0,
+              (person.residentFarmSettlement?.carriedMarketProceeds ?? 0) == 0,
+              (person.residentFarmSettlement?.carriedResources ?? []).isEmpty else { return false }
+        switch job.kind {
+        case .wood, .iron, .stone, .hunting, .plant, .farm, .craftWood, .craftIron, .craftStone:
+            if job.kind.objectKind != nil, !person.workedToday,
+               person.collectedToday > 0, person.collectedKind == nil,
+               dailyCount == person.collectedToday {
+                // This was an unproductive second shift: its counter contains
+                // only the previous shift's already-settled daily baseline.
+                world.people[i].collectedToday = 0
+            }
+            guard stageCompletedHomeWorkInterruption(residentID: person.id) else { return false }
+        case .builder:
+            guard person.collectedToday == 0, world.minute >= job.returnMinute,
+                  stageOrdinaryBuilderInterruption(residentID: person.id) else { return false }
+        case .teacher, .student:
+            guard person.collectedToday == 0, world.minute >= Balance.schoolEndMinute else { return false }
+            if job.kind == .teacher && person.workedToday {
+                recordEarnedFoodWageClaim(personID: person.id, deferredUntilNextDay: false)
+                guard world.failure == nil else { return false }
+            }
+            world.people[i].workedToday = false
+        case .market:
+            guard person.collectedToday == 0, person.schoolAttendedToday != true else { return false }
+            let offers = world.allMarketOffers.filter { $0.sellerID == person.id }
+            guard offers.allSatisfy({ $0.remaining == 0 && $0.proceeds == 0 }) else { return false }
+            if !offers.isEmpty {
+                guard stageMarketWorkInterruption(residentID: person.id) else { return false }
+            } else if person.workedToday {
+                var settlement = person.residentFarmSettlement ??
+                    ResidentFarmSettlement(carriedFood: 0, skillWorkDay: world.day, skillWork: [])
+                settlement.recordWork(day: world.day, skill: .trading, qualifies: true,
+                                      workplaceID: job.buildingID, kind: .market)
+                world.people[i].residentFarmSettlement = settlement
+            }
+            world.people[i].workedToday = false
+        case .errand, .restaurant:
+            return false
+        }
+        world.people[i].job = nil
+        world.people[i].position = nil
+        if let dailyCount {
+            world.people[i].sameDayGatheringDay = world.day
+            world.people[i].sameDayGatheringCount = dailyCount
+        }
+        return world.failure == nil
+    }
+
+    /// Old mid-day saves can lack a reliable count after an earlier job was
+    /// replaced. Never infer zero when that history cannot be reconstructed.
+    private func knownSameDayGatheringCount(_ person: World.Person, job: World.Job) -> Int? {
+        if person.sameDayGatheringDay == world.day {
+            guard let count = person.sameDayGatheringCount, count >= 0 else { return nil }
+            return job.kind.objectKind == nil ? count : max(count, person.collectedToday)
+        }
+        let skills: [Skill] = [.woodGathering, .ironGathering, .stoneGathering, .hunting, .farming]
+        if person.residentFarmSettlement?.skillWorkDay == world.day,
+           person.residentFarmSettlement?.skillWork.contains(where: {
+               $0.qualifiesForRoll && skills.contains($0.skill)
+           }) == true { return nil }
+        if job.kind.objectKind != nil {
+            return person.collectedToday >= 0 ? person.collectedToday : nil
+        }
+        return !person.workedToday && person.collectedToday == 0 ? 0 : nil
+    }
+
+    /// A cheap over-approximation: if no ordinary candidate exists and the
+    /// resident cannot build, no full staged preview could produce a job.
+    private func mayHaveSameDayReplacement(_ person: World.Person, job: World.Job,
+                                           houseIndex: Int, gatheringCount: Int?) -> Bool {
+        if job.kind != .builder, skill(person, .buildingEfficiency) >= Balance.minimumWorkSkill {
+            return true
+        }
+        let remaining = gatheringCount.map { max(0, Balance.objectsPerWorkday - $0) }
+        let (candidates, _) = autonomousWorkCandidates(
+            person: person, houseIndex: houseIndex, isSeller: true, hungry: false,
+            decisionStrictness: { .friendly },
+            gatheringObjectsNeeded: remaining ?? Balance.objectsPerWorkday,
+            fullTaskFeasible: { kind, _ in
+                kind != job.kind && (kind.objectKind == nil || (remaining ?? 0) > 0)
+            },
+            isBlocked: { kind, building in
+                self.world.people.filter { self.replanOccupies($0, building.id) }.count >=
+                    (kind == .market ? Balance.marketOfferSlots : Balance.workerCapacity(level: building.level))
+            }
+        )
+        return candidates.contains { !$0.blocked }
+    }
+
+    private func validSameDayReplacement(_ i: Int, home: World.House) -> Bool {
+        guard let next = world.people[i].job else { return false }
+        if next.kind == .market {
+            guard world.allMarketOffers.contains(where: {
+                $0.sellerID == world.people[i].id && $0.remaining > 0
+            }) else { return false }
+        }
+        guard let buildingID = next.buildingID else { return true }
+        guard let site = replanSite(buildingID),
+              let travel = residentTravelMinutes(from: home.position, to: site,
+                                                 departingAt: world.minute),
+              travel.isFinite, travel >= 0 else { return false }
+        return Double(world.minute) + travel < Double(next.returnMinute)
+    }
+
+    /// D-971: after physical home delivery, try other ordinary work. Retry
+    /// only when the deterministic feasible-option preview changes.
+    func replanUnproductiveGatherersAtHome() {
+        guard world.workStateDay == world.day, world.minute >= Balance.workStartMinute,
+              world.minute < Balance.dinnerMinute,
+              !WorldCalendar.isFeastDay(day: world.day) else { return }
+        if world.minute == Balance.workStartMinute {
+            for i in world.people.indices where world.people[i].sameDayGatheringDay != world.day &&
+                !hasOngoingSpecialWork(world.people[i]) {
+                world.people[i].sameDayGatheringDay = world.day
+                world.people[i].sameDayGatheringCount = max(0, world.people[i].collectedToday)
+            }
+        }
+        let ids = world.people.map(\.id).sorted()
+        for id in ids {
+            guard let i = world.people.firstIndex(where: { $0.id == id }) else { continue }
+            let person = world.people[i]
+            guard !person.isDead, person.kind == .adult, person.pregnancyDueDay == nil,
+                  person.divineSleeping != true, person.visitorReturningHome != true,
+                  person.visitorDeferredWork == nil, person.visitorDeferredDinnerDay == nil,
+                  person.workErrand == nil,
+                  !hasOngoingSpecialWork(person), !isFairResidentBusy(id), !delayedBySlip(person),
+                  person.journey == nil, person.residentBusTrip == nil, person.position == nil,
+                  person.plannedBusDeparture == nil,
+                  let job = person.job, job.finished,
+                  let h = world.houses.firstIndex(where: { $0.id == person.homeID }) else { continue }
+            let home = world.houses[h]
+
+            let gatheringCount = knownSameDayGatheringCount(person, job: job)
+            let excludingGathering = gatheringCount.map { $0 >= Balance.objectsPerWorkday } ?? true
+            guard mayHaveSameDayReplacement(person, job: job, houseIndex: h,
+                                            gatheringCount: gatheringCount) else { continue }
+            let preview = GameEngine(projecting: world)
+            preview.world.rng = SplitMix64.derived(seed: world.seed, world.day, Int(truncatingIfNeeded: id))
+            guard preview.stageCompletedSameDayWork(i, job: job) else { continue }
+            preview.sameDayReplanOpportunityProbe = []
+            var previewRescue: [ID: Bool] = [:]
+            let previewGap = preview.replanResidentWithWageCheck(
+                id, previous: Self.replanDescription(job), rescueDecisions: &previewRescue,
+                partialDay: true, excludingKind: job.kind, excludingGathering: excludingGathering
+            )
+            var options = preview.sameDayReplanOpportunityProbe ?? []
+            if previewGap == nil, preview.world.failure == nil,
+               preview.validSameDayReplacement(i, home: home),
+               let next = preview.world.people[i].job {
+                options.append("selected:\(next.kind.rawValue):\(next.buildingID ?? 0)")
+            } else {
+                options.append("unavailable")
+            }
+            guard person.sameDayWorkReplanDay != world.day ||
+                    person.sameDayWorkReplanPreviousKind != job.kind ||
+                    person.sameDayWorkReplanOptions != options else { continue }
+            world.people[i].sameDayWorkReplanDay = world.day
+            world.people[i].sameDayWorkReplanPreviousKind = job.kind
+            world.people[i].sameDayWorkReplanOptions = options
+            let staged = GameEngine(projecting: world)
+            guard staged.stageCompletedSameDayWork(i, job: job) else { continue }
+            var rescueDecisions: [ID: Bool] = [:]
+            guard staged.replanResidentWithWageCheck(
+                id, previous: Self.replanDescription(job), rescueDecisions: &rescueDecisions,
+                partialDay: true, excludingKind: job.kind, excludingGathering: excludingGathering
+            ) == nil, staged.world.failure == nil,
+               staged.validSameDayReplacement(i, home: home) else { continue }
+            world = staged.world
+        }
     }
 
     /// A seller chosen before today's market days were prepared is handled by
@@ -787,14 +1078,15 @@ extension GameEngine {
             if let buildingID = job.buildingID, world.people[i].position != replanSite(buildingID) {
                 guard let site = replanSite(buildingID) else { return .routeUnavailable }
                 send(i, to: site, purpose: .workplace)
-                guard world.people[i].journey != nil else { return .routeUnavailable }
+                guard world.people[i].journey != nil || world.people[i].residentBusTrip != nil else { return .routeUnavailable }
             }
         } else if world.minute >= departureMinute {
             world.people[i].position = home
             if let buildingID = job.buildingID {
                 guard let site = replanSite(buildingID) else { return .routeUnavailable }
                 send(i, to: site, purpose: .workplace)
-                guard world.people[i].journey != nil || site == home else { return .routeUnavailable }
+                guard world.people[i].journey != nil || world.people[i].residentBusTrip != nil ||
+                    site == home else { return .routeUnavailable }
             }
         }
         guard Self.replanDescription(job) != previous else { return nil }

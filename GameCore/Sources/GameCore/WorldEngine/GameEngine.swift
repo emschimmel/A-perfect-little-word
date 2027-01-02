@@ -51,6 +51,8 @@ public final class GameEngine {
     var pendingMarketPickups: [(id: ID, elapsed: Double)] = []
     var residentBusStopWindows: [ResidentBusStopWindow] = []
     var newspaperFinishedThisMinute: Set<ID> = []
+    // Non-nil only on a disposable D-971 opportunity preview.
+    var sameDayReplanOpportunityProbe: [String]? = nil
     /// Residents whose D-617 group arrival finished with an errand still due.
     var errandDueAfterGroup: [ID] = []
     private struct ImmigrationLanguageOptions {
@@ -338,12 +340,19 @@ public final class GameEngine {
                 advanceRestaurantDinnerSessions()
                 if world.failure != nil || world.gameOver { break }
             }
-            if preparation.returnsOnlyRuns || ((world.minute > Balance.dinnerMinute || world.minute <= departureMinute) &&
-               world.people.contains(where: {
-                   !$0.isDead && $0.journey?.purpose == .home &&
-                       (($0.job?.kind == .market && $0.job?.finished == true) ||
-                        $0.visitorReturningHome == true)
-               })) {
+            let earlyWorkMinuteRuns = world.earlyDepartureDay == world.day &&
+                !earlyDepartureResidentIDs().isEmpty &&
+                world.minute > Balance.earliestHouseholdDepartureMinute &&
+                world.minute < departureMinute
+            // The full early work pass also advances bus trips and returns.
+            // Never advance those travellers twice in the same minute.
+            if !earlyWorkMinuteRuns &&
+                (preparation.returnsOnlyRuns || ((world.minute > Balance.dinnerMinute || world.minute <= departureMinute) &&
+                 world.people.contains(where: {
+                     !$0.isDead && $0.journey?.purpose == .home &&
+                         (($0.job?.kind == .market && $0.job?.finished == true) ||
+                          $0.visitorReturningHome == true)
+                 }))) {
                 advanceWorkMinute(returnsOnly: true)
                 if world.failure != nil || world.gameOver { break }
             }
@@ -378,10 +387,7 @@ public final class GameEngine {
                 if world.failure != nil { break }
                 settlePendingZeroFractionArrivals()
                 if world.failure != nil || world.gameOver { break }
-            } else if world.earlyDepartureDay == world.day,
-                      !earlyDepartureResidentIDs().isEmpty,
-                      world.minute > Balance.earliestHouseholdDepartureMinute,
-                      world.minute < departureMinute {
+            } else if earlyWorkMinuteRuns {
                 advanceWorkMinute()
                 if world.failure != nil || world.gameOver { break }
             } else if world.minute > departureMinute && world.minute <= Balance.dinnerMinute {
@@ -463,6 +469,8 @@ public final class GameEngine {
         if !farmArrivals.isEmpty { allocateWorkplaceTools() }
         advanceFarmWorkMinute(arrivals: farmArrivals)
         advanceWorkMinute(divineMarketArrivals: divineMarketArrivals)
+        if world.failure != nil || world.gameOver { return false }
+        replanUnproductiveGatherersAtHome()
         if world.failure != nil || world.gameOver { return false }
         advanceRestaurantDinnerSessions()
         if world.failure != nil || world.gameOver { return false }

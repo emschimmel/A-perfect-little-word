@@ -5,6 +5,27 @@ import GameCore
 @testable import APerfectLittleWorld
 
 struct MapSceneTests {
+    @Test
+    func walkingIntoAHouseDoorSelectsOnlyTheUnobstructedEntrance() throws {
+        let scene = SceneBuilder(snapshot: MockWorldSnapshot.make(), style: .lowPoly).build()
+        let root = scene.rootNode
+        let house = try #require(root.childNode(withName: "select:house:1", recursively: true))
+        let entrance = try #require(house.childNode(withName: "walkEntrance", recursively: true))
+        let renderer = SCNRenderer(device: nil, options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = root.childNode(withName: "mapCamera", recursively: true)
+        _ = renderer.snapshot(atTime: 0, with: CGSize(width: 32, height: 32), antialiasingMode: .none)
+        let start = entrance.convertPosition(SCNVector3(0, 0, 0.13), to: root)
+        let next = entrance.convertPosition(SCNVector3(0, 0, 0.08), to: root)
+        #expect(WalkAutomaticEntrance.buildingID(root: root, from: start, to: next) == 1)
+        #expect(WalkAutomaticEntrance.buildingID(root: root, from: next, to: start) == nil)
+        let obstruction = SCNNode(geometry: SCNBox(width: 0.3, height: 0.5, length: 0.02, chamferRadius: 0))
+        obstruction.position = entrance.convertPosition(SCNVector3(0, 0, 0.1), to: root)
+        root.addChildNode(obstruction)
+        _ = renderer.snapshot(atTime: 1, with: CGSize(width: 32, height: 32), antialiasingMode: .none)
+        #expect(WalkAutomaticEntrance.buildingID(root: root, from: start, to: next) == nil)
+    }
+
     @Test func fairStallDisplaysOnlyItsSelectedProduct() throws {
         var snapshot = MockWorldSnapshot.make()
         snapshot.fair?.isFairWeek = true

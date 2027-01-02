@@ -491,6 +491,7 @@
 "chat.settings.notSelected" = "Niet gekozen";
 "craft.error.materialCount" = "Niet genoeg materiaal; er zijn 10 stuks nodig.";
 "action.newGame" = "Nieuw spel";
+"games.new.start" = "Starten";
 "games.new.confirm" = "Nieuw spel beginnen?";
 "games.new.menu" = "Nieuw spel…";
 "workplace.workers.empty" = "Geen toegewezen werkers";
@@ -1438,6 +1439,10 @@
 "map.phone.resUnavailable" = "De telefooncel of inwoner is niet meer beschikbaar.";
 "map.close" = "Sluit";
 "walk.meadow.pet" = "Aaien";
+"horse.fav.set" = "%@ als favoriet markeren";
+"horse.fav.clear" = "%@ niet meer als favoriet markeren";
+"horse.sendHome" = "Naar huis sturen";
+"horse.whistle" = "Favoriete paard roepen";
 "walk.meadow.brush" = "Borstellen";
 "walk.meadow.petted" = "Je aait %@.";
 "walk.meadow.brushed" = "Je borstelt %@.";

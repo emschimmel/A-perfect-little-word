@@ -41,8 +41,9 @@ Status: `Decided` (D-778 supersedes D-632 XP rates and thresholds; D-396 closes 
   upgrading it (D-261). On the fifth gain during initial construction, finish
   the building at level 1 and reset the counter, rather than upgrading it to
   level 2 (D-262). A builder works on one building per day (D-263).
-- Adults can learn in school instead of working (draft). A household studies
-  only when it has enough food (D-414); adult study requires two days of
+- Adults can learn in school instead of working (draft). Adult study requires
+  enough household food (D-414); children go to school regardless of that food
+  requirement (D-972). Adult study requires two days of
   household food at low risk, decreasing linearly to one day at high effective
   risk (D-789). An adult whose household wants an
   upgrade learns stone-working through level 6 for bricks (D-412/D-79); when
